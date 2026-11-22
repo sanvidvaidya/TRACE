@@ -25,7 +25,7 @@ I designed TRACE as a blueprint and verification engine for software systems:
 3. **Catches ambiguities and conflicts:** The parser flags vague buzzwords like "real-time" or "smart" and marks conflicting requirements in red. For example, if one document says "system must run with no human intervention" and another says "all customer outreach requires compliance review," TRACE flags the contradiction immediately.
 4. **Simulates failure blast radius:** You can click on any service or database in the graph and ask: *"What happens if this server fails?"* TRACE traces the graph downstream and lists every business goal and software feature that will go down with it.
 5. **Checks code drift in CI:** TRACE runs in GitHub Actions. If a developer submits a pull request with new code files or modified services that do not match the approved architecture model, the pull request fails until the design is updated.
-6. **Connects diagrams to live servers:** Static system diagrams often rot in documentation wikis. TRACE imports live OpenTelemetry trace spans and eBPF network telemetry to discover unmapped services and check if real network traffic matches the design.
+6. **Connects diagrams to live servers:** Static system diagrams often rot in documentation wikis. TRACE ingests OpenTelemetry distributed trace spans and eBPF network telemetry captures (JSON) to discover unmapped shadow services and check if observed traffic matches the design blueprint.
 
 ---
 
@@ -48,7 +48,7 @@ Here are the main capabilities in this release:
 - **OpenAPI 3.x Ingestion:** Ingests Swagger and OpenAPI specifications to automatically map API endpoints to system components and verify security schemes.
 - **Terraform Cloud Ingestion:** Parses Terraform plan and state files, categorizes cloud infrastructure layers (Compute, Storage, Ingress), and maps real cloud dependencies into the system graph.
 - **Docker Compose and Kubernetes Parsers:** Ingests container manifests and Kubernetes service selectors directly into the architecture topology.
-- **Runtime Telemetry Stitching:** Merges static architecture graphs with live OpenTelemetry distributed traces and eBPF network logs to uncover undocumented shadow dependencies.
+- **Runtime Telemetry Stitching:** Ingests OpenTelemetry distributed traces and eBPF network log dumps to reconstruct runtime dependencies and uncover shadow services missing from static documentation.
 
 ---
 
