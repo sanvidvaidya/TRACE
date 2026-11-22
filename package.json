@@ -1,9 +1,6 @@
 {
-  "name": "trace-workbench",
+  "name": "tracesystems",
   "private": true,
-  "workspaces": [
-    "frontend"
-  ],
   "scripts": {
     "postinstall": "npm --prefix frontend install",
     "dev": "npm --prefix frontend run dev",
