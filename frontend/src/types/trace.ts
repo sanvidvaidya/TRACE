@@ -118,23 +118,54 @@ export interface TraceEdge {
   confidence: number;
 }
 
+export interface DimensionCheck {
+  id: string;
+  title: string;
+  passed: boolean;
+  reason: string;
+}
+
 export interface ReadinessDimension {
+  /** Fraction between 0 and 1 of items that passed this dimension's check. */
   score: number;
+  /** Weight between 0 and 1. All weights sum to 1. */
   weight: number;
   notes: string;
+  /** Plain-English statement of the rule each item is checked against. */
+  rule: string;
+  /** Why this dimension has the weight it has. */
+  rationale: string;
+  checks: DimensionCheck[];
+}
+
+export interface Blocker {
+  id: string;
+  message: string;
+  rule: string;
 }
 
 export interface ReadinessResult {
+  /** Weighted score from 0 to 100, one decimal place. */
   total_score: number;
   pass_rate: number;
   blockers: string[];
+  blocker_details: Blocker[];
+  is_ready: boolean;
   dimensions: Record<string, ReadinessDimension>;
+}
+
+export interface ResolutionOption {
+  label: string;
 }
 
 export interface Contradiction {
   id: string;
   req_1: string;
   req_2: string;
+  /** The requirement that asks for automation. */
+  auto_req: string;
+  /** The requirement that asks for a human gate. */
+  manual_req: string;
   title: string;
   description: string;
   options: string[];
