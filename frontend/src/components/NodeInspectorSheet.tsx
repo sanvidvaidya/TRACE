@@ -87,7 +87,7 @@ export const NodeInspectorSheet: React.FC<NodeInspectorSheetProps> = ({
               className="w-full mt-2 py-2 px-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30 flex items-center justify-center gap-1.5 font-semibold font-mono text-xs spring-press"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Promote to Human-Validated Ground Truth</span>
+              <span>Mark as checked by a person</span>
             </button>
           )}
         </div>

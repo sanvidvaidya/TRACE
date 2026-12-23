@@ -1,85 +1,113 @@
 # TRACE
 
-Hi, I am Sanvid and I built TRACE to solve an expensive problem in software development: business leaders write vague requirements, developers build what they thought was intended, and teams waste months of work and hundreds of thousands of dollars on rework.
+**Live demo:** https://tracesystems.sanvidvaidya.workers.dev
+
+TRACE finds the gaps in a product plan before anyone writes code. It joins requirements, infrastructure files and tests into one graph, then answers three questions I kept hearing before launches:
+
+1. Is the spec clear enough to build and test?
+2. If one piece fails, what else fails with it?
+3. Are we actually ready, and how do you know?
+
+I'm Sanvid. I work in product marketing and I'm moving into product management. I built TRACE with AI coding tools. My part was deciding what it should check, how it should score, and how to prove each claim. It is a working prototype and I'm still changing it.
 
 ---
 
-## The Simple Explanation: What This Is and How I Built It
+## Try it in three minutes
 
-Consider a familiar scenario in a tech company:
-An executive says in a meeting: *"We need a smart system to track customer activity and automatically take action before an account cancels."*
+The site opens on a sample called **Project Phoenix**: a made-up plan to warn customer success managers when an account looks likely to cancel. It has 3 requirements, 2 components, 3 data sources and 1 test.
 
-Everyone nods, and engineers start writing code. Soon, problems appear:
-- What does "automatically" mean? Can software email the customer directly, or does an account manager have to approve the message first?
-- What counts as "activity"? Daily logins, support tickets, or payment history?
-- Where does the data live? Is it in Salesforce, a warehouse like Snowflake, or an unindexed production database?
-- How do we know it works? Nobody defined measurable success criteria.
+| Step | Where | What you should see |
+| --- | --- | --- |
+| 1 | Header | Score **81.7**, status **Blocked**. Two reasons: only 1 of 3 requirements has a test, and REQ-002 conflicts with REQ-003. |
+| 2 | Clarify | REQ-002 asks for fully automatic outreach. REQ-003 says a person must approve first. Pick "Human-in-the-loop" and both are rewritten. The conflict blocker goes away. |
+| 3 | Clarify | REQ-002 still says "real-time". Pick "Within 24 hours". The score moves to **88.3**. |
+| 4 | Impact | Pick Risk Scoring Service. The failure spreads in 3 hops to the business outcome, and the score drops by 20 points. |
+| 5 | Launch → Tests | Draft tests for REQ-002 and REQ-003. Coverage hits 3 of 3, the score reaches **95.0** and the status turns **Ready**. |
+| 6 | Launch → Score breakdown | Every number above, row by row: items passed, rate, weight, points, and which item failed each check. |
 
-Six months later, the project ships. It crashes under production traffic or sends awkward automated emails to the wrong customers, and leadership says: *"This is not what we asked for."*
+Every one of those numbers is checked by a test in [`frontend/src/lib/engine.test.ts`](frontend/src/lib/engine.test.ts).
 
-### How I built TRACE to fix that
-I designed TRACE as a blueprint and verification engine for software systems:
-
-1. **Ingests real project documents:** You can feed TRACE meeting notes, written product briefs, OpenAPI schemas, Terraform infrastructure files, and Kubernetes configurations.
-2. **Builds a connected dependency graph:** TRACE organizes the information into Goals, Functional Requirements, Data Sources, and System Components. It connects them so you can trace any technical component straight back to the business goal that justifies its existence.
-3. **Catches ambiguities and conflicts:** The parser flags vague buzzwords like "real-time" or "smart" and marks conflicting requirements in red. For example, if one document says "system must run with no human intervention" and another says "all customer outreach requires compliance review," TRACE flags the contradiction immediately.
-4. **Simulates failure blast radius:** You can click on any service or database in the graph and ask: *"What happens if this server fails?"* TRACE traces the graph downstream and lists every business goal and software feature that will go down with it.
-5. **Checks code drift in CI:** TRACE runs in GitHub Actions. If a developer submits a pull request with new code files or modified services that do not match the approved architecture model, the pull request fails until the design is updated.
-6. **Connects diagrams to live servers:** Static system diagrams often rot in documentation wikis. TRACE ingests OpenTelemetry distributed trace spans and eBPF network telemetry captures (JSON) to discover unmapped shadow services and check if observed traffic matches the design blueprint.
+You can also click **Import** and paste your own file, or pick a sample: plain-English requirements, OpenAPI, Docker Compose, Kubernetes or Terraform. The graph and score rebuild from what you paste. Nothing is uploaded.
 
 ---
 
-## The Business Problem: Why This Matters
+## How it works
 
-Software project failures are rarely caused by poor coding alone. They usually happen because teams do not catch misunderstandings early:
+**The graph.** Every requirement, component, data source, test, goal and assumption is a node. Links have a type and a direction, for example `REQ-001 IMPLEMENTED_BY COMP-001`.
 
-- **Late rework is expensive:** Finding a missing architectural requirement or compliance policy during production deployment costs dozens of times more than catching it during the initial design review.
-- **Hidden dependencies cause outages:** In modern cloud systems with dozens of microservices, an engineer can change an API endpoint without realizing that an essential reporting job depends on it. TRACE calculates the blast radius before code changes reach production.
-- **Documentation drifts from reality:** Over time, code evolves while architecture documents stay static. Automated drift checks in CI ensure that system documentation and production code stay synchronized.
+**Vague wording.** Each requirement is checked against fixed patterns: speed words with no number ("real-time"), quality words that can't be tested ("seamless"), unbounded capacity ("unlimited"), unexplained mechanisms ("smart"), and vague actors ("users"). It also needs acceptance criteria and an owner. Each flag comes with concrete rewrites.
+
+**Conflicts.** Two requirements conflict when one asks for automatic action and another asks for a human approval gate. You pick an operating model and TRACE rewrites the requirements to match.
+
+**Outages.** A failure only travels to things that depend on the broken item. `A DEPENDS_ON B` means if B fails, A is affected. `A VALIDATED_BY B` means if A fails, its test B is affected. TRACE runs a breadth-first search, so each item is reached once, at its shortest distance.
+
+**Readiness score.** Eight checks, each a share of items that pass, multiplied by a weight. Weights add up to 100%:
+
+| Check | Weight | Why |
+| --- | --- | --- |
+| Requirement precision | 20% | A vague requirement becomes vague code, and fixing it after launch costs the most. |
+| Problem clarity | 15% | If the problem is fuzzy, every later decision is a guess. |
+| Data readiness | 15% | Data that turns out to be unreachable is a common cause of delay. |
+| Stakeholders, workflow, architecture, test coverage, personal-data handling | 10% each | |
+
+Rates stay as exact fractions until the end and are rounded once. That is why the sample scores 81.7, not 81.8.
+
+**Hard blocking rules.** A weighted average can hide one bad gap behind several good ones, so five rules block launch whatever the score: requirement precision under 60%, data readiness under 60%, test coverage under 50%, any unresolved conflict, or a simulated outage that reaches a requirement.
+
+**Drift checks in CI.** The Python side of the repo stores graphs in SQLite and runs in GitHub Actions. On each pull request, [`trace_drift.py`](trace_drift.py) compares changed files with an approved architecture profile and fails the build on high or critical drift.
 
 ---
 
-## What We Added in the Latest Version
+## What it does not do
 
-Here are the main capabilities in this release:
-
-- **Automated Architecture Drift Checks in CI:** A GitHub Actions test runner (`trace_drift.py`) with profile isolation (`phoenix` and `trace_engine`) that audits changed files on every pull request.
-- **Multi-Project SQLite Storage:** Local relational storage that keeps graphs, nodes, and versioned snapshots organized across separate projects.
-- **OpenAPI 3.x Ingestion:** Ingests Swagger and OpenAPI specifications to automatically map API endpoints to system components and verify security schemes.
-- **Terraform Cloud Ingestion:** Parses Terraform plan and state files, categorizes cloud infrastructure layers (Compute, Storage, Ingress), and maps real cloud dependencies into the system graph.
-- **Docker Compose and Kubernetes Parsers:** Ingests container manifests and Kubernetes service selectors directly into the architecture topology.
-- **Runtime Telemetry Stitching:** Ingests OpenTelemetry distributed traces and eBPF network log dumps to reconstruct runtime dependencies and uncover shadow services missing from static documentation.
+- It does not use AI to read requirements. The rules are keyword patterns, so they can miss vague phrasing they were not written for.
+- It does not run your tests. On the site you record test results by hand. The blocking rule checks coverage, not results.
+- It does not watch live traffic. The Python importers can read OpenTelemetry and eBPF captures saved as JSON files, but nothing is collected live, and that part is not on the website.
+- The weights are my judgement, not an industry standard. Each one has a written reason so you can disagree with it.
+- When requirements and infrastructure come from separate files, links between them are guessed from matching names. They are drawn dashed and need a person to confirm them.
 
 ---
 
-## Quick Start
+## Check it yourself
 
-### 1. Clone the repository
+| Claim | Where |
+| --- | --- |
+| Score, blockers, vague-wording rules, outage search | [`frontend/src/lib/readinessEngine.ts`](frontend/src/lib/readinessEngine.ts) |
+| Browser importers | [`frontend/src/lib/parsers.ts`](frontend/src/lib/parsers.ts) |
+| Tests that pin the sample numbers | [`frontend/src/lib/engine.test.ts`](frontend/src/lib/engine.test.ts) |
+| Sample project data | [`frontend/src/data/phoenixData.json`](frontend/src/data/phoenixData.json) |
+| Python importers and SQLite store | [`trace_ingest.py`](trace_ingest.py) |
+| Drift check in CI | [`.github/workflows/trace-drift-check.yml`](.github/workflows/trace-drift-check.yml) |
+| Website tests and build in CI | [`.github/workflows/web-app.yml`](.github/workflows/web-app.yml) |
+
+---
+
+## Run it locally
+
+Website (Node 22):
+
 ```bash
 git clone https://github.com/sanvidvaidya/TRACE.git
 cd TRACE
+npm install          # also installs frontend/
+npm --prefix frontend test
+npm --prefix frontend run dev
 ```
 
-### 2. Set up the Python environment
+Python engine and drift check:
+
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-### 3. Run the automated tests and drift verification
-```bash
 pytest
 python trace_drift.py --profile phoenix
 ```
 
-### 4. Launch the application
-```bash
-streamlit run app.py
-```
+The older Streamlit interface is still in `app.py` (`streamlit run app.py`), but the website above is the version I keep up to date.
 
 ---
 
 ## License
 
-Distributed under the MIT License. See [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).
