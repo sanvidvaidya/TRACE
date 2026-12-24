@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import MagicMock
 import pytest
 
 from trace_storage import TraceStorage
@@ -253,22 +252,3 @@ def test_container_manifest_ingestion(storage: TraceStorage):
     graph = storage.load_graph_data("proj-k8s")
     assert graph["total_nodes"] == 2
     assert graph["total_edges"] == 1
-
-
-def test_api_routes_integration():
-    """Verify backend_api integration with project persistence and ingestion endpoints."""
-    from backend_api import STORAGE, TraceAPIHandler
-
-    # Create dummy project via storage
-    p = STORAGE.create_project("test-api-proj", "API Test Architecture")
-    STORAGE.save_node("test-api-proj", {"id": "N-1", "title": "Node 1"})
-    STORAGE.save_node("test-api-proj", {"id": "N-2", "title": "Node 2"})
-    STORAGE.save_edge("test-api-proj", {"from_id": "N-1", "to_id": "N-2", "relation_type": "DEPENDS_ON"})
-
-    graph = STORAGE.load_graph_data("test-api-proj")
-    assert graph["total_nodes"] == 2
-    assert graph["total_edges"] == 1
-
-    # Cleanup
-    STORAGE.delete_project("test-api-proj")
-    assert STORAGE.get_project("test-api-proj") is None

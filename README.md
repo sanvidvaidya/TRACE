@@ -104,7 +104,7 @@ pytest
 python trace_drift.py --profile phoenix
 ```
 
-The older Streamlit interface is still in `app.py` (`streamlit run app.py`), but the website above is the version I keep up to date.
+The website is the only interface. An older Streamlit version existed but was removed so that there is one engine and one source of truth.
 
 ---
 

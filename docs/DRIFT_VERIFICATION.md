@@ -8,7 +8,7 @@ TRACE's drift verifier checks repository changes against explicit component-to-f
 
 - **`phoenix`** maps Project Phoenix demo nodes (`COMP-*`, `DATA-*`, `TEST-*`) and includes the relevant graph links. These are illustrative sample-system records, not a claim that the repository contains live Salesforce, Snowflake, or Zendesk integrations.
 - **`trace_engine`** maps TRACE's own components (`TRACE-*`) to application paths, and connects those components to requirements, tests, and outcomes in a separate graph.
-- **`all`** combines both profiles only when explicitly requested. A shared path such as `app.py` can therefore match both architectures in an `all` audit without blending their default reports.
+- **`all`** combines both profiles only when explicitly requested. A shared path such as `frontend/src/lib/readinessEngine.ts` can therefore match both architectures in an `all` audit without blending their default reports.
 
 ## Configure file links
 
@@ -20,7 +20,7 @@ The profile's `graph.nodes` and `graph.edges` encode explicit `REQUIREMENT -> SY
 
 ```bash
 python trace_drift.py --git-diff origin/main...HEAD --profile trace_engine
-python trace_drift.py --files backend_api.py tests/test_drift.py --profile trace_engine --format json
+python trace_drift.py --files trace_storage.py tests/test_drift.py --profile trace_engine --format json
 python trace_drift.py --git-diff origin/main...HEAD --profile phoenix --output report.md
 python trace_drift.py --git-diff origin/main...HEAD --profile all
 ```
