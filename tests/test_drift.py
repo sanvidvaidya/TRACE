@@ -20,9 +20,9 @@ def test_profiles_are_separate():
 
 
 def test_explicit_component_to_file_matching():
-    result = run(["backend_api.py"])
-    assert result["file_to_nodes"]["backend_api.py"] == ["TRACE-API"]
-    assert result["affected_requirements"] == ["TRACE-REQ-DRIFT"]
+    result = run(["trace_storage.py"])
+    assert result["file_to_nodes"]["trace_storage.py"] == ["TRACE-STORAGE"]
+    assert result["affected_requirements"] == ["TRACE-REQ-STORAGE"]
     assert "TRACE-OUTCOME" in result["affected_business_outcomes"]
 
 
@@ -68,9 +68,21 @@ def test_test_only_change_does_not_claim_component_change():
 
 
 def test_all_profile_reports_shared_paths_against_both_sets():
-    result = run(["app.py"], "all")
-    assert "TRACE-CORE" in result["file_to_nodes"]["app.py"]
-    assert "COMP-001" in result["file_to_nodes"]["app.py"]
+    path = "frontend/src/lib/readinessEngine.ts"
+    result = run([path], "all")
+    assert "TRACE-CORE" in result["file_to_nodes"][path]
+    assert "COMP-001" in result["file_to_nodes"][path]
+
+
+def test_engine_change_needs_its_unit_tests():
+    engine = "frontend/src/lib/readinessEngine.ts"
+    assert run([engine])["status"] == "DRIFT_BLOCKED"
+    assert run([engine, "frontend/src/lib/engine.test.ts"])["status"] == "CERTIFIED"
+
+
+def test_removed_streamlit_files_are_no_longer_governed():
+    result = run(["app.py", "backend_api.py"])
+    assert result["orphan_files"] == ["app.py", "backend_api.py"]
 
 
 def test_invalid_profile_errors():

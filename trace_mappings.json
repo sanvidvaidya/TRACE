@@ -15,7 +15,7 @@
           "owner": "Data Product Team",
           "criticality": "CRITICAL",
           "file_patterns": [
-            "app.py"
+            "frontend/src/lib/readinessEngine.ts"
           ],
           "associated_tests": [
             "TEST-001"
@@ -198,29 +198,17 @@
         {
           "node_id": "TRACE-CORE",
           "node_type": "SYSTEM_COMPONENT",
-          "title": "TRACE Core Ontology & Graph Engine",
+          "title": "TRACE Readiness, Impact & Import Engine",
           "layer": "Core Engine",
           "owner": "Systems Engineering",
           "criticality": "CRITICAL",
           "file_patterns": [
-            "app.py"
+            "frontend/src/lib/readinessEngine.ts",
+            "frontend/src/lib/parsers.ts",
+            "frontend/src/types/**"
           ],
           "associated_tests": [
-            "TRACE-TEST-SUITE"
-          ]
-        },
-        {
-          "node_id": "TRACE-API",
-          "node_type": "SYSTEM_COMPONENT",
-          "title": "TRACE REST API Gateway",
-          "layer": "API Layer",
-          "owner": "Backend Engineering",
-          "criticality": "CRITICAL",
-          "file_patterns": [
-            "backend_api.py"
-          ],
-          "associated_tests": [
-            "TRACE-TEST-SUITE"
+            "TRACE-WEB-TESTS"
           ]
         },
         {
@@ -242,16 +230,24 @@
         {
           "node_id": "TRACE-FRONTEND",
           "node_type": "SYSTEM_COMPONENT",
-          "title": "TRACE Spatial Systems Canvas & HUD",
+          "title": "TRACE Website",
           "layer": "Presentation Layer",
           "owner": "Frontend Engineering",
           "criticality": "HIGH",
           "file_patterns": [
             "frontend/src/**",
             "frontend/index.html",
-            "frontend/package.json"
+            "frontend/package.json",
+            "frontend/package-lock.json",
+            "frontend/vite.config.ts",
+            "package.json",
+            "wrangler.jsonc",
+            "vercel.json",
+            ".github/workflows/web-app.yml"
           ],
-          "associated_tests": []
+          "associated_tests": [
+            "TRACE-WEB-TESTS"
+          ]
         },
         {
           "node_id": "TRACE-TEST-SUITE",
@@ -259,6 +255,14 @@
           "title": "TRACE Automated Verification Test Suite",
           "file_patterns": [
             "tests/test_*.py"
+          ]
+        },
+        {
+          "node_id": "TRACE-WEB-TESTS",
+          "node_type": "TEST_CASE",
+          "title": "TRACE Engine Unit Tests (Vitest)",
+          "file_patterns": [
+            "frontend/src/**/*.test.ts"
           ]
         },
         {
@@ -329,12 +333,7 @@
           {
             "id": "TRACE-CORE",
             "node_type": "SYSTEM_COMPONENT",
-            "title": "TRACE Core Ontology & Graph Engine"
-          },
-          {
-            "id": "TRACE-API",
-            "node_type": "SYSTEM_COMPONENT",
-            "title": "TRACE REST API Gateway"
+            "title": "TRACE Readiness, Impact & Import Engine"
           },
           {
             "id": "TRACE-DRIFT",
@@ -344,12 +343,17 @@
           {
             "id": "TRACE-FRONTEND",
             "node_type": "SYSTEM_COMPONENT",
-            "title": "TRACE Spatial Systems Canvas & HUD"
+            "title": "TRACE Website"
           },
           {
             "id": "TRACE-TEST-SUITE",
             "node_type": "TEST_CASE",
             "title": "TRACE Automated Verification Test Suite"
+          },
+          {
+            "id": "TRACE-WEB-TESTS",
+            "node_type": "TEST_CASE",
+            "title": "TRACE Engine Unit Tests (Vitest)"
           },
           {
             "id": "TRACE-REQ-STORAGE",
@@ -391,11 +395,6 @@
           {
             "from": "TRACE-REQ-DRIFT",
             "to": "TRACE-CORE",
-            "relation": "IMPLEMENTED_BY"
-          },
-          {
-            "from": "TRACE-REQ-DRIFT",
-            "to": "TRACE-API",
             "relation": "IMPLEMENTED_BY"
           },
           {
@@ -467,6 +466,16 @@
             "from": "TRACE-REQ-OTEL",
             "to": "TRACE-OUTCOME",
             "relation": "SUPPORTS"
+          },
+          {
+            "from": "TRACE-REQ-MAPPING",
+            "to": "TRACE-WEB-TESTS",
+            "relation": "VALIDATED_BY"
+          },
+          {
+            "from": "TRACE-REQ-UI",
+            "to": "TRACE-WEB-TESTS",
+            "relation": "VALIDATED_BY"
           }
         ]
       }
@@ -476,7 +485,6 @@
     "*.md",
     ".gitignore",
     "docs/**",
-    ".streamlit/**",
     "frontend/.gitignore",
     "frontend/.oxlintrc.json",
     "frontend/README.md",

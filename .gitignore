@@ -1,7 +1,6 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-.streamlit/secrets.toml
 node_modules/
 dist/
 .DS_Store
