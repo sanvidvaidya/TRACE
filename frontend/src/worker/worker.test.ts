@@ -29,6 +29,13 @@ describe('AI review', () => {
     expect((await res.json()).findings).toHaveLength(1);
   });
 
+  it('says no problems only when every requirement was judged clear', async () => {
+    const status = async (findings: unknown[]) => (await call('/api/review', { items: ITEMS }, { AI: ai({ findings }) })).status;
+    expect(await status([{ ...good, clear: true }])).toBe(200);
+    expect(await status([])).toBe(502);
+    expect(await status([{ ...good, clear: false, quote: 'not in the text' }])).toBe(502);
+  });
+
   it('sends only the id, title and description', async () => {
     const AI = ai({ findings: [] });
     await call('/api/review', { items: [{ ...ITEMS[0], owner: 'Private Name' }] }, { AI });
