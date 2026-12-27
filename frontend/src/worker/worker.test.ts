@@ -23,6 +23,12 @@ describe('AI review', () => {
     expect((await res.json()).findings).toEqual([good]);
   });
 
+  it('drops requirements the model calls clear, and accepts a quote wrapped in quote marks', async () => {
+    const findings = [{ ...good, clear: true }, { ...good, clear: false, quote: '"must be fast."' }];
+    const res = await call('/api/review', { items: ITEMS }, { AI: ai({ findings }) });
+    expect((await res.json()).findings).toHaveLength(1);
+  });
+
   it('sends only the id, title and description', async () => {
     const AI = ai({ findings: [] });
     await call('/api/review', { items: [{ ...ITEMS[0], owner: 'Private Name' }] }, { AI });

@@ -21,7 +21,8 @@ export function isReviewItem(v: any): v is ReviewItem {
   return !!v && ['id', 'title', 'description'].every((k) => typeof v[k] === 'string' && v[k].length <= MAX_CHARS) && !!v.id && !!v.description;
 }
 
-const flat = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
+/** Ignores case, spacing, and quote marks or a full stop the model wraps around its quote. */
+const flat = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim().replace(/^["'“‘]+|["'”’.]+$/g, '');
 
 /**
  * Keeps only findings that point at a real requirement and quote words that
@@ -32,7 +33,7 @@ export function cleanFindings(raw: any, items: ReviewItem[]): AiFinding[] {
   const list: any[] = Array.isArray(raw?.findings) ? raw.findings : [];
   return list
     .filter((f) => {
-      if (!f || !['id', 'quote', 'problem', 'question', 'suggestion'].every((k) => typeof f[k] === 'string')) return false;
+      if (!f || f.clear === true || !['id', 'quote', 'problem', 'question', 'suggestion'].every((k) => typeof f[k] === 'string')) return false;
       const item = byId.get(f.id);
       return !!item && !!flat(f.quote) && !!f.problem.trim() && flat(`${item.title} ${item.description}`).includes(flat(f.quote));
     })
