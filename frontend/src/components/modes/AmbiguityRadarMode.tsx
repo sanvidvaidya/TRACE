@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { TraceNode, Contradiction } from '../../types/trace';
-import { auditRequirement, detectConflicts, applyAuditFix, acceptTerm, AuditIssue, AMBIGUITY_PATTERNS } from '../../lib/readinessEngine';
+import { auditRequirement, detectConflicts, applyAuditFix, acceptTerm, AuditIssue, AMBIGUITY_PATTERNS, isPlaceholderCriterion } from '../../lib/readinessEngine';
 import { AiFinding } from '../../lib/aiReview';
 import { AiReview } from '../AiReview';
 import { RequirementEditor } from '../RequirementEditor';
@@ -96,8 +96,8 @@ export const AmbiguityRadarMode: React.FC<Props> = ({
       <AiReview reqs={reqs} findings={aiFindings} onFindings={onAiFindings} onUse={edit} />
 
       {conflicts.map((c) => {
-        const a = nodes.find((n) => n.id === c.auto_req)!;
-        const m = nodes.find((n) => n.id === c.manual_req)!;
+        const a = nodes.find((n) => n.id === c.req_1)!;
+        const m = nodes.find((n) => n.id === c.req_2)!;
         return (
           <div key={c.id} className="p-5 rounded-[4px] bg-[#070b16] border border-rose-500/40 space-y-4">
             <div className="flex items-start gap-3">
@@ -118,12 +118,17 @@ export const AmbiguityRadarMode: React.FC<Props> = ({
               ))}
             </div>
             <div className="space-y-2">
-              <div className="text-[11px] font-mono uppercase text-slate-400">Pick the operating model. TRACE rewrites the requirements to match:</div>
+              <div className="text-[11px] font-mono uppercase text-slate-400">{c.prompt}</div>
               <div className="grid sm:grid-cols-3 gap-2">
                 {c.options.map((opt, i) => (
                   <button key={i} onClick={() => onResolveConflict(c, i)} className="p-3 rounded-[3px] bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-sky-400/60 text-left text-xs text-slate-200 cursor-pointer flex flex-col gap-2">
                     <span>{opt}</span>
                     <span className="text-[10px] font-mono text-sky-400">Apply →</span>
+                  </button>
+                ))}
+                {!c.options.length && [a, m].map((r) => (
+                  <button key={r.id} onClick={() => edit(r.id)} className="p-3 rounded-[3px] bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-sky-400/60 text-left text-xs text-slate-200 cursor-pointer inline-flex items-center gap-2">
+                    <Pencil className="w-3 h-3 text-sky-400" />Edit {r.id}
                   </button>
                 ))}
               </div>
@@ -175,7 +180,7 @@ export const AmbiguityRadarMode: React.FC<Props> = ({
                   {(r.acceptance_criteria || []).length > 0 && (
                     <ul className="space-y-1">
                       {r.acceptance_criteria!.map((c, i) => (
-                        <li key={i} className="flex items-start gap-2 text-slate-300"><Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-px" />{c}</li>
+                        <li key={i} className="flex items-start gap-2 text-slate-300">{isPlaceholderCriterion(c) ? <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-px" /> : <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-px" />}{c}</li>
                       ))}
                     </ul>
                   )}

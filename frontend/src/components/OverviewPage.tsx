@@ -42,7 +42,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
   const steps = [
     { icon: Wand2, mode: 'AMBIGUITY' as SpatialMode, title: 'Fix a vague requirement', body: 'REQ-002 says "real-time" and asks for fully automatic outreach, while REQ-003 says a person must approve. Pick a fix and watch the score move.' },
     { icon: Zap, mode: 'BLAST_RADIUS' as SpatialMode, title: 'Break something', body: 'Knock out the Risk Scoring Service and follow the failure hop by hop, up to the business outcome it puts at risk.' },
-    { icon: ClipboardCheck, mode: 'CERTIFICATION' as SpatialMode, title: 'Try to launch', body: 'See exactly how the score is calculated, and why a decent score can still be blocked. Draft the missing tests to unblock it.' },
+    { icon: ClipboardCheck, mode: 'CERTIFICATION' as SpatialMode, title: 'Try to launch', body: 'See exactly how the score is calculated, and why a decent score can still be blocked. Draft the missing tests, then record their results to unblock it.' },
   ];
 
   return (
@@ -158,6 +158,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
           <ul className="text-xs text-slate-300 space-y-2 leading-relaxed">
             <li>• The rules are keyword patterns, so they can miss vague phrasing. The AI review can catch more, but it can be wrong, so it never changes the score.</li>
             <li>• It does not store your plan. It counts anonymous events such as "a plan was imported", with no plan text, cookies or IP addresses.</li>
+            <li>• It checks how a plan is written, not whether the idea makes sense. A silly but precise plan with recorded passes can still be Ready.</li>
             <li>• It does not run your tests or watch live traffic. Test results are recorded by hand; runtime traces are imported from files.</li>
             <li>• The weights are my judgement, not an industry standard. They are written down with a reason for each, so you can disagree with them.</li>
             <li>• Links between requirements and infrastructure are guessed from matching names, shown dashed, and need a person to confirm them.</li>

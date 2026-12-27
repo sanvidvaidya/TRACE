@@ -36,7 +36,7 @@ describe('readiness score on the Project Phoenix sample', () => {
 });
 
 describe('fixing the sample end to end', () => {
-  it('goes from blocked 81.7 to ready 95 in four actions', () => {
+  it('goes from blocked 81.7 to ready 95 once the tests pass', () => {
     let nodes = [...NODES];
     let edges = [...EDGES];
     const conflict = detectConflicts(nodes.filter((n) => n.node_type === 'REQUIREMENT'))[0];
@@ -58,6 +58,11 @@ describe('fixing the sample end to end', () => {
       nodes = [...nodes, d.test];
       edges = [...edges, d.edge];
     }
+    // Drafting a test proves nothing: still blocked until both are run and pass.
+    const drafted = evaluateReadiness(nodes, new Set(), edges);
+    expect(drafted.total_score).toBe(88.3);
+    expect(drafted.is_ready).toBe(false);
+    nodes = nodes.map((n) => (n.node_type === 'TEST_CASE' ? { ...n, test_status: 'PASSED' as const } : n));
     const final = evaluateReadiness(nodes, new Set(), edges);
     expect(final.total_score).toBe(95);
     expect(final.is_ready).toBe(true);

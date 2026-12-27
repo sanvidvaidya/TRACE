@@ -168,12 +168,16 @@ export interface Contradiction {
   id: string;
   req_1: string;
   req_2: string;
-  /** The requirement that asks for automation. */
-  auto_req: string;
-  /** The requirement that asks for a human gate. */
-  manual_req: string;
+  kind: 'AUTONOMY' | 'RETENTION' | 'LIMIT' | 'ACCESS' | 'OPPOSITE';
+  /** AUTONOMY only: the requirement that asks for automation. */
+  auto_req?: string;
+  /** AUTONOMY only: the requirement that asks for a human gate. */
+  manual_req?: string;
   title: string;
   description: string;
+  /** What the person is being asked to choose. */
+  prompt: string;
+  /** Ways TRACE can rewrite them. Empty when only a person can decide. */
   options: string[];
 }
 

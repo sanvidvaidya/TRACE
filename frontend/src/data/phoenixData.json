@@ -315,6 +315,7 @@
     {
       "id": "TEST-001",
       "node_type": "TEST_CASE",
+      "test_status": "PASSED",
       "title": "Verify Risk Classification Evidence Attribution",
       "description": "Ensure every risk notification exposes verifiable audit data points.",
       "epistemic_status": "INTERPRETATION",

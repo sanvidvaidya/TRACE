@@ -5,6 +5,7 @@ import {
   evaluateReadiness, auditRequirement, applyAuditFix, acceptTerm, detectConflicts, dismissConflict,
   resolveConflict, draftTestFor, nextFixes,
 } from './readinessEngine';
+import { isPlaceholderCriterion } from './readinessEngine';
 import { importSource, mergeImport } from './parsers';
 import { readProject, writeProject } from './project';
 import { SAMPLES } from './samples';
@@ -12,7 +13,7 @@ import { SAMPLES } from './samples';
 const load = (text: string) => mergeImport({ nodes: [], edges: [] }, importSource(text), 'replace');
 const score = (g: { nodes: TraceNode[]; edges: any[] }) => evaluateReadiness(g.nodes, new Set(), g.edges);
 const req = (description: string, id = 'REQ-001'): TraceNode => ({
-  id, node_type: 'REQUIREMENT', title: '', description, owner: 'Team', acceptance_criteria: ['Given a, when b, then c.'],
+  id, node_type: 'REQUIREMENT', title: '', description, owner: 'Team', acceptance_criteria: ['Given a paid order, when the page opens, then the order total is shown.'],
   epistemic_status: 'SOURCE_FACT', validation_status: 'PROPOSED_BY_AI', confidence: 1,
 });
 
@@ -26,7 +27,8 @@ describe('scoring an imported plan', () => {
   it('lets a flawless plan be ready, and names what was not assessed', () => {
     const g = load(FLAWLESS);
     const d = draftTestFor(g.nodes.find((n) => n.node_type === 'REQUIREMENT')!, new Set())!;
-    const r = score({ nodes: [...g.nodes, d.test], edges: [...g.edges, d.edge] });
+    expect(score({ nodes: [...g.nodes, d.test], edges: [...g.edges, d.edge] }).blocker_details.map((b) => b.id)).toEqual(['tests']);
+    const r = score({ nodes: [...g.nodes, { ...d.test, test_status: 'PASSED' }], edges: [...g.edges, d.edge] });
     expect(r.total_score).toBe(100);
     expect(r.is_ready).toBe(true);
     expect(r.not_assessed).toEqual(['Stakeholder Alignment', 'Data Readiness', 'Workflow Precision', 'Architecture Bounds', 'Governance & Security']);
@@ -101,9 +103,9 @@ describe('vague wording', () => {
     expect(r.title).toBe('Order history should load with under 500…');
   });
   it('keeps plurals plural', () => {
-    const r = req('Users must see their orders.');
+    const r = req('All users must see their orders.');
     const issue = auditRequirement(r).issues[0];
-    expect(applyAuditFix(r, issue, issue.fixes[1]).description).toBe('Support agents must see their orders.');
+    expect(applyAuditFix(r, issue, issue.fixes[1]).description).toBe('All support agents must see their orders.');
   });
   it('lets a person accept a word', () => {
     expect(auditRequirement(acceptTerm(req('Use the secure enclave.'), 'quality')).isAmbiguous).toBe(false);
@@ -124,5 +126,72 @@ describe('reading and saving plans', () => {
   });
   it.each(['{"trace_project":2}', '{"trace_project":1,"nodes":[{"id":1}],"edges":[]}'])('rejects %s', (text) => {
     expect(() => readProject(text)).toThrow();
+  });
+});
+
+describe('a plan has to earn Ready', () => {
+  it.each(['Given x, when y, then z.', 'Given a user, when they click, then it works.', 'TBD', 'Given [a starting point], when [x], then [y].', 'Given a card, when paid, then works as expected.'])(
+    'does not accept "%s" as a criterion', (ac) => expect(isPlaceholderCriterion(ac)).toBe(true));
+  it.each(['Given a valid card, when the customer pays, then a receipt is shown.', 'No message is sent without a signed approval.'])(
+    'accepts "%s"', (ac) => expect(isPlaceholderCriterion(ac)).toBe(false));
+  it('blocks the nonsense plan that used to score 100', () => {
+    const g = load('Problem: x\n1. The moon must sing to the database.\nGiven x, when y, then z.\nOwner: Me');
+    expect(draftTestFor(g.nodes.find((n) => n.node_type === 'REQUIREMENT')!, new Set())).toBeNull();
+    expect(score(g).is_ready).toBe(false);
+  });
+});
+
+describe('contradictions beyond automatic vs manual', () => {
+  const kinds = (a: string, b: string) => detectConflicts([req(a, 'REQ-001'), req(b, 'REQ-002')]).map((c) => c.kind);
+  it.each([
+    ['Order records must be deleted after 30 days.', 'Order records must be kept for 7 years.', 'RETENTION'],
+    ['The search page must load within 2 seconds.', 'The search page must load within 10 seconds.', 'LIMIT'],
+    ['Guests must be able to check out without an account.', 'Every buyer must create an account before paying.', 'ACCESS'],
+    ['Guests can check out without an account.', 'Shoppers must sign in to check out.', 'ACCESS'],
+    ['The app must store card numbers.', 'The app must not store card numbers.', 'OPPOSITE'],
+  ])('finds "%s" vs "%s"', (a, b, kind) => {
+    expect(kinds(a, b)).toEqual([kind]);
+    expect(kinds(b, a)).toEqual([kind]);
+  });
+  it.each([
+    ['Order records must be kept for 7 years.', 'Order records must be deleted after 10 years.'],
+    ['Server logs must be deleted after 30 days.', 'Invoices must be kept for 7 years.'],
+    ['The search page must load within 2 seconds.', 'The export must finish within 10 minutes.'],
+    ['The search page must load within 2 seconds.', 'The search page must load within 2000 ms.'],
+    ['Guests can view products without an account.', 'Sellers must create an account to list products for sale.'],
+    ['The app must store card tokens.', 'The app must not send marketing emails.'],
+  ])('leaves "%s" and "%s" alone', (a, b) => expect(kinds(a, b)).toEqual([]));
+  it.each([0, 1])('option %i puts one figure in both', (option) => {
+    const nodes = [req('Order records must be deleted after 30 days.', 'REQ-001'), req('Order records must be kept for 7 years.', 'REQ-002')];
+    const fixed = resolveConflict(nodes, detectConflicts(nodes)[0], option);
+    const after = nodes.map((n) => fixed[n.id] || n);
+    expect(after.every((n) => n.description.includes(option ? '7 years' : '30 days'))).toBe(true);
+    expect(detectConflicts(after)).toEqual([]);
+  });
+});
+
+describe('vague words, with fewer false alarms', () => {
+  it.each(['be delightful', 'be engaging', 'show relevant results', 'reply in a timely manner', 'finish in a reasonable time', 'look clean', 'fail gracefully', 'handle a large number of orders', 'be world-class', 'be best-in-class', 'notify every user'])(
+    'flags "%s"', (words) => expect(auditRequirement(req(`The page must ${words}`)).isAmbiguous).toBe(true));
+  it.each(['Users must see their own orders.', 'The export must include user IDs.', 'The schema must support many-to-many links.', 'The loan must accrue simple interest.', 'The job must clean up old files.', 'All user accounts must have an email address.'])(
+    'does not flag "%s"', (text) => expect(auditRequirement(req(text)).notes).toEqual([]));
+});
+
+describe('the ways people really write plans', () => {
+  const reqs = (text: string) => importSource(text).nodes.filter((n) => n.node_type === 'REQUIREMENT');
+  it('reads user stories and their criteria', () => {
+    const [a, b] = reqs('As a shopper, I want to save my cart so that I can pay later.\nAcceptance criteria:\n- The cart is still there after 7 days\n- Sold-out items must be marked\n\n- As an admin, I need to export orders');
+    expect(a).toMatchObject({ title: 'Save my cart', acceptance_criteria: ['The cart is still there after 7 days', 'Sold-out items must be marked'] });
+    expect(b.title).toBe('Export orders');
+  });
+  it('splits a paragraph into its rules and keeps the line number', () => {
+    const r = reqs('Intro\nThe page must show the total. It must also show tax.');
+    expect(r.map((n) => n.description)).toEqual(['The page must show the total.', 'It must also show tax.']);
+    expect(r[1].source_reference).toBe('Line 2');
+  });
+  it('reads plain prose and says it guessed', () => {
+    const r = importSource('Customers can pay by card. Receipts will be emailed. We like blue.');
+    expect(r.nodes.map((n) => n.description)).toEqual(['Customers can pay by card.', 'Receipts will be emailed.']);
+    expect(r.warnings).toHaveLength(1);
   });
 });

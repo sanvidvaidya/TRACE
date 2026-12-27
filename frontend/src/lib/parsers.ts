@@ -5,7 +5,7 @@
  */
 import { parse as parseYaml, parseAllDocuments } from 'yaml';
 import { TraceNode, TraceEdge, NodeType } from '../types/trace';
-import { shortTitle } from './readinessEngine';
+import { shortTitle, STORY } from './readinessEngine';
 import { readProject } from './project';
 
 export type SourceKind = 'requirements' | 'openapi' | 'compose' | 'kubernetes' | 'terraform' | 'trace';
@@ -84,8 +84,20 @@ function loadObject(text: string): any {
 const REQ_VERB = /\b(shall|must|should|will need to|needs to|has to)\b/i;
 const AC_LINE = /^(?:[-*•]\s*)?(?:ac\s*\d*[:.)-]\s*)?(given\b.+)/i;
 
+/** What a sentence offers when nobody wrote "must": "Customers can pay by card." */
+const OFFERS = /\b(can|will|allows?|lets?|enables?|able to)\b/i;
+
+/** Splits a paragraph holding several rules, so each one is judged on its own. */
+function sentences(line: string): string[] {
+  const parts = line.split(/(?<=[a-z0-9)][.!?])\s+(?=[A-Z])/);
+  if (parts.filter((p) => REQ_VERB.test(p) || STORY.test(p) || OFFERS.test(p)).length < 2 || AC_LINE.test(line)) return [line];
+  return parts;
+}
+
 export function importRequirements(text: string): ImportResult {
-  const lines = text.split(/\r?\n/).map((l) => l.trim());
+  const numbered = text.split(/\r?\n/).flatMap((l, i) => sentences(l.trim()).map((part) => ({ part, line: i + 1 })));
+  const lines = numbered.map((l) => l.part);
+  const lineOf = (index: number) => numbered[index].line;
   const nodes: TraceNode[] = [];
   const edges: TraceEdge[] = [];
   const warnings: string[] = [];
@@ -95,11 +107,20 @@ export function importRequirements(text: string): ImportResult {
   let n = 0;
   // Many real plans are plain bullet lists. If nothing says "must" or "should",
   // read each bullet or numbered line as a requirement and say so.
-  const anyVerb = lines.some((l) => REQ_VERB.test(l) && !AC_LINE.test(l));
+  const bare = (l: string) => l.replace(/^(?:[-*•]|\d+[.)])\s*/, '').replace(/^(?:REQ[-\s]?\d+\s*[:.-]\s*)/i, '');
+  const isRule = (l: string) => REQ_VERB.test(l) || STORY.test(bare(l));
+  const anyVerb = lines.some((l) => isRule(l) && !AC_LINE.test(l));
   const isBullet = (l: string) => /^(?:[-*•]|\d+[.)])\s+\S+\s+\S+/.test(l);
 
+  // With no rule words and no bullets, fall back to sentences that offer something.
+  const prose = !anyVerb && !lines.some(isBullet);
+  let inCriteria = false;
+
   for (const [index, raw] of lines.entries()) {
-    if (!raw) continue;
+    if (!raw) { inCriteria = false; continue; }
+    if (/^(?:#+\s*|\*\*)?acceptance criteria\s*:?(?:\*\*)?\s*:?$/i.test(raw)) { inCriteria = !!current; continue; }
+    if (inCriteria && current && isBullet(raw)) { current.acceptance_criteria!.push(bare(raw)); continue; }
+    inCriteria = false;
     const heading = /^#+\s*(.+)$/.exec(raw);
     if (heading && !nodes.length && title === 'Your plan') { title = heading[1]; continue; }
 
@@ -119,8 +140,8 @@ export function importRequirements(text: string): ImportResult {
     const prio = /^(?:[-*•]\s*)?priority\s*[:-]\s*(critical|high|medium|low)/i.exec(raw);
     if (prio && current) { current.priority = prio[1].toUpperCase() as any; continue; }
 
-    const body = raw.replace(/^(?:[-*•]|\d+[.)])\s*/, '').replace(/^(?:REQ[-\s]?\d+\s*[:.-]\s*)/i, '');
-    if (REQ_VERB.test(body) || (!anyVerb && isBullet(raw))) {
+    const body = bare(raw);
+    if (isRule(body) || (!anyVerb && isBullet(raw)) || (prose && OFFERS.test(body))) {
       n++;
       const id = `REQ-${String(n).padStart(3, '0')}`;
       current = node(id, 'REQUIREMENT', shortTitle(body), body, {
@@ -128,7 +149,7 @@ export function importRequirements(text: string): ImportResult {
         acceptance_criteria: [],
         priority: /\bmust\b|\bshall\b/i.test(body) ? 'HIGH' : 'MEDIUM',
         owner: null,
-        source_reference: `Line ${index + 1}`,
+        source_reference: `Line ${lineOf(index)}`,
         raw_source_text: raw,
       });
       nodes.push(current);
@@ -137,9 +158,9 @@ export function importRequirements(text: string): ImportResult {
   }
 
   if (!nodes.some((x) => x.node_type === 'REQUIREMENT'))
-    warnings.push('No requirements found. TRACE looks for sentences with "must", "shall", "should" or "needs to", or a bulleted or numbered list.');
+    warnings.push('No requirements found. TRACE looks for "must", "shall", "should" or "needs to", user stories ("As a shopper, I want..."), or a bulleted or numbered list.');
   else if (!anyVerb)
-    warnings.push('No line says "must" or "should", so each bullet was read as a requirement. Check that is what you meant.');
+    warnings.push(`No line says "must" or "should", so each ${prose ? 'sentence with "can" or "will"' : 'bullet'} was read as a requirement. Check that is what you meant.`);
   return { kind: 'requirements', title, nodes, edges, warnings };
 }
 

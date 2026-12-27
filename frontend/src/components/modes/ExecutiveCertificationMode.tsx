@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { isPlaceholderCriterion } from '../../lib/readinessEngine';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot } from '../../types/trace';
 import { ScoreBreakdown } from '../ScoreBreakdown';
 import { SpatialMode } from '../TraceHeader';
@@ -45,7 +46,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
     ``,
     ...(readiness.blocker_details.length ? ['What is blocking launch:', ...readiness.blocker_details.map((b) => `- ${b.message}`), ''] : []),
     `Scope: ${reqs.length} requirements, ${nodes.filter((n) => n.node_type === 'SYSTEM_COMPONENT').length} components, ${nodes.filter((n) => n.node_type === 'DATA_SOURCE').length} data sources, ${edges.length} links.`,
-    `Test coverage: ${reqs.length - untested.length} of ${reqs.length} requirements have a linked test.`,
+    `Test coverage: ${reqs.length - untested.length} of ${reqs.length} requirements have a linked test, ${readiness.dimensions['Testability Coverage'].checks.filter((c) => c.passed).length} have one recorded as passed.`,
     `Test results recorded: ${tests.filter((t) => t.test_status === 'PASSED').length} passed, ${tests.filter((t) => t.test_status === 'FAILED').length} failed, ${notRun} not run.`,
     ``,
     `Weakest checks:`,
@@ -76,7 +77,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
             {readiness.is_ready ? 'Ready to launch' : 'Blocked'}
           </div>
           {readiness.is_ready ? (
-            <p className="text-xs text-slate-300">Every blocking rule passes.{notRun > 0 && ` ${notRun} of ${tests.length} test${tests.length === 1 ? ' has' : 's have'} no result recorded yet.`}</p>
+            <p className="text-xs text-slate-300">Every blocking rule passes, and every requirement has a test recorded as passed.{notRun > 0 && ` ${notRun} of ${tests.length} test${tests.length === 1 ? ' has' : 's have'} no result recorded yet.`}</p>
           ) : (
             <ul className="text-xs text-slate-300 space-y-0.5">
               {readiness.blocker_details.map((b) => <li key={b.id}>• {b.message}</li>)}
@@ -99,7 +100,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
       <div className="flex border border-slate-800 bg-slate-900 text-xs font-mono overflow-x-auto no-scrollbar">
         {([
           ['SCORE', 'Score breakdown'],
-          ['TESTS', `Tests (${reqs.length - untested.length}/${reqs.length} covered)`],
+          ['TESTS', `Tests (${readiness.dimensions['Testability Coverage'].checks.filter((c) => c.passed).length}/${reqs.length} passed)`],
           ['MEMO', 'One-page memo'],
           ['HISTORY', `Change log (${history.length})`],
         ] as Array<[Tab, string]>).map(([id, label]) => (
@@ -117,17 +118,17 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
             <div className="p-4 rounded-[4px] bg-[#070b16] border border-amber-500/40 space-y-3">
               <div>
                 <h3 className="text-sm font-bold text-white">Requirements with no test</h3>
-                <p className="text-[11px] text-slate-400">TRACE drafts a Given / When / Then test from the requirement's first acceptance criterion. If there is none, fix the requirement on the Clarify tab first.</p>
+                <p className="text-[11px] text-slate-400">TRACE drafts a Given / When / Then test from the requirement's first usable acceptance criterion. If there is none, fix the requirement on the Clarify tab first.</p>
               </div>
               {untested.map((r) => {
-                const canDraft = (r.acceptance_criteria || []).length > 0;
+                const canDraft = (r.acceptance_criteria || []).some((c) => !isPlaceholderCriterion(c));
                 return (
                   <div key={r.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-[3px] bg-slate-900 border border-slate-800 text-xs">
                     <div><span className="font-mono text-slate-500 mr-2">{r.id}</span><span className="text-white">{r.title}</span></div>
                     {canDraft ? (
                       <button onClick={() => onDraftTest(r.id)} className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-[3px] bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold cursor-pointer"><Plus className="w-3.5 h-3.5" />Draft test</button>
                     ) : (
-                      <button onClick={() => onSelectMode('AMBIGUITY')} className="shrink-0 px-3 py-1.5 rounded-[3px] bg-slate-950 border border-slate-700 text-slate-300 cursor-pointer">No criteria yet. Clarify first</button>
+                      <button onClick={() => onSelectMode('AMBIGUITY')} className="shrink-0 px-3 py-1.5 rounded-[3px] bg-slate-950 border border-slate-700 text-slate-300 cursor-pointer">No usable criteria yet. Clarify first</button>
                     )}
                   </div>
                 );
@@ -138,7 +139,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
           <div className="p-4 rounded-[4px] bg-[#070b16] border border-slate-800 space-y-3">
             <div>
               <h3 className="text-sm font-bold text-white flex items-center gap-1.5"><FlaskConical className="w-4 h-4 text-sky-400" />Test cases</h3>
-              <p className="text-[11px] text-slate-400">TRACE does not run your tests. Record the result your team got, so the memo reports it honestly. A failed test blocks launch.</p>
+              <p className="text-[11px] text-slate-400">TRACE does not run your tests. Record the result your team got, so the memo reports it honestly. Launch stays blocked until every requirement has a test that passed.</p>
             </div>
             {tests.map((t) => (
               <div key={t.id} className="p-3 rounded-[3px] bg-slate-900 border border-slate-800 text-xs space-y-2">

@@ -18,16 +18,16 @@ The site opens on a sample called **Project Phoenix**: a made-up plan to warn cu
 
 | Step | Where | What you should see |
 | --- | --- | --- |
-| 1 | Header | Score **81.7**, status **Blocked**. Two reasons: only 1 of 3 requirements has a test, and REQ-002 conflicts with REQ-003. |
+| 1 | Header | Score **81.7**, status **Blocked**. Two reasons: only 1 of 3 requirements has a test that passed, and REQ-002 conflicts with REQ-003. |
 | 2 | Clarify | REQ-002 asks for fully automatic outreach. REQ-003 says a person must approve first. Pick "Human-in-the-loop" and both are rewritten. The conflict blocker goes away. |
 | 3 | Clarify | REQ-002 still says "real-time". Pick "Within 24 hours". The score moves to **88.3**. |
 | 4 | Impact | Pick Risk Scoring Service. The failure spreads in 3 hops to the business outcome, and the score drops by 20 points. |
-| 5 | Launch → Tests | Draft tests for REQ-002 and REQ-003. Coverage hits 3 of 3, the score reaches **95.0** and the status turns **Ready**. |
+| 5 | Launch → Tests | Draft tests for REQ-002 and REQ-003. Nothing changes yet, because a test nobody ran proves nothing. Record both as passed: the score reaches **95.0** and the status turns **Ready**. |
 | 6 | Launch → Score breakdown | Every number above, row by row: items passed, rate, weight, points, and which item failed each check. |
 
 Every one of those numbers is checked by a test in [`frontend/src/lib/engine.test.ts`](frontend/src/lib/engine.test.ts).
 
-**Then try your own plan.** Paste requirements into the box on the first page and TRACE shows what to fix first. **Import** also reads OpenAPI, Docker Compose, Kubernetes and Terraform files. You can edit any requirement in your own words. Your work is saved in your browser, and you can download it as a file and import it again.
+**Then try your own plan.** Paste requirements, bullet lists or user stories into the box on the first page and TRACE shows what to fix first. **Import** also reads OpenAPI, Docker Compose, Kubernetes and Terraform files. You can edit any requirement in your own words. Your work is saved in your browser, and you can download it as a file and import it again.
 
 Your plan stays in your browser unless you press **Review with AI**, which sends the requirement text to Cloudflare's AI service.
 
@@ -37,9 +37,9 @@ Your plan stays in your browser unless you press **Review with AI**, which sends
 
 **The graph.** Every requirement, component, data source, test, goal and assumption is a node. Links have a type and a direction, for example `REQ-001 IMPLEMENTED_BY COMP-001`.
 
-**Vague wording.** Each requirement is checked against fixed patterns: speed words with no number ("real-time"), quality words that can't be tested ("seamless"), unbounded capacity ("unlimited"), unexplained mechanisms ("smart"), and vague actors ("users"), unmeasured qualities ("scalable") and open lists ("etc."). It also needs acceptance criteria and an owner. Some flags come with one-click rewrites. You can always write your own, or accept the word as clear enough.
+**Vague wording.** Each requirement is checked against fixed patterns: speed words with no number ("real-time"), quality words that can't be tested ("seamless"), unbounded capacity ("unlimited"), unexplained mechanisms ("smart"), and vague actors ("every user"), unmeasured qualities ("scalable") and open lists ("etc."). It also needs an owner and an acceptance criterion a tester could run: "Given x, when y, then z" does not count. Some flags come with one-click rewrites. You can always write your own, or accept the word as clear enough.
 
-**Conflicts.** Two requirements conflict when one asks for automatic action and another asks for a human approval gate for the same subject. You can say they don't conflict, or you pick an operating model and TRACE rewrites the requirements to match.
+**Conflicts.** TRACE looks for five kinds: automatic action vs. a human approval gate, data deleted before it may be deleted, two different time limits for the same thing, no account needed vs. an account required, and one requirement forbidding what another asks for. Where a rewrite is safe, you pick the answer and TRACE applies it. Otherwise you edit one yourself. You can also say they don't conflict.
 
 **Outages.** A failure only travels to things that depend on the broken item. `A DEPENDS_ON B` means if B fails, A is affected. `A VALIDATED_BY B` means if A fails, its test B is affected. TRACE runs a breadth-first search, so each item is reached once, at its shortest distance.
 
@@ -54,7 +54,7 @@ Your plan stays in your browser unless you press **Review with AI**, which sends
 
 Rates stay as exact fractions until the end and are rounded once. That is why the sample scores 81.7, not 81.8.
 
-**Hard blocking rules.** A weighted average can hide one bad gap behind several good ones, so seven rules block launch whatever the score: requirement precision under 60%, data readiness under 60%, test coverage under 50%, any unresolved conflict, a simulated outage that reaches a requirement, any failed test, or no requirements at all.
+**Hard blocking rules.** A weighted average can hide one bad gap behind several good ones, so seven rules block launch whatever the score: requirement precision under 60%, data readiness under 60%, any requirement without a test recorded as passed, any unresolved conflict, a simulated outage that reaches a requirement, any failed test, or no requirements at all.
 
 **AI review (optional).** A second opinion from Llama 3.3 70B on Cloudflare Workers AI. Every finding must quote words that are really in the requirement, or it is dropped. It never changes the score.
 
@@ -66,7 +66,8 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 
 ## What it does not do
 
-- The score does not use AI. Its rules are keyword patterns, so they can miss vague phrasing they were not written for. The optional AI review can catch more, but it can be wrong.
+- The score does not use AI. Its rules are keyword patterns, so they can miss vague phrasing and contradictions they were not written for. The optional AI review can catch more, but it can be wrong.
+- It checks how a plan is written, not whether the idea makes sense. A silly but precise plan can still be Ready.
 - It does not run your tests. On the site you record test results by hand.
 - It does not watch live traffic. The Python importers can read OpenTelemetry and eBPF captures saved as JSON files, but nothing is collected live, and that part is not on the website.
 - The weights are my judgement, not an industry standard. Each one has a written reason so you can disagree with it.

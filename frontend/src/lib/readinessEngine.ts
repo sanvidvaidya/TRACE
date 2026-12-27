@@ -154,7 +154,8 @@ export const AMBIGUITY_PATTERNS: AmbiguityPattern[] = [
   },
   {
     id: 'actor',
-    regex: /\b(users?|stakeholders?|someone)\b/i,
+    // "Users" on its own is normal English. "Every user" hides which role is meant.
+    regex: /\b(stakeholders?|someone|(?<=\b(?:every|all|any|each)\s)users?)\b(?!\s+(?:ids?|names?|accounts?|records?|roles?|data)\b)/i,
     reason: 'It is unclear who this is for',
     fix: 'Name the role.',
     fixes: [
@@ -183,7 +184,7 @@ export const AMBIGUITY_PATTERNS: AmbiguityPattern[] = [
   },
   {
     id: 'speed-adverb',
-    regex: /\b(quickly|rapidly|promptly|as soon as possible|asap)\b/i,
+    regex: /\b(quickly|rapidly|promptly|as soon as possible|asap|(?:in|within) a timely (?:manner|fashion)|(?:in|within) a reasonable (?:amount of )?time)\b/i,
     reason: 'Speed is not defined',
     fix: 'Say how fast, in seconds, minutes or hours.',
     unless: HAS_TIME,
@@ -200,7 +201,7 @@ export const AMBIGUITY_PATTERNS: AmbiguityPattern[] = [
   },
   {
     id: 'speed-adjective',
-    regex: /\b(fast|faster|responsive|snappy|low[\s-]latency)\b/i,
+    regex: /\b(fast|faster|responsive|snappy|low[\s-]latency|(?<!in a |within a )timely|(?<!in a |within a )reasonable (?:amount of )?time)\b/i,
     reason: 'Speed is not defined',
     fix: 'Say what must finish, and in how many seconds.',
     unless: HAS_TIME,
@@ -208,21 +209,21 @@ export const AMBIGUITY_PATTERNS: AmbiguityPattern[] = [
   },
   {
     id: 'ease',
-    regex: /\b(easy|easily|simple|user[\s-]friendly|effortless(?:ly)?)\b/i,
+    regex: /\b(easy|easily|simple(?!\s+(?:interest|majority|mail|storage|queue|object)\b)|user[\s-]friendly|effortless(?:ly)?)\b/i,
     reason: 'Ease of use cannot be tested as written',
     fix: 'Say what a first-time person can finish without help, and in how many steps or minutes.',
     fixes: [],
   },
   {
     id: 'quality',
-    regex: /\b(scalable|robust|secure|reliable|flexible|efficient|modern|high[\s-]quality|performant)\b/i,
+    regex: /\b(scalable|robust|secure|reliable|flexible|efficient|modern|high[\s-]quality|performant|delightful|engaging|relevant|graceful(?:ly)?|world[\s-]class|best[\s-]in[\s-]class|state[\s-]of[\s-]the[\s-]art|clean(?!\s+(?:up|install|room)\b|-))\b/i,
     reason: 'Quality word with no measure',
     fix: 'Say what would prove it: a load figure, an uptime target or a named security standard.',
     fixes: [],
   },
   {
     id: 'open-ended',
-    regex: /\b(etc|and so on|as appropriate|as needed|if possible|where possible|various|several|many)\b/i,
+    regex: /\b(etc|and so on|as appropriate|as needed|if possible|where possible|various|several|a large number of|large numbers of|a lot of|lots of|(?<!-|how |as )many(?!-))\b/i,
     reason: 'The scope is left open',
     fix: 'List every case, or give a number.',
     fixes: [],
@@ -236,7 +237,18 @@ export const AMBIGUITY_PATTERNS: AmbiguityPattern[] = [
   },
 ];
 
-export type AuditIssueKind = 'PATTERN' | 'NO_CRITERIA' | 'NO_OWNER';
+export type AuditIssueKind = 'PATTERN' | 'NO_CRITERIA' | 'PLACEHOLDER_CRITERIA' | 'NO_OWNER';
+
+const FILLER = /\b(tbd|tbc|todo|lorem|ipsum|foo|bar|baz|xxx+|placeholder|it works|works (?:as expected|correctly|properly|fine)|as expected|expected (?:result|outcome|behaviou?r))\b|\[[^\]]*\]/i;
+const realWords = (s: string) => (s.match(/[a-z]{3,}|\d+/gi) || []).filter((w) => !/^(?:the|and|then|when|given|that|this|with)$/i.test(w));
+
+/** True when a tester could not run this: blanks, filler, or "Given x, when y, then z". */
+export function isPlaceholderCriterion(ac: string): boolean {
+  if (FILLER.test(ac)) return true;
+  const m = /given\s+(.+?),?\s+when\s+(.+?),?\s+then\s+(.+)$/i.exec(ac);
+  if (!m) return realWords(ac).length < 3;
+  return !realWords(m[1]).length || !realWords(m[2]).length || realWords(m[3]).length < 2;
+}
 
 export interface AuditIssue {
   kind: AuditIssueKind;
@@ -283,7 +295,7 @@ export function auditRequirement(req: TraceNode): {
           label: 'Happy path',
           replacement: '',
           titleReplacement: '',
-          criterion: `Given valid input, when "${req.title}" runs, then the expected state change is recorded.`,
+          criterion: `Given [a starting point], when [someone does something], then [what they see or what is saved].`,
         },
         {
           label: 'Bad input',
@@ -292,6 +304,17 @@ export function auditRequirement(req: TraceNode): {
           criterion: `Given missing or invalid input, when "${req.title}" runs, then a clear validation error is shown and nothing changes.`,
         },
       ],
+    });
+  }
+
+  const weak = (req.acceptance_criteria || []).filter(isPlaceholderCriterion);
+  if (weak.length && weak.length === (req.acceptance_criteria || []).length) {
+    issues.push({
+      kind: 'PLACEHOLDER_CRITERIA',
+      match: weak[0].length > 60 ? `${weak[0].slice(0, 57)}...` : weak[0],
+      reason: 'No acceptance criterion a tester could run',
+      fix: 'Say the starting point, the action and the exact result to look for.',
+      fixes: [],
     });
   }
 
@@ -350,9 +373,13 @@ export function acceptTerm(req: TraceNode, patternId: string): TraceNode {
   return { ...req, metadata: { ...req.metadata, accepted_terms: [...new Set([...accepted, patternId])] } };
 }
 
+/** "As a shopper, I want to save my cart so that I can pay later" */
+export const STORY = /^as an?\s+(.+?),?\s+I\s+(?:want|need|would like|should be able|can)(?:\s+to)?\s+(.+?)(?:,?\s+so\s+(?:that\s+)?.+)?$/i;
+
 /** First few words of a requirement, without "The system must". */
 export function shortTitle(body: string): string {
-  const core = body.replace(/^(?:the\s+)?(?:system|app|platform|service)\s+(?:shall|must|should|will need to|needs to|has to|will)\s+/i, '');
+  const story = STORY.exec(body);
+  const core = (story ? story[2] : body).replace(/^(?:the\s+)?(?:system|app|platform|service)\s+(?:shall|must|should|will need to|needs to|has to|will)\s+/i, '');
   const words = core.split(/\s+/);
   let short = words.slice(0, 7).join(' ').replace(/[.,;:]$/, '');
   if (words.length > 7) short += '…';
@@ -399,6 +426,115 @@ export const CONFLICT_OPTIONS = [
   'Confidence tiers: the system acts alone above 92% model confidence, a person reviews the rest.',
 ];
 
+const UNIT_SECONDS: Array<[RegExp, number]> = [
+  [/^(?:ms|milli)/i, 0.001], [/^s/i, 1], [/^mo/i, 2_629_800], [/^mi/i, 60], [/^h/i, 3600], [/^d/i, 86_400], [/^w/i, 604_800], [/^y/i, 31_557_600],
+];
+const DURATION = /(\d+(?:\.\d+)?)[\s-]*(ms|milliseconds?|s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|weeks?|months?|years?)\b/i;
+const DELETES = /\b(?:delet|eras|purg|destroy|remov)\w*/i;
+const KEEPS = /\b(?:keep|kept|retain\w*|retention|archiv\w*|stor(?:e|ed|es|ing))\b/i;
+const CEILING = /\b(?:at most|no more than|no longer than|up to|maximum|max)\b/i;
+const FINISH_BY = /\b(?:within|under|in|less than|at most|no more than|below)\s+(?=\d)/i;
+const NO_ACCOUNT = /\b(?:guests?\b|anonymous(?:ly)?\b|without\s+(?:\w+\s+){0,2}(?:account|log(?:ging)?[\s-]?in|sign(?:ing)?[\s-]?(?:in|up)|regist\w+))/i;
+const NEEDS_ACCOUNT = /\b(?:must|shall|needs? to|has to|have to|required to)\s+(?:first\s+)?(?:create|have|register|sign|log|open)\b.*?\b(?:account|in|up|regist\w*)\b|\bregister(?:ed)?\s+before\b|\b(?:login|registration|account)\s+is\s+required\b/i;
+const NOT = /\b(?:must|shall|should|can|may|will)\s*not\b|\bcannot\b|\bnever\b/i;
+const RULE_WORDS = new Set(['second', 'minute', 'hour', 'day', 'week', 'month', 'year', 'keep', 'kept', 'retain', 'delet', 'remov', 'eras', 'purg', 'stor', 'archiv', 'least', 'most', 'more', 'than', 'account', 'creat', 'register', 'guest', 'every', 'never', 'anonymou']);
+
+interface Duration { text: string; seconds: number }
+function durationOf(text: string): Duration | null {
+  const m = DURATION.exec(text);
+  if (!m) return null;
+  const unit = UNIT_SECONDS.find(([re]) => re.test(m[2]))!;
+  return { text: m[0], seconds: Number(m[1]) * unit[1] };
+}
+
+/** How long data must stay (min) or may stay (max). */
+function retention(text: string): { min?: Duration; max?: Duration } | null {
+  const d = durationOf(text);
+  if (!d) return null;
+  if (KEEPS.test(text)) return CEILING.test(text) ? { max: d } : { min: d };
+  return DELETES.test(text) ? { max: d } : null;
+}
+
+const overlap = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w));
+const topic = (n: TraceNode) => new Set([...subjects({ ...n, title: '' })].filter((w) => !RULE_WORDS.has(w)));
+
+type Found = Pick<Contradiction, 'kind' | 'title' | 'description' | 'options' | 'prompt'> & { auto_req?: string; manual_req?: string };
+
+/** The first kind of contradiction found between two requirements, if any. */
+/** "must sign in to check out": is checking out also what the open requirement allows? */
+function sameGatedAction(closed: string, open: string): boolean {
+  const actions = [...closed.matchAll(/\b(?:to|before|for)\s+([a-z]{3,})/gi)].map((m) => m[1].toLowerCase().replace(/ing$/, ''));
+  const words: string[] = open.toLowerCase().match(/[a-z]+/g) || [];
+  return actions.some((a) => words.some((w) => w === a || w.replace(/ing$/, '') === a));
+}
+
+function compare(ra: TraceNode, rb: TraceNode): Found | null {
+  const sa = stance(ra);
+  const sb = stance(rb);
+  const pair = sa.auto && sb.manual ? [ra, rb] : sb.auto && sa.manual ? [rb, ra] : null;
+  if (pair && overlap(subjects(ra), subjects(rb)).length) {
+    return {
+      kind: 'AUTONOMY', auto_req: pair[0].id, manual_req: pair[1].id,
+      title: 'Full automation vs. a mandatory human gate',
+      description: `${pair[0].id} asks the system to act on its own. ${pair[1].id} says a person must approve first. Both mention the same thing, so both cannot be true as written.`,
+      prompt: 'Pick the operating model. TRACE rewrites the requirements to match:',
+      options: CONFLICT_OPTIONS,
+    };
+  }
+
+  const a = ra.description;
+  const b = rb.description;
+  const ta = topic(ra);
+  const tb = topic(rb);
+  const shared = overlap(ta, tb);
+  const alike = shared.length / Math.max(1, new Set([...ta, ...tb]).size);
+  const da = durationOf(a);
+  const db = durationOf(b);
+  const pickOne = da && db ? [`Use "${da.text}" from ${ra.id} in both.`, `Use "${db.text}" from ${rb.id} in both.`] : [];
+  const choose = 'Pick the figure that is right. TRACE puts it in both requirements:';
+
+  const ka = retention(a);
+  const kb = retention(b);
+  if (ka && kb && shared.length) {
+    const clash = (x: typeof ka, y: typeof ka) => !!(x.max && y.min && x.max.seconds < y.min.seconds);
+    if (clash(ka, kb) || clash(kb, ka)) {
+      return {
+        kind: 'RETENTION', title: 'Deleted before it may be deleted',
+        description: `${ra.id} says "${da!.text}" and ${rb.id} says "${db!.text}" for the same data (${shared.slice(0, 3).join(', ')}). One deletes it while the other still needs it.`,
+        prompt: choose, options: pickOne,
+      };
+    }
+  }
+
+  if (!ka && !kb && da && db && da.seconds !== db.seconds && FINISH_BY.test(a) && FINISH_BY.test(b) && alike >= 0.5) {
+    return {
+      kind: 'LIMIT', title: 'Two different time limits',
+      description: `${ra.id} says "${da.text}" and ${rb.id} says "${db.text}" for what looks like the same thing. A tester would not know which one to check.`,
+      prompt: choose, options: pickOne,
+    };
+  }
+
+  const open = NO_ACCOUNT.test(a) ? ra : NO_ACCOUNT.test(b) ? rb : null;
+  const closed = open === ra ? rb : ra;
+  if (open && !NO_ACCOUNT.test(closed.description) && NEEDS_ACCOUNT.test(closed.description)
+    && (sameGatedAction(closed.description, open.description) || /\b(?:every|all|each|any)\b/i.test(closed.description))) {
+    return {
+      kind: 'ACCESS', title: 'No account needed vs. an account required',
+      description: `${open.id} lets people in without an account. ${closed.id} says they must have one.`,
+      prompt: 'Only you know which is right. Open one of the two above and edit it.', options: [],
+    };
+  }
+
+  if (NOT.test(a) !== NOT.test(b) && shared.length >= 2 && alike >= 0.75) {
+    return {
+      kind: 'OPPOSITE', title: 'One says do it, the other says never',
+      description: `${ra.id} and ${rb.id} describe almost the same thing, but one of them forbids it.`,
+      prompt: 'Only you know which is right. Open one of the two above and edit it.', options: [],
+    };
+  }
+  return null;
+}
+
 export function detectConflicts(requirements: TraceNode[]): Contradiction[] {
   const conflicts: Contradiction[] = [];
   for (let i = 0; i < requirements.length; i++) {
@@ -407,26 +543,8 @@ export function detectConflicts(requirements: TraceNode[]): Contradiction[] {
       const rb = requirements[j];
       const dismissed: string[] = [...(ra.metadata?.not_conflicting || []), ...(rb.metadata?.not_conflicting || [])];
       if (dismissed.includes(ra.id) || dismissed.includes(rb.id)) continue;
-      const sa = stance(ra);
-      const sb = stance(rb);
-      let auto: TraceNode | null = null;
-      let manual: TraceNode | null = null;
-      if (sa.auto && sb.manual) { auto = ra; manual = rb; }
-      else if (sb.auto && sa.manual) { auto = rb; manual = ra; }
-      const about = subjects(rb);
-      const shared = auto ? [...subjects(ra)].filter((w) => about.has(w)) : [];
-      if (auto && manual && shared.length) {
-        conflicts.push({
-          id: `CONF-${ra.id}-${rb.id}`,
-          req_1: ra.id,
-          req_2: rb.id,
-          auto_req: auto.id,
-          manual_req: manual.id,
-          title: 'Full automation vs. a mandatory human gate',
-          description: `${auto.id} asks the system to act on its own. ${manual.id} says a person must approve first. Both mention the same thing, so both cannot be true as written.`,
-          options: CONFLICT_OPTIONS,
-        });
-      }
+      const found = compare(ra, rb);
+      if (found) conflicts.push({ id: `CONF-${ra.id}-${rb.id}`, req_1: ra.id, req_2: rb.id, ...found });
     }
   }
   return conflicts;
@@ -459,6 +577,23 @@ export function resolveConflict(
   conflict: Contradiction,
   optionIndex: number
 ): Record<string, TraceNode> {
+  if (conflict.kind === 'RETENTION' || conflict.kind === 'LIMIT') {
+    const [keep, change] = (optionIndex === 0 ? [conflict.req_1, conflict.req_2] : [conflict.req_2, conflict.req_1])
+      .map((id) => nodes.find((n) => n.id === id)!);
+    const right = durationOf(keep.description)!.text;
+    const wrong = durationOf(change.description)!.text;
+    const swap = (t: string) => t.split(wrong).join(right);
+    const description = swap(change.description);
+    return {
+      [change.id]: {
+        ...change, description,
+        title: change.metadata?.auto_title ? shortTitle(description) : swap(change.title),
+        acceptance_criteria: (change.acceptance_criteria || []).map(swap),
+        validation_status: 'VALIDATED_BY_HUMAN',
+      },
+    };
+  }
+  if (conflict.kind !== 'AUTONOMY') return {};
   const auto = nodes.find((n) => n.id === conflict.auto_req)!;
   const manual = nodes.find((n) => n.id === conflict.manual_req)!;
   const out: Record<string, TraceNode> = {};
@@ -659,7 +794,7 @@ export const DIMENSION_SPECS: Array<{
   },
   {
     key: 'Testability Coverage', weight: 0.1, types: ['REQUIREMENT'],
-    rule: 'A requirement passes if at least one test case is linked to it.',
+    rule: 'A requirement passes if at least one linked test is recorded as passed. A drafted test that was never run does not count.',
     rationale: 'Untested requirements are promises nobody checks.',
   },
   {
@@ -672,12 +807,22 @@ export const DIMENSION_SPECS: Array<{
 export const BLOCKER_RULES = [
   { id: 'precision', rule: 'Requirement Precision below 60%' },
   { id: 'data', rule: 'Data Readiness below 60%' },
-  { id: 'tests', rule: 'Test coverage below 50%' },
+  { id: 'tests', rule: 'Any requirement without a test that passed' },
   { id: 'conflicts', rule: 'Any unresolved conflict between requirements' },
   { id: 'outage', rule: 'Any simulated outage that reaches a requirement' },
   { id: 'failed-tests', rule: 'Any test recorded as failed' },
   { id: 'scope', rule: 'No requirements in the project' },
 ];
+
+/** Tests for each requirement, whether joined by id or by a VALIDATED_BY link. */
+function linkedTests(tests: TraceNode[], edges: TraceEdge[]): Map<string, TraceNode[]> {
+  const byId = new Map(tests.map((t) => [t.id, t]));
+  const out = new Map<string, TraceNode[]>();
+  const add = (req: string, t?: TraceNode) => { if (t) out.set(req, [...(out.get(req) || []), t]); };
+  tests.forEach((t) => t.requirement_id && add(t.requirement_id, t));
+  edges.forEach((e) => { if (e.relation === 'VALIDATED_BY') add(e.source_id, byId.get(e.target_id)); });
+  return out;
+}
 
 export function evaluateReadiness(
   nodes: TraceNode[],
@@ -694,11 +839,7 @@ export function evaluateReadiness(
 
   const reqs = nodes.filter((n) => n.node_type === 'REQUIREMENT');
   const tests = nodes.filter((n) => n.node_type === 'TEST_CASE');
-  const testedReqIds = new Set<string>();
-  tests.forEach((t) => t.requirement_id && testedReqIds.add(t.requirement_id));
-  edges.forEach((e) => {
-    if (e.relation === 'VALIDATED_BY') testedReqIds.add(e.source_id);
-  });
+  const testsOf = linkedTests(tests, edges);
 
   const check = (key: string, n: TraceNode): { passed: boolean; reason: string } => {
     switch (key) {
@@ -729,7 +870,12 @@ export function evaluateReadiness(
           ? { passed: true, reason: `${n.layer}, ${n.lifecycle_state}` }
           : { passed: false, reason: !n.layer ? 'No layer' : 'No lifecycle state' };
       case 'Testability Coverage':
-        return testedReqIds.has(n.id) ? { passed: true, reason: 'Has a linked test' } : { passed: false, reason: 'No linked test' };
+        {
+        const linked = testsOf.get(n.id) || [];
+        if (linked.some((t) => t.test_status === 'PASSED')) return { passed: true, reason: 'Has a test that passed' };
+        if (!linked.length) return { passed: false, reason: 'No linked test' };
+        return { passed: false, reason: linked.some((t) => t.test_status === 'FAILED') ? 'Its test failed' : 'Its test has not been run' };
+      }
       case 'Governance & Security':
         return n.contains_pii !== undefined && n.contains_pii !== null
           ? { passed: true, reason: n.contains_pii ? 'Marked: contains personal data' : 'Marked: no personal data' }
@@ -783,9 +929,9 @@ export function evaluateReadiness(
     blocker_details.push({ id: 'precision', rule: BLOCKER_RULES[0].rule, message: `Requirement precision is ${pct(frac('Requirement Precision'))}. Fix vague or untestable requirements first.` });
   if (frac('Data Readiness') < 0.6)
     blocker_details.push({ id: 'data', rule: BLOCKER_RULES[1].rule, message: `Only ${pct(frac('Data Readiness'))} of data sources are confirmed.` });
-  if (frac('Testability Coverage') < 0.5) {
+  if (frac('Testability Coverage') < 1) {
     const d = dimensions['Testability Coverage'];
-    blocker_details.push({ id: 'tests', rule: BLOCKER_RULES[2].rule, message: `Only ${d.checks.filter((c) => c.passed).length} of ${d.checks.length} requirements have a test (${pct(frac('Testability Coverage'))}).` });
+    blocker_details.push({ id: 'tests', rule: BLOCKER_RULES[2].rule, message: `${d.checks.filter((c) => c.passed).length} of ${d.checks.length} requirements have a test that passed.` });
   }
   const conflicts = detectConflicts(reqs);
   if (conflicts.length)
@@ -816,9 +962,9 @@ export function evaluateReadiness(
 /* 5. Test drafting                                                    */
 /* ------------------------------------------------------------------ */
 
-/** Draft a test case from a requirement's first acceptance criterion. */
+/** Draft a test case from a requirement's first usable acceptance criterion. It counts only once it has been run and passed. */
 export function draftTestFor(req: TraceNode, existingIds: Set<string>): { test: TraceNode; edge: TraceEdge } | null {
-  const ac = (req.acceptance_criteria || [])[0];
+  const ac = (req.acceptance_criteria || []).find((c) => !isPlaceholderCriterion(c));
   if (!ac) return null;
   const m = /given\s+(.+?),\s*when\s+(.+?),\s*then\s+(.+?)\.?$/i.exec(ac);
   let n = 1;
@@ -829,7 +975,7 @@ export function draftTestFor(req: TraceNode, existingIds: Set<string>): { test: 
       id,
       node_type: 'TEST_CASE',
       title: `Verify: ${req.title}`,
-      description: `Drafted from ${req.id}'s first acceptance criterion.`,
+      description: `Drafted from one of ${req.id}'s acceptance criteria.`,
       epistemic_status: 'INFERENCE',
       validation_status: 'PROPOSED_BY_AI',
       confidence: 1,
@@ -902,7 +1048,7 @@ export function nextFixes(nodes: TraceNode[], readiness: ReadinessResult): NextF
   for (const c of failing('Requirement Precision'))
     out.push({ id: `clear-${c.id}`, title: `Make ${c.id} testable`, why: `${c.title}: ${c.reason}.`, where: 'CLARIFY', nodeId: c.id, blocks: blocking.has('precision'), points: gain('Requirement Precision') });
   for (const c of failing('Testability Coverage'))
-    out.push({ id: `test-${c.id}`, title: `Add a test for ${c.id}`, why: `${c.title} has no linked test.`, where: 'TESTS', nodeId: c.id, blocks: blocking.has('tests'), points: gain('Testability Coverage') });
+    if (c.reason !== 'Its test failed') out.push({ id: `test-${c.id}`, title: c.reason === 'No linked test' ? `Add a test for ${c.id}` : `Run the test for ${c.id}`, why: `${c.title}: ${c.reason.toLowerCase()}.`, where: 'TESTS', nodeId: c.id, blocks: blocking.has('tests'), points: gain('Testability Coverage') });
   for (const c of failing('Data Readiness'))
     out.push({ id: `data-${c.id}`, title: `Confirm access to ${c.title}`, why: `${c.reason}.`, where: 'MAP', nodeId: c.id, blocks: blocking.has('data'), points: gain('Data Readiness') });
   for (const c of failing('Governance & Security'))
