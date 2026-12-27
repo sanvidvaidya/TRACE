@@ -10,8 +10,7 @@
   },
   // Optional AI review. Uses the Workers AI daily allowance.
   "ai": { "binding": "AI" },
-  // Anonymous event counts. Turn on Analytics Engine in the dashboard before the first deploy.
-  "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "trace_events" }],
+  // Event counts are off until Analytics Engine is on for the account. See docs/ANALYTICS.md.
   "ratelimits": [
     { "name": "REVIEW_LIMIT", "namespace_id": "7101", "simple": { "limit": 5, "period": 60 } },
     { "name": "EVENT_LIMIT", "namespace_id": "7102", "simple": { "limit": 60, "period": 60 } }

@@ -2,11 +2,17 @@
 
 ## Before the first deploy
 
-1. In the Cloudflare dashboard, turn on **Workers Analytics Engine** for the account. A deploy can fail until it is on.
+1. Event counts are off by default. To switch them on, first turn on **Workers Analytics Engine** in the Cloudflare dashboard,
+   then add this line to `wrangler.jsonc`:
+
+   ```json
+   "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "trace_events" }],
+   ```
+
 2. Workers AI needs no key. On the Workers Free plan it stops once the daily allowance is used. On the Paid plan, use above
    the allowance is billed, so check your plan first.
 
-To switch a feature off, delete its block (`ai` or `analytics_engine_datasets`) from `wrangler.jsonc`. The rest of the site keeps working.
+To switch AI review off, delete the `ai` line from `wrangler.jsonc`. The rest of the site keeps working.
 
 ## What is counted
 
