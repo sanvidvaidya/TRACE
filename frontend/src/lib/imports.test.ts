@@ -7,7 +7,7 @@ import {
 } from './readinessEngine';
 import { isPlaceholderCriterion } from './readinessEngine';
 import { importSource, mergeImport } from './parsers';
-import { readProject, writeProject } from './project';
+import { isUntouchedSample, readProject, writeProject } from './project';
 import { SAMPLES } from './samples';
 
 const load = (text: string) => mergeImport({ nodes: [], edges: [] }, importSource(text), 'replace');
@@ -126,6 +126,19 @@ describe('reading and saving plans', () => {
   });
   it.each(['{"trace_project":2}', '{"trace_project":1,"nodes":[{"id":1}],"edges":[]}'])('rejects %s', (text) => {
     expect(() => readProject(text)).toThrow();
+  });
+});
+
+describe('reopening the sample', () => {
+  const old = INITIAL_NODES.map((n) => (n.id === 'TEST-001' ? { ...n, test_status: undefined } : n));
+  const entry = { id: 'h-0', title: 'Loaded', timestamp: '10:00', nodesCount: old.length, score: 78.3, nodes: old, edges: INITIAL_EDGES };
+  const reopen = (over: object) => isUntouchedSample(readProject(writeProject({ title: 'Phoenix', nodes: old, edges: INITIAL_EDGES, history: [entry], ...over })));
+  it('replaces an old copy nobody edited', () => expect(reopen({})).toBe(true));
+  it('keeps a recorded test result, which is not in the change log', () =>
+    expect(reopen({ nodes: old.map((n) => (n.id === 'TEST-001' ? { ...n, test_status: 'FAILED' } : n)) })).toBe(false));
+  it('keeps logged edits and imported plans', () => {
+    expect(reopen({ history: [{ ...entry, id: 'h-1' }, entry] })).toBe(false);
+    expect(reopen({ history: [] })).toBe(false);
   });
 });
 

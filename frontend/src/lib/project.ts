@@ -48,10 +48,22 @@ export function readProject(text: string): SavedProject {
   return { title: isText(raw.title) ? raw.title : 'Saved project', nodes: raw.nodes, edges: raw.edges, history };
 }
 
+/**
+ * True when the save is only the sample as first loaded. Test results are not in the
+ * change log, so the graph itself is compared, not just the number of entries.
+ */
+export function isUntouchedSample(p: SavedProject): boolean {
+  const [first] = p.history;
+  return p.history.length === 1 && first.id === 'h-0'
+    && JSON.stringify([p.nodes, p.edges]) === JSON.stringify([first.nodes, first.edges]);
+}
+
 export function loadProject(): SavedProject | null {
   try {
     const text = localStorage.getItem(KEY);
-    return text ? readProject(text) : null;
+    if (!text) return null;
+    const p = readProject(text);
+    return isUntouchedSample(p) ? null : p; // Show today's sample, not an old copy of it.
   } catch {
     return null; // Storage blocked, or an unreadable save: start fresh.
   }
