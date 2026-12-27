@@ -29,6 +29,14 @@ describe('AI review', () => {
     expect((await res.json()).findings).toHaveLength(1);
   });
 
+  it('reads JSON wrapped in other text, and asks once without a response format', async () => {
+    const AI = ai('Here you go:\n```json\n' + JSON.stringify({ findings: [good] }) + '\n```');
+    const res = await call('/api/review', { items: ITEMS }, { AI });
+    expect((await res.json()).findings).toEqual([good]);
+    expect(AI.run).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(AI.run.mock.calls)).not.toContain('response_format');
+  });
+
   it('says no problems only when every requirement was judged clear', async () => {
     const status = async (findings: unknown[]) => (await call('/api/review', { items: ITEMS }, { AI: ai({ findings }) })).status;
     expect(await status([{ ...good, clear: true }])).toBe(200);
