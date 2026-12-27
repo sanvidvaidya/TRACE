@@ -10,7 +10,8 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
     const passed = d.checks.filter((c) => c.passed).length;
     const total = d.checks.length;
     const frac = total ? passed / total : 0;
-    return { name, d, passed, total, frac, points: frac * d.weight * 100 };
+    const weight = d.assessed ? d.weight / readiness.assessed_weight : 0;
+    return { name, d, passed, total, frac, weight, points: frac * weight * 100 };
   });
   const sum = rows.reduce((a, r) => a + r.points, 0);
   const failedRules = new Set(readiness.blocker_details.map((b) => b.id));
@@ -48,12 +49,12 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
                           {r.name}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-slate-300">{r.passed} / {r.total}</td>
-                      <td className={`px-3 py-2.5 text-right font-mono whitespace-nowrap ${r.frac >= 0.8 ? 'text-emerald-400' : r.frac >= 0.5 ? 'text-amber-400' : 'text-rose-400'}`}>
-                        {Math.round(r.frac * 100)}%
+                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-slate-300">{r.d.assessed ? `${r.passed} / ${r.total}` : 'Not assessed'}</td>
+                      <td className={`px-3 py-2.5 text-right font-mono whitespace-nowrap ${!r.d.assessed ? 'text-slate-600' : r.frac >= 0.8 ? 'text-emerald-400' : r.frac >= 0.5 ? 'text-amber-400' : 'text-rose-400'}`}>
+                        {r.d.assessed ? `${Math.round(r.frac * 100)}%` : '–'}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-slate-400">× {Math.round(r.d.weight * 100)}%</td>
-                      <td className="px-4 py-2.5 text-right font-mono whitespace-nowrap text-white">{r.points.toFixed(2)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-slate-400">{r.d.assessed ? `× ${Math.round(r.weight * 1000) / 10}%` : '–'}</td>
+                      <td className="px-4 py-2.5 text-right font-mono whitespace-nowrap text-white">{r.d.assessed ? r.points.toFixed(2) : '–'}</td>
                     </tr>
                     {isOpen && (
                       <tr className="bg-slate-950/60">
@@ -69,7 +70,7 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
                                 <span className="text-slate-500">: {c.reason}</span>
                               </li>
                             ))}
-                            {r.d.checks.length === 0 && <li className="text-[11px] text-slate-500">Nothing of this type in the project, so this check scores 0.</li>}
+                            {r.d.checks.length === 0 && <li className="text-[11px] text-slate-500">The project has nothing of this type, so this check is left out and its weight ({Math.round(r.d.weight * 100)}%) is shared among the others.</li>}
                           </ul>
                         </td>
                       </tr>
@@ -79,14 +80,14 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
               })}
               <tr className="border-t border-slate-700 bg-slate-900/60">
                 <td className="px-4 py-2.5 font-semibold text-white" colSpan={3}>Total</td>
-                <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-slate-400">100%</td>
+                <td className="px-3 py-2.5 text-right font-mono whitespace-nowrap text-slate-400">{readiness.assessed_weight ? '100%' : '–'}</td>
                 <td className="px-4 py-2.5 text-right font-mono whitespace-nowrap font-bold text-white">{sum.toFixed(2)} → {readiness.total_score.toFixed(1)}</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p className="px-4 py-2.5 text-[11px] text-slate-500 border-t border-slate-800">
-          Rates are kept as exact fractions until the end and rounded once, so 2 of 3 counts as 66.67%, not 67%. Click any row to see each item and why it passed or failed.
+          Rates are kept as exact fractions until the end and rounded once, so 2 of 3 counts as 66.67%, not 67%. Checks with nothing to check are left out. Click any row to see each item and why it passed or failed.
         </p>
       </div>
 

@@ -130,6 +130,8 @@ export interface ReadinessDimension {
   score: number;
   /** Weight between 0 and 1. All weights sum to 1. */
   weight: number;
+  /** False when the project has nothing of this type, so the check says nothing. */
+  assessed: boolean;
   notes: string;
   /** Plain-English statement of the rule each item is checked against. */
   rule: string;
@@ -152,6 +154,10 @@ export interface ReadinessResult {
   blocker_details: Blocker[];
   is_ready: boolean;
   dimensions: Record<string, ReadinessDimension>;
+  /** Checks left out of the score because there was nothing to check. */
+  not_assessed: string[];
+  /** Sum of the weights that were assessed, between 0 and 1. */
+  assessed_weight: number;
 }
 
 export interface ResolutionOption {
@@ -186,4 +192,5 @@ export interface VersionSnapshot {
   score: number;
   nodes: TraceNode[];
   edges: TraceEdge[];
+  projectTitle?: string;
 }

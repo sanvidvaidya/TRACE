@@ -27,7 +27,9 @@ The site opens on a sample called **Project Phoenix**: a made-up plan to warn cu
 
 Every one of those numbers is checked by a test in [`frontend/src/lib/engine.test.ts`](frontend/src/lib/engine.test.ts).
 
-You can also click **Import** and paste your own file, or pick a sample: plain-English requirements, OpenAPI, Docker Compose, Kubernetes or Terraform. The graph and score rebuild from what you paste. Nothing is uploaded.
+**Then try your own plan.** Paste requirements into the box on the first page and TRACE shows what to fix first. **Import** also reads OpenAPI, Docker Compose, Kubernetes and Terraform files. You can edit any requirement in your own words. Your work is saved in your browser, and you can download it as a file and import it again.
+
+Your plan stays in your browser unless you press **Review with AI**, which sends the requirement text to Cloudflare's AI service.
 
 ---
 
@@ -35,13 +37,13 @@ You can also click **Import** and paste your own file, or pick a sample: plain-E
 
 **The graph.** Every requirement, component, data source, test, goal and assumption is a node. Links have a type and a direction, for example `REQ-001 IMPLEMENTED_BY COMP-001`.
 
-**Vague wording.** Each requirement is checked against fixed patterns: speed words with no number ("real-time"), quality words that can't be tested ("seamless"), unbounded capacity ("unlimited"), unexplained mechanisms ("smart"), and vague actors ("users"). It also needs acceptance criteria and an owner. Each flag comes with concrete rewrites.
+**Vague wording.** Each requirement is checked against fixed patterns: speed words with no number ("real-time"), quality words that can't be tested ("seamless"), unbounded capacity ("unlimited"), unexplained mechanisms ("smart"), and vague actors ("users"), unmeasured qualities ("scalable") and open lists ("etc."). It also needs acceptance criteria and an owner. Some flags come with one-click rewrites. You can always write your own, or accept the word as clear enough.
 
-**Conflicts.** Two requirements conflict when one asks for automatic action and another asks for a human approval gate. You pick an operating model and TRACE rewrites the requirements to match.
+**Conflicts.** Two requirements conflict when one asks for automatic action and another asks for a human approval gate for the same subject. You can say they don't conflict, or you pick an operating model and TRACE rewrites the requirements to match.
 
 **Outages.** A failure only travels to things that depend on the broken item. `A DEPENDS_ON B` means if B fails, A is affected. `A VALIDATED_BY B` means if A fails, its test B is affected. TRACE runs a breadth-first search, so each item is reached once, at its shortest distance.
 
-**Readiness score.** Eight checks, each a share of items that pass, multiplied by a weight. Weights add up to 100%:
+**Readiness score.** Eight checks, each a share of items that pass, multiplied by a weight. Weights add up to 100%. If a project has nothing for a check to look at, that check is marked "not assessed" and its weight is shared among the others:
 
 | Check | Weight | Why |
 | --- | --- | --- |
@@ -52,7 +54,11 @@ You can also click **Import** and paste your own file, or pick a sample: plain-E
 
 Rates stay as exact fractions until the end and are rounded once. That is why the sample scores 81.7, not 81.8.
 
-**Hard blocking rules.** A weighted average can hide one bad gap behind several good ones, so five rules block launch whatever the score: requirement precision under 60%, data readiness under 60%, test coverage under 50%, any unresolved conflict, or a simulated outage that reaches a requirement.
+**Hard blocking rules.** A weighted average can hide one bad gap behind several good ones, so seven rules block launch whatever the score: requirement precision under 60%, data readiness under 60%, test coverage under 50%, any unresolved conflict, a simulated outage that reaches a requirement, any failed test, or no requirements at all.
+
+**AI review (optional).** A second opinion from Llama 3.3 70B on Cloudflare Workers AI. Every finding must quote words that are really in the requirement, or it is dropped. It never changes the score.
+
+**Analytics.** The site counts a fixed list of anonymous events, such as "a plan was imported". No plan text, cookies or IP addresses are stored. The full list is in [`events.ts`](frontend/src/lib/events.ts), and [docs/ANALYTICS.md](docs/ANALYTICS.md) shows how to read the numbers.
 
 **Drift checks in CI.** The Python side of the repo stores graphs in SQLite and runs in GitHub Actions. On each pull request, [`trace_drift.py`](trace_drift.py) compares changed files with an approved architecture profile and fails the build on high or critical drift.
 
@@ -60,8 +66,8 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 
 ## What it does not do
 
-- It does not use AI to read requirements. The rules are keyword patterns, so they can miss vague phrasing they were not written for.
-- It does not run your tests. On the site you record test results by hand. The blocking rule checks coverage, not results.
+- The score does not use AI. Its rules are keyword patterns, so they can miss vague phrasing they were not written for. The optional AI review can catch more, but it can be wrong.
+- It does not run your tests. On the site you record test results by hand.
 - It does not watch live traffic. The Python importers can read OpenTelemetry and eBPF captures saved as JSON files, but nothing is collected live, and that part is not on the website.
 - The weights are my judgement, not an industry standard. Each one has a written reason so you can disagree with it.
 - When requirements and infrastructure come from separate files, links between them are guessed from matching names. They are drawn dashed and need a person to confirm them.
@@ -74,6 +80,8 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 | --- | --- |
 | Score, blockers, vague-wording rules, outage search | [`frontend/src/lib/readinessEngine.ts`](frontend/src/lib/readinessEngine.ts) |
 | Browser importers | [`frontend/src/lib/parsers.ts`](frontend/src/lib/parsers.ts) |
+| Tests for imported plans, conflicts and saving | [`frontend/src/lib/imports.test.ts`](frontend/src/lib/imports.test.ts) |
+| AI review and event counting (the only server code) | [`frontend/src/worker/index.ts`](frontend/src/worker/index.ts) |
 | Tests that pin the sample numbers | [`frontend/src/lib/engine.test.ts`](frontend/src/lib/engine.test.ts) |
 | Sample project data | [`frontend/src/data/phoenixData.json`](frontend/src/data/phoenixData.json) |
 | Python importers and SQLite store | [`trace_ingest.py`](trace_ingest.py) |

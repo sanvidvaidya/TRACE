@@ -16,6 +16,7 @@ const KIND_LABEL: Record<SourceKind, string> = {
   compose: 'Docker Compose',
   kubernetes: 'Kubernetes YAML',
   terraform: 'Terraform (HCL or JSON)',
+  trace: 'Saved TRACE project',
 };
 
 const TYPE_LABEL: Record<string, string> = {
@@ -46,7 +47,8 @@ export const IngestModal: React.FC<Props> = ({ isOpen, onClose, onImport, onRese
   const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 512 * 1024) { alert('Please use a file under 512 KB.'); return; }
+    const limit = file.name.endsWith('.json') ? 5 : 0.5; // Saved projects carry their change log.
+    if (file.size > limit * 1024 * 1024) { alert(`Please use a file under ${limit * 1024} KB.`); return; }
     const reader = new FileReader();
     reader.onload = (ev) => setText(String(ev.target?.result || ''));
     reader.readAsText(file);
@@ -58,7 +60,7 @@ export const IngestModal: React.FC<Props> = ({ isOpen, onClose, onImport, onRese
         <div className="px-5 py-4 border-b border-slate-800 flex items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-white">Import your own project</h2>
-            <p className="text-xs text-slate-400 mt-0.5">Paste a requirements doc or an infrastructure file. It is read in your browser and never uploaded.</p>
+            <p className="text-xs text-slate-400 mt-0.5">Paste a requirements doc or an infrastructure file. It is read in your browser, not uploaded.</p>
           </div>
           <button onClick={onClose} className="p-1 text-slate-400 hover:text-white cursor-pointer" aria-label="Close"><X className="w-4 h-4" /></button>
         </div>
@@ -79,7 +81,7 @@ export const IngestModal: React.FC<Props> = ({ isOpen, onClose, onImport, onRese
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={'Paste here. For requirements, write one per line using "must", "shall" or "should".\nAdd "Given ..., when ..., then ..." lines under a requirement for acceptance criteria, and "Owner: Team" for an owner.'}
+            placeholder={'Paste here. For requirements, write one per line, or use a bullet list.\nAdd "Given ..., when ..., then ..." lines under a requirement for acceptance criteria, and "Owner: Team" for an owner.'}
             className="w-full h-56 p-3 rounded-[3px] bg-slate-950 border border-slate-800 focus:border-sky-500 outline-none font-mono text-xs text-slate-200 resize-y"
             spellCheck={false}
           />
@@ -129,7 +131,7 @@ export const IngestModal: React.FC<Props> = ({ isOpen, onClose, onImport, onRese
           )}
 
           <p className="text-[11px] text-slate-500">
-            Supported: plain-English requirements, OpenAPI 3 / Swagger, Docker Compose, Kubernetes YAML and Terraform. These mirror the Python importers in <code>trace_ingest.py</code>.
+            Supported: plain-English requirements, OpenAPI 3 / Swagger, Docker Compose, Kubernetes YAML, Terraform, and TRACE projects you downloaded.
             When you add infrastructure to requirements, TRACE links them where a requirement names a component, and marks those links as inferred.
           </p>
         </div>

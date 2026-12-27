@@ -1,8 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { TraceNode, TraceEdge, ReadinessResult } from '../types/trace';
 import { SpatialMode } from './TraceHeader';
-import { auditRequirement, detectConflicts } from '../lib/readinessEngine';
-import { ArrowRight, Lock, CheckCircle2, Wand2, Zap, ClipboardCheck, UploadCloud, ExternalLink } from 'lucide-react';
+import { auditRequirement, detectConflicts, nextFixes, NextFix } from '../lib/readinessEngine';
+import { ArrowRight, Lock, CheckCircle2, Wand2, Zap, ClipboardCheck, UploadCloud, ExternalLink, Download } from 'lucide-react';
 
 interface Props {
   nodes: TraceNode[];
@@ -11,12 +11,29 @@ interface Props {
   projectTitle: string;
   onSelectMode: (m: SpatialMode) => void;
   onOpenIngest: () => void;
+  onPastePlan: (text: string) => string | null;
+  onFix: (f: NextFix) => void;
+  onDownload: () => void;
+  isSample: boolean;
+  /** False when the browser refuses to store anything, e.g. in private mode. */
+  isSaved: boolean;
 }
 
 const REPO = 'https://github.com/sanvidvaidya/TRACE';
 const file = (p: string) => `${REPO}/blob/main/${p}`;
 
-export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, projectTitle, onSelectMode, onOpenIngest }) => {
+export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, projectTitle, onSelectMode, onOpenIngest, onPastePlan, onFix, onDownload, isSample, isSaved }) => {
+  const [plan, setPlan] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const fixes = nextFixes(nodes, readiness);
+  const check = () => {
+    const error = onPastePlan(plan);
+    setProblem(error);
+    if (!error) {
+      setPlan('');
+      requestAnimationFrame(() => document.getElementById('verdict')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    }
+  };
   const reqs = nodes.filter((n) => n.node_type === 'REQUIREMENT');
   const vague = reqs.filter((r) => auditRequirement(r).isAmbiguous).length;
   const conflicts = detectConflicts(reqs).length;
@@ -37,21 +54,28 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
           Find the gaps in a product plan before anyone writes code.
         </h1>
         <p className="text-base text-slate-300 leading-relaxed max-w-2xl">
-          Requirements live in documents. Infrastructure lives in config files. Tests live somewhere else. TRACE joins them into one graph,
-          then answers three questions a product manager gets asked before every launch: <strong className="text-white">is the spec clear, what breaks if one piece fails, and are we actually ready?</strong>
+          Paste your requirements. TRACE flags the vague, conflicting and untested ones, shows what breaks if one piece fails, and tells you whether you are ready and why.
         </p>
+        <form onSubmit={(e) => { e.preventDefault(); check(); }} className="max-w-3xl space-y-2">
+          <label htmlFor="plan" className="text-sm font-semibold text-white">Your plan</label>
+          <textarea id="plan" rows={5} value={plan} onChange={(e) => { setPlan(e.target.value); setProblem(null); }} aria-describedby="plan-note"
+            placeholder={'- The checkout must show a receipt within 3 seconds\n- Order history should load quickly for every user\n- Refunds over $500 must be manually approved'}
+            className="w-full p-3 rounded-[4px] bg-slate-950 border border-slate-700 focus:border-sky-500 outline-none text-sm text-slate-100 placeholder:text-slate-500 resize-y" />
+          {problem && <p role="alert" className="text-xs text-amber-300">{problem}</p>}
+          <p id="plan-note" className="text-xs text-slate-400">One requirement per line. It is read in your browser, not uploaded.</p>
+        </form>
         <div className="flex flex-wrap gap-2.5">
-          <button onClick={() => onSelectMode('AMBIGUITY')} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[3px] bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-bold cursor-pointer">
-            Start with the sample project <ArrowRight className="w-4 h-4" />
+          <button onClick={check} disabled={!plan.trim()} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[3px] bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 text-sm font-bold cursor-pointer">
+            Check my plan <ArrowRight className="w-4 h-4" />
           </button>
           <button onClick={onOpenIngest} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[3px] bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-200 text-sm font-semibold cursor-pointer">
-            <UploadCloud className="w-4 h-4" /> Import your own file
+            <UploadCloud className="w-4 h-4" /> Import a file or try a sample
           </button>
         </div>
       </section>
 
       {/* Live status */}
-      <section className="grid md:grid-cols-[1.1fr_1fr] gap-4">
+      <section id="verdict" className="scroll-mt-20 grid md:grid-cols-[1.1fr_1fr] gap-4">
         <button onClick={() => onSelectMode('CERTIFICATION')} className={`text-left p-5 rounded-[4px] border cursor-pointer ${readiness.is_ready ? 'bg-emerald-950/20 border-emerald-500/40' : 'bg-rose-950/20 border-rose-500/40'}`}>
           <div className="text-[10px] font-mono uppercase text-slate-400">Loaded now: {projectTitle}</div>
           <div className="flex items-end gap-4 mt-2">
@@ -79,8 +103,29 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
         </div>
       </section>
 
+      {/* What to fix first */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold text-white">{fixes.length ? 'Fix these first' : 'Nothing left to fix'}</h2>
+          <button onClick={onDownload} className="inline-flex items-center gap-1.5 text-xs text-sky-400 hover:text-sky-300 cursor-pointer"><Download className="w-3.5 h-3.5" />Download this project</button>
+        </div>
+        {fixes.slice(0, 3).map((f) => (
+          <button key={f.id} onClick={() => onFix(f)} className="w-full text-left p-4 rounded-[4px] bg-[#070b16] border border-slate-800 hover:border-sky-400/50 flex items-center justify-between gap-4 cursor-pointer">
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-white">{f.title}</span>
+              <span className="block text-xs text-slate-400 mt-0.5">{f.why}</span>
+            </span>
+            <span className={`shrink-0 text-xs ${f.blocks ? 'text-rose-300' : 'text-slate-400'}`}>{f.blocks ? 'Blocks launch' : `+${f.points} points`}</span>
+          </button>
+        ))}
+        <p className="text-xs text-slate-400">
+          {fixes.length > 3 && `${fixes.length - 3} more after these. `}
+          {isSaved ? 'Your work is saved in this browser only. Download it to keep a copy or share it.' : 'This browser is not letting TRACE save your work. Download it before you close the page.'}
+        </p>
+      </section>
+
       {/* Walkthrough */}
-      <section className="space-y-4">
+      {isSample && <section className="space-y-4">
         <h2 className="text-lg font-bold text-white">Three things to try (about three minutes)</h2>
         <div className="grid md:grid-cols-3 gap-3">
           {steps.map((s, i) => (
@@ -94,7 +139,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
         <p className="text-xs text-slate-400">
           The sample is Project Phoenix: a made-up plan to warn customer success managers when an account looks likely to cancel. It has 3 requirements, 2 components, 3 data sources and 1 test, and it hides three real problems.
         </p>
-      </section>
+      </section>}
 
       {/* Honesty */}
       <section className="grid md:grid-cols-2 gap-4">
@@ -102,16 +147,17 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
           <h2 className="text-base font-bold text-white">What it really does</h2>
           <ul className="text-xs text-slate-300 space-y-2 leading-relaxed">
             <li>• Reads plain-English requirements, OpenAPI, Docker Compose, Kubernetes and Terraform files into one typed graph, in the browser.</li>
-            <li>• Flags vague wording, missing acceptance criteria, missing owners and contradicting requirements, using fixed rules you can read.</li>
+            <li>• Flags vague wording, missing acceptance criteria, missing owners and contradicting requirements, using fixed rules you can read. An optional AI review gives a second opinion.</li>
             <li>• Traces failures through the graph with a breadth-first search that respects which way each link points.</li>
-            <li>• Scores readiness across 8 weighted checks and applies 5 hard blocking rules, showing every item that passed or failed.</li>
+            <li>• Scores readiness across 8 weighted checks and applies 7 hard blocking rules, showing every item that passed or failed.</li>
             <li>• In the repo, a Python version runs in CI and fails the build if the architecture drifts from its approved profile.</li>
           </ul>
         </div>
         <div className="p-5 rounded-[4px] bg-[#070b16] border border-slate-800 space-y-3">
           <h2 className="text-base font-bold text-white">What it does not do (yet)</h2>
           <ul className="text-xs text-slate-300 space-y-2 leading-relaxed">
-            <li>• It does not use AI to read requirements. The rules are keyword patterns, so they can miss vague phrasing they were not written for.</li>
+            <li>• The rules are keyword patterns, so they can miss vague phrasing. The AI review can catch more, but it can be wrong, so it never changes the score.</li>
+            <li>• It does not store your plan. It counts anonymous events such as "a plan was imported", with no plan text, cookies or IP addresses.</li>
             <li>• It does not run your tests or watch live traffic. Test results are recorded by hand; runtime traces are imported from files.</li>
             <li>• The weights are my judgement, not an industry standard. They are written down with a reason for each, so you can disagree with them.</li>
             <li>• Links between requirements and infrastructure are guessed from matching names, shown dashed, and need a person to confirm them.</li>

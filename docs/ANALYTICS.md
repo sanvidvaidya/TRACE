@@ -1,0 +1,38 @@
+# Analytics and AI review: setup and reading the numbers
+
+## Before the first deploy
+
+1. In the Cloudflare dashboard, turn on **Workers Analytics Engine** for the account. A deploy can fail until it is on.
+2. Workers AI needs no key. On the Workers Free plan it stops once the daily allowance is used. On the Paid plan, use above
+   the allowance is billed, so check your plan first.
+
+To switch a feature off, delete its block (`ai` or `analytics_engine_datasets`) from `wrangler.jsonc`. The rest of the site keeps working.
+
+## What is counted
+
+The full list is in `frontend/src/lib/events.ts`. Each event stores its name and one word from a fixed list, nothing else.
+Visitors whose browser sends Do Not Track or Global Privacy Control are not counted, so real use is a little higher.
+"New" and "returning" depend on saved work in the browser, so they are estimates.
+
+## Reading it
+
+Run these through the [Analytics Engine SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/).
+
+How many times each thing happened in the last 30 days:
+
+```sql
+SELECT blob1 AS event, blob2 AS detail, SUM(_sample_interval) AS times
+FROM trace_events
+WHERE timestamp > NOW() - INTERVAL '30' DAY
+GROUP BY event, detail
+ORDER BY times DESC
+```
+
+The numbers that say whether TRACE is doing its job:
+
+| Question | Compare |
+| --- | --- |
+| Do people try their own plan? | `import_finished` with `visit` |
+| Is importing hard? | `import_finished` with `import_started` |
+| Do they act on what TRACE finds? | `fix_applied` with `import_finished` |
+| Do they reach a result worth sharing? | `reached_ready` (`own`) and `memo_taken` |

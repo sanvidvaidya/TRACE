@@ -1,14 +1,17 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot, Contradiction } from './types/trace';
 import { INITIAL_NODES, INITIAL_EDGES } from './data/phoenixData';
-import { evaluateReadiness, resolveConflict, draftTestFor } from './lib/readinessEngine';
-import { ImportResult, mergeImport } from './lib/parsers';
+import { evaluateReadiness, resolveConflict, dismissConflict, draftTestFor, NextFix } from './lib/readinessEngine';
+import { ImportResult, importSource, mergeImport } from './lib/parsers';
+import { loadProject, saveProject, writeProject, downloadFile, fileName } from './lib/project';
+import { AiFinding } from './lib/aiReview';
+import { track } from './lib/events';
 import { TraceHeader, SpatialMode } from './components/TraceHeader';
 import { OverviewPage } from './components/OverviewPage';
 import { SystemsCanvasMode } from './components/modes/SystemsCanvasMode';
 import { AmbiguityRadarMode } from './components/modes/AmbiguityRadarMode';
 import { BlastRadiusMode } from './components/modes/BlastRadiusMode';
-import { ExecutiveCertificationMode } from './components/modes/ExecutiveCertificationMode';
+import { ExecutiveCertificationMode, Tab } from './components/modes/ExecutiveCertificationMode';
 import { IngestModal } from './components/IngestModal';
 import { NodeInspectorSheet } from './components/NodeInspectorSheet';
 import { Toaster, toast } from 'sonner';
@@ -16,18 +19,24 @@ import { Toaster, toast } from 'sonner';
 const PHOENIX_TITLE = 'Project Phoenix: renewal-risk alerts';
 const INITIAL_SCORE = evaluateReadiness(INITIAL_NODES, new Set(), INITIAL_EDGES).total_score;
 
+const SAVED = loadProject();
+
+const newId = () => `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const stamp = () => new Date().toTimeString().slice(0, 5);
 
 export const App: React.FC = () => {
   const [activeMode, setActiveMode] = useState<SpatialMode>('LANDING');
-  const [nodes, setNodes] = useState<TraceNode[]>(INITIAL_NODES);
-  const [edges, setEdges] = useState<TraceEdge[]>(INITIAL_EDGES);
-  const [projectTitle, setProjectTitle] = useState<string>(PHOENIX_TITLE);
+  const [nodes, setNodes] = useState<TraceNode[]>(SAVED?.nodes ?? INITIAL_NODES);
+  const [edges, setEdges] = useState<TraceEdge[]>(SAVED?.edges ?? INITIAL_EDGES);
+  const [projectTitle, setProjectTitle] = useState<string>(SAVED?.title ?? PHOENIX_TITLE);
   const [selectedNode, setSelectedNode] = useState<TraceNode | null>(null);
   const [simulatedFailures, setSimulatedFailures] = useState<Set<string>>(new Set());
   const [isIngestOpen, setIsIngestOpen] = useState(false);
-  const [history, setHistory] = useState<VersionSnapshot[]>([
-    { id: 'h-0', title: 'Loaded Project Phoenix sample', timestamp: stamp(), nodesCount: INITIAL_NODES.length, score: INITIAL_SCORE, nodes: INITIAL_NODES, edges: INITIAL_EDGES },
+  const [focus, setFocus] = useState<{ id?: string; tab?: Tab }>({});
+  const [aiFindings, setAiFindings] = useState<AiFinding[] | null>(null);
+  const [isSaved, setIsSaved] = useState(true);
+  const [history, setHistory] = useState<VersionSnapshot[]>(SAVED?.history.length ? SAVED.history : [
+    { id: 'h-0', projectTitle: PHOENIX_TITLE, title: 'Loaded Project Phoenix sample', timestamp: stamp(), nodesCount: INITIAL_NODES.length, score: INITIAL_SCORE, nodes: INITIAL_NODES, edges: INITIAL_EDGES },
   ]);
 
   const readiness: ReadinessResult = useMemo(
@@ -35,29 +44,77 @@ export const App: React.FC = () => {
     [nodes, simulatedFailures, edges]
   );
 
+  useEffect(() => {
+    setIsSaved(saveProject({ title: projectTitle, nodes, edges, history }));
+  }, [projectTitle, nodes, edges, history]);
+
+  const counted = useRef(false);
+  useEffect(() => {
+    if (counted.current) return;
+    counted.current = true;
+    track('visit', SAVED ? 'returning' : 'new');
+  }, []);
+
+  const wasReady = useRef(readiness.is_ready);
+  useEffect(() => {
+    if (readiness.is_ready && !wasReady.current) track('reached_ready', projectTitle === PHOENIX_TITLE ? 'sample' : 'own');
+    wasReady.current = readiness.is_ready;
+  }, [readiness.is_ready, projectTitle]);
+
+  const goTo = (mode: SpatialMode) => {
+    setFocus({});
+    setActiveMode(mode);
+    window.scrollTo(0, 0);
+  };
+
+  const handleFix = (f: NextFix) => {
+    goTo(f.where === 'CLARIFY' ? 'AMBIGUITY' : f.where === 'TESTS' ? 'CERTIFICATION' : 'CANVAS');
+    setFocus({ id: f.nodeId, tab: f.where === 'TESTS' ? 'TESTS' : undefined });
+    if (f.where === 'MAP') setSelectedNode(nodes.find((n) => n.id === f.nodeId) || null);
+  };
+
   /** Apply a change, recalculate the score and record it in the change log. */
-  const commit = (nextNodes: TraceNode[], nextEdges: TraceEdge[], label: string) => {
+  const commit = (nextNodes: TraceNode[], nextEdges: TraceEdge[], label: string, title = projectTitle) => {
     const before = readiness.total_score;
     const after = evaluateReadiness(nextNodes, simulatedFailures, nextEdges);
+    setProjectTitle(title);
     setNodes(nextNodes);
     setEdges(nextEdges);
     setHistory((h) => [
-      { id: `h-${h.length}`, title: label, timestamp: stamp(), nodesCount: nextNodes.length, score: after.total_score, nodes: nextNodes, edges: nextEdges },
+      { id: newId(), projectTitle: title, title: label, timestamp: stamp(), nodesCount: nextNodes.length, score: after.total_score, nodes: nextNodes, edges: nextEdges },
       ...h,
     ]);
     if (selectedNode) setSelectedNode(nextNodes.find((n) => n.id === selectedNode.id) || null);
     const delta = Math.round((after.total_score - before) * 10) / 10;
     const status = after.is_ready ? 'Ready to launch' : `${after.blocker_details.length} blocker${after.blocker_details.length === 1 ? '' : 's'} left`;
     toast.success(label, {
-      description: `Score ${before} → ${after.total_score} (${delta >= 0 ? '+' : ''}${delta}). ${status}.`,
+      // A different project's score is not a "before" worth comparing with.
+      description: title !== projectTitle ? `Score ${after.total_score}. ${status}.` : `Score ${before} → ${after.total_score} (${delta >= 0 ? '+' : ''}${delta}). ${status}.`,
     });
   };
 
-  const handleUpdateRequirement = (updated: TraceNode, label: string) => {
+  const handleUpdateRequirement = (updated: TraceNode, label: string, how: 'suggestion' | 'own_words' | 'accepted') => {
+    track('fix_applied', how);
     commit(nodes.map((n) => (n.id === updated.id ? updated : n)), edges, label);
   };
 
+  const handleUpdateNode = (updated: TraceNode, label: string) =>
+    commit(nodes.map((n) => (n.id === updated.id ? updated : n)), edges, label);
+
+  const handleAddRequirement = (req: TraceNode) => commit([...nodes, req], edges, `Added ${req.id}`);
+
+  const handleDeleteRequirement = (id: string) => {
+    const gone = new Set([id, ...nodes.filter((n) => n.node_type === 'TEST_CASE' && n.requirement_id === id).map((n) => n.id)]);
+    commit(nodes.filter((n) => !gone.has(n.id)), edges.filter((e) => !gone.has(e.source_id) && !gone.has(e.target_id)), `Removed ${id}`);
+  };
+
+  const handleDismissConflict = (c: Contradiction) => {
+    track('fix_applied', 'conflict');
+    commit(dismissConflict(nodes, c), edges, `${c.req_1} and ${c.req_2} marked as not conflicting`);
+  };
+
   const handleResolveConflict = (conflict: Contradiction, optionIndex: number) => {
+    track('fix_applied', 'conflict');
     const updates = resolveConflict(nodes, conflict, optionIndex);
     commit(nodes.map((n) => updates[n.id] || n), edges, `Resolved ${conflict.req_1} vs ${conflict.req_2}`);
   };
@@ -70,6 +127,7 @@ export const App: React.FC = () => {
       toast.error(`${reqId} has no acceptance criteria to draft a test from. Fix it on the Clarify tab first.`);
       return;
     }
+    track('fix_applied', 'test_drafted');
     commit([...nodes, draft.test], [...edges, draft.edge], `Drafted ${draft.test.id} for ${reqId}`);
   };
 
@@ -92,6 +150,8 @@ export const App: React.FC = () => {
   };
 
   const handleRestore = (snap: VersionSnapshot) => {
+    if (snap.projectTitle) setProjectTitle(snap.projectTitle);
+    setAiFindings(null);
     setNodes(snap.nodes);
     setEdges(snap.edges);
     setSimulatedFailures(new Set());
@@ -112,25 +172,50 @@ export const App: React.FC = () => {
 
   const handleImport = (result: ImportResult, mode: 'merge' | 'replace') => {
     const merged = mergeImport({ nodes, edges }, result, mode);
+    track('import_finished', result.kind);
     setSimulatedFailures(new Set());
-    if (mode === 'replace') setProjectTitle(result.title);
-    commit(merged.nodes, merged.edges, `Imported ${result.title}${mode === 'merge' ? ' into the current project' : ''}`);
+    setAiFindings(null);
+    commit(merged.nodes, merged.edges, `Imported "${result.title}"${mode === 'merge' ? ' into the current project' : ''}`, mode === 'replace' ? result.title : projectTitle);
+    result.warnings.forEach((w) => toast.warning(w));
     if (merged.inferred.length)
       toast.info(`${merged.inferred.length} link${merged.inferred.length > 1 ? 's' : ''} inferred from matching names`, {
         description: 'Shown as dashed lines on the map. Check them before trusting them.',
       });
     setIsIngestOpen(false);
-    setActiveMode('CANVAS');
+    goTo('LANDING');
+  };
+
+  const handlePastePlan = (text: string): string | null => {
+    track('import_started', 'paste');
+    try {
+      const result = importSource(text);
+      if (!result.nodes.length) return result.warnings[0] || 'TRACE could not find anything to check in that text.';
+      handleImport(result, 'replace');
+      return null;
+    } catch (e) {
+      return `Could not read that: ${e instanceof Error ? e.message : 'unknown format'}`;
+    }
+  };
+
+  const openIngest = () => {
+    track('import_started', 'dialog');
+    setIsIngestOpen(true);
+  };
+
+  const handleDownload = () => {
+    track('project_downloaded', 'file');
+    downloadFile(fileName(projectTitle, 'trace.json'), writeProject({ title: projectTitle, nodes, edges, history }), 'application/json');
   };
 
   const handleResetPhoenix = () => {
     setNodes(INITIAL_NODES);
     setEdges(INITIAL_EDGES);
     setProjectTitle(PHOENIX_TITLE);
+    setAiFindings(null);
     setSimulatedFailures(new Set());
     setIsIngestOpen(false);
     setHistory((h) => [
-      { id: `h-${h.length}`, title: 'Reset to the Project Phoenix sample', timestamp: stamp(), nodesCount: INITIAL_NODES.length, score: INITIAL_SCORE, nodes: INITIAL_NODES, edges: INITIAL_EDGES },
+      { id: newId(), projectTitle: PHOENIX_TITLE, title: 'Reset to the Project Phoenix sample', timestamp: stamp(), nodesCount: INITIAL_NODES.length, score: INITIAL_SCORE, nodes: INITIAL_NODES, edges: INITIAL_EDGES },
       ...h,
     ]);
     toast.info('Back to the Project Phoenix sample.');
@@ -138,28 +223,33 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#091124] text-slate-100 flex flex-col font-sans selection:bg-sky-500/20 selection:text-sky-200">
-      <Toaster position="bottom-right" theme="dark" richColors />
+      <Toaster position="bottom-right" mobileOffset={{ bottom: 72 }} theme="dark" richColors />
 
       <TraceHeader
         activeMode={activeMode}
-        onSelectMode={setActiveMode}
+        onSelectMode={goTo}
         readiness={readiness}
         nodeCount={nodes.length}
         edgeCount={edges.length}
-        onOpenIngest={() => setIsIngestOpen(true)}
+        onOpenIngest={openIngest}
         hasSimulatedFailures={simulatedFailures.size > 0}
         onResetFailures={handleResetFailures}
       />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-14">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-14 pb-14 sm:pb-0">
         {activeMode === 'LANDING' && (
           <OverviewPage
             nodes={nodes}
             edges={edges}
             readiness={readiness}
             projectTitle={projectTitle}
-            onSelectMode={setActiveMode}
-            onOpenIngest={() => setIsIngestOpen(true)}
+            onSelectMode={goTo}
+            onOpenIngest={openIngest}
+            onPastePlan={handlePastePlan}
+            onFix={handleFix}
+            onDownload={handleDownload}
+            isSample={projectTitle === PHOENIX_TITLE}
+            isSaved={isSaved}
           />
         )}
 
@@ -180,6 +270,12 @@ export const App: React.FC = () => {
             onSelectNode={setSelectedNode}
             onUpdateRequirement={handleUpdateRequirement}
             onResolveConflict={handleResolveConflict}
+            onAddRequirement={handleAddRequirement}
+            onDeleteRequirement={handleDeleteRequirement}
+            onDismissConflict={handleDismissConflict}
+            aiFindings={aiFindings}
+            onAiFindings={setAiFindings}
+            focusId={focus.id}
           />
         )}
 
@@ -201,7 +297,8 @@ export const App: React.FC = () => {
             projectTitle={projectTitle}
             onUpdateTestStatus={handleUpdateTestStatus}
             onDraftTest={handleDraftTest}
-            onSelectMode={setActiveMode}
+            onSelectMode={goTo}
+            initialTab={focus.tab}
             history={history}
             onRestore={handleRestore}
           />
@@ -215,6 +312,7 @@ export const App: React.FC = () => {
         allNodes={nodes}
         onPromoteValidation={handlePromoteValidation}
         onSelectConnectedNode={handleSelectConnectedNode}
+        onUpdateNode={handleUpdateNode}
       />
 
       <IngestModal

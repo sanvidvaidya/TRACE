@@ -1,12 +1,22 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { TraceNode, Contradiction } from '../../types/trace';
-import { auditRequirement, detectConflicts, applyAuditFix, AuditIssue, AMBIGUITY_PATTERNS } from '../../lib/readinessEngine';
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Wand2, Check } from 'lucide-react';
+import { auditRequirement, detectConflicts, applyAuditFix, acceptTerm, AuditIssue, AMBIGUITY_PATTERNS } from '../../lib/readinessEngine';
+import { AiFinding } from '../../lib/aiReview';
+import { AiReview } from '../AiReview';
+import { RequirementEditor } from '../RequirementEditor';
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Wand2, Check, Pencil, Plus } from 'lucide-react';
 
 interface Props {
   nodes: TraceNode[];
   onSelectNode: (node: TraceNode) => void;
-  onUpdateRequirement: (req: TraceNode, label: string) => void;
+  onUpdateRequirement: (req: TraceNode, label: string, how: 'suggestion' | 'own_words' | 'accepted') => void;
+  onAddRequirement: (req: TraceNode) => void;
+  onDeleteRequirement: (id: string) => void;
+  onDismissConflict: (c: Contradiction) => void;
+  aiFindings: AiFinding[] | null;
+  onAiFindings: (f: AiFinding[]) => void;
+  /** Requirement to open and scroll to, when arriving from a fix list. */
+  focusId?: string;
   onResolveConflict: (c: Contradiction, optionIndex: number) => void;
 }
 
@@ -24,20 +34,43 @@ const Highlighted: React.FC<{ text: string }> = ({ text }) => {
   return <>{parts.map((p, i) => (p.hit ? <mark key={i} className="bg-amber-400/20 text-amber-200 rounded-[2px] px-0.5 underline decoration-amber-400 decoration-dotted">{p.s}</mark> : <span key={i}>{p.s}</span>))}</>;
 };
 
-export const AmbiguityRadarMode: React.FC<Props> = ({ nodes, onSelectNode, onUpdateRequirement, onResolveConflict }) => {
+function blankRequirement(nodes: TraceNode[]): TraceNode {
+  const taken = new Set(nodes.map((n) => n.id));
+  let n = 1;
+  while (taken.has(`REQ-${String(n).padStart(3, '0')}`)) n++;
+  return {
+    id: `REQ-${String(n).padStart(3, '0')}`, node_type: 'REQUIREMENT', title: '', description: '', acceptance_criteria: [], owner: null,
+    priority: 'MEDIUM', epistemic_status: 'SOURCE_FACT', validation_status: 'VALIDATED_BY_HUMAN', confidence: 1, metadata: { auto_title: true },
+  };
+}
+
+export const AmbiguityRadarMode: React.FC<Props> = ({
+  nodes, onSelectNode, onUpdateRequirement, onResolveConflict, onAddRequirement, onDeleteRequirement, onDismissConflict, aiFindings, onAiFindings, focusId,
+}) => {
   const reqs = nodes.filter((n) => n.node_type === 'REQUIREMENT');
   const conflicts = detectConflicts(reqs);
   const audits = reqs.map((r) => ({ r, a: auditRequirement(r) }));
   const vagueCount = audits.filter((x) => x.a.isAmbiguous).length;
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(audits.filter((x) => x.a.isAmbiguous).map((x) => [x.r.id, true]))
+    Object.fromEntries([...audits.filter((x) => x.a.isAmbiguous).map((x) => x.r.id), ...(focusId ? [focusId] : [])].map((id) => [id, true]))
   );
+  const [editing, setEditing] = useState<{ id: string; draft?: string } | null>(null);
+  const [adding, setAdding] = useState<TraceNode | null>(null);
+
+  const scrollTo = (id: string) => requestAnimationFrame(() => document.getElementById(`req-${id}`)?.scrollIntoView({ block: 'center' }));
+  useEffect(() => { if (focusId) scrollTo(focusId); }, [focusId]);
+
+  const edit = (id: string, draft?: string) => {
+    setExpanded((e) => ({ ...e, [id]: true }));
+    setEditing({ id, draft });
+    scrollTo(id);
+  };
 
   const applyFix = (req: TraceNode, issue: AuditIssue, fixIndex: number) => {
     const fix = issue.fixes[fixIndex];
     const next = applyAuditFix(req, issue, fix);
     const what = issue.kind === 'NO_OWNER' ? `owner set to ${fix.label}` : issue.kind === 'NO_CRITERIA' ? 'acceptance criterion added' : `"${issue.match}" → ${fix.label.toLowerCase()}`;
-    onUpdateRequirement(next, `${req.id}: ${what}`);
+    onUpdateRequirement(next, `${req.id}: ${what}`, 'suggestion');
   };
 
   return (
@@ -46,11 +79,11 @@ export const AmbiguityRadarMode: React.FC<Props> = ({ nodes, onSelectNode, onUpd
         <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Clarify</div>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Turn vague requirements into testable ones</h1>
         <p className="text-sm text-slate-300 leading-relaxed">
-          TRACE reads each requirement and flags words that cannot be tested ("real-time", "seamless", "users"), missing acceptance criteria and missing owners.
-          It also catches requirements that contradict each other. Pick a fix and watch the score recalculate.
+          TRACE reads each requirement and flags words that cannot be tested ("real-time", "easy", "scalable"), missing acceptance criteria and missing owners.
+          It also catches requirements that contradict each other. Pick a fix, or write your own words, and the score recalculates.
         </p>
         <p className="text-[11px] text-slate-500">
-          How it detects: fixed word patterns and rules, not a language model. That makes it predictable and explainable, and it also means it can miss vague phrasing it has no rule for.
+          These checks are fixed word rules, so the same plan always gets the same result. They can miss vague phrasing they have no rule for, which is what the optional AI review is for.
         </p>
       </div>
 
@@ -59,6 +92,8 @@ export const AmbiguityRadarMode: React.FC<Props> = ({ nodes, onSelectNode, onUpd
         <div className="p-3 rounded-[4px] bg-[#070b16] border border-slate-800"><div className={`text-2xl font-mono font-bold ${vagueCount ? 'text-amber-400' : 'text-emerald-400'}`}>{vagueCount}</div><div className="text-[10px] uppercase font-mono text-slate-500">Need work</div></div>
         <div className="p-3 rounded-[4px] bg-[#070b16] border border-slate-800"><div className={`text-2xl font-mono font-bold ${conflicts.length ? 'text-rose-400' : 'text-emerald-400'}`}>{conflicts.length}</div><div className="text-[10px] uppercase font-mono text-slate-500">Conflicts</div></div>
       </div>
+
+      <AiReview reqs={reqs} findings={aiFindings} onFindings={onAiFindings} onUse={edit} />
 
       {conflicts.map((c) => {
         const a = nodes.find((n) => n.id === c.auto_req)!;
@@ -92,6 +127,7 @@ export const AmbiguityRadarMode: React.FC<Props> = ({ nodes, onSelectNode, onUpd
                   </button>
                 ))}
               </div>
+              <button onClick={() => onDismissConflict(c)} className="text-xs text-slate-400 hover:text-white underline underline-offset-2 cursor-pointer">These two don't conflict</button>
             </div>
           </div>
         );
@@ -101,8 +137,8 @@ export const AmbiguityRadarMode: React.FC<Props> = ({ nodes, onSelectNode, onUpd
         {audits.map(({ r, a }) => {
           const isOpen = !!expanded[r.id];
           return (
-            <div key={r.id} className={`rounded-[4px] bg-[#070b16] border ${a.isAmbiguous ? 'border-amber-500/30' : 'border-slate-800'}`}>
-              <button onClick={() => setExpanded((e) => ({ ...e, [r.id]: !e[r.id] }))} className="w-full p-4 flex items-center justify-between gap-3 text-left cursor-pointer">
+            <div key={r.id} id={`req-${r.id}`} className={`rounded-[4px] bg-[#070b16] border ${a.isAmbiguous ? 'border-amber-500/30' : 'border-slate-800'}`}>
+              <button aria-expanded={isOpen} onClick={() => setExpanded((e) => ({ ...e, [r.id]: !e[r.id] }))} className="w-full p-4 flex items-center justify-between gap-3 text-left cursor-pointer">
                 <div className="flex items-center gap-3 min-w-0">
                   <span className="text-xs font-mono text-slate-500 shrink-0">{r.id}</span>
                   <span className="text-sm font-semibold text-white truncate">{r.title}</span>
@@ -115,9 +151,25 @@ export const AmbiguityRadarMode: React.FC<Props> = ({ nodes, onSelectNode, onUpd
                 </div>
               </button>
 
-              {isOpen && (
+              {isOpen && editing?.id === r.id && (
+                <div className="px-4 pb-4 pt-3 border-t border-slate-800/80">
+                  <RequirementEditor
+                    key={editing.draft || r.id}
+                    req={r}
+                    draft={editing.draft}
+                    onSave={(next) => { onUpdateRequirement(next, `${r.id}: rewritten`, 'own_words'); setEditing(null); }}
+                    onCancel={() => setEditing(null)}
+                    onDelete={() => { onDeleteRequirement(r.id); setEditing(null); }}
+                  />
+                </div>
+              )}
+
+              {isOpen && editing?.id !== r.id && (
                 <div className="px-4 pb-4 space-y-3 text-xs border-t border-slate-800/80 pt-3">
-                  <p className="text-slate-300 leading-relaxed"><Highlighted text={r.description} /></p>
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm text-slate-200 leading-relaxed"><Highlighted text={r.description} /></p>
+                    <button onClick={() => edit(r.id)} className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[3px] border border-slate-700 hover:border-sky-400 text-slate-200 cursor-pointer"><Pencil className="w-3 h-3" />Edit</button>
+                  </div>
                   <div className="text-[11px] text-slate-500">Owner: <span className={r.owner ? 'text-slate-300' : 'text-amber-300'}>{r.owner || 'none'}</span></div>
 
                   {(r.acceptance_criteria || []).length > 0 && (
@@ -141,6 +193,14 @@ export const AmbiguityRadarMode: React.FC<Props> = ({ nodes, onSelectNode, onUpd
                             <Wand2 className="w-3 h-3 text-sky-400" />{f.label}
                           </button>
                         ))}
+                        <button onClick={() => edit(r.id)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] bg-slate-900 border border-slate-700 hover:border-sky-400/70 text-slate-200 cursor-pointer">
+                          <Pencil className="w-3 h-3 text-sky-400" />Write my own
+                        </button>
+                        {issue.patternId && (
+                          <button onClick={() => onUpdateRequirement(acceptTerm(r, issue.patternId!), `${r.id}: "${issue.match}" accepted as clear`, 'accepted')} className="px-2.5 py-1 text-slate-400 hover:text-white cursor-pointer">
+                            Clear enough here
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -153,6 +213,16 @@ export const AmbiguityRadarMode: React.FC<Props> = ({ nodes, onSelectNode, onUpd
             </div>
           );
         })}
+
+        {adding ? (
+          <div className="p-4 rounded-[4px] bg-[#070b16] border border-sky-500/40">
+            <RequirementEditor req={adding} onCancel={() => setAdding(null)} onSave={(next) => { onAddRequirement(next); setAdding(null); }} />
+          </div>
+        ) : (
+          <button onClick={() => setAdding(blankRequirement(nodes))} className="w-full p-3 rounded-[4px] border border-dashed border-slate-700 hover:border-sky-400/60 text-sm text-slate-300 inline-flex items-center justify-center gap-1.5 cursor-pointer">
+            <Plus className="w-4 h-4" />Add a requirement
+          </button>
+        )}
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ interface NodeInspectorSheetProps {
   allNodes: TraceNode[];
   onPromoteValidation: (nodeId: string) => void;
   onSelectConnectedNode: (nodeId: string) => void;
+  onUpdateNode: (node: TraceNode, label: string) => void;
 }
 
 export const NodeInspectorSheet: React.FC<NodeInspectorSheetProps> = ({
@@ -19,6 +20,7 @@ export const NodeInspectorSheet: React.FC<NodeInspectorSheetProps> = ({
   allNodes,
   onPromoteValidation,
   onSelectConnectedNode,
+  onUpdateNode,
 }) => {
   if (!node) return null;
 
@@ -42,6 +44,7 @@ export const NodeInspectorSheet: React.FC<NodeInspectorSheetProps> = ({
 
         <button
           onClick={onClose}
+          aria-label="Close"
           className="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-white/10 transition-colors"
         >
           <X className="w-5 h-5" />
@@ -56,6 +59,25 @@ export const NodeInspectorSheet: React.FC<NodeInspectorSheetProps> = ({
           </span>
           <p className="text-zinc-300 text-xs leading-relaxed">{node.description}</p>
         </div>
+
+        {node.node_type === 'DATA_SOURCE' && (
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <div className="text-zinc-300">Does it hold personal data?</div>
+              <div className="flex gap-2">
+                {([[true, 'Yes'], [false, 'No']] as const).map(([value, label]) => (
+                  <button key={label} aria-pressed={node.contains_pii === value}
+                    onClick={() => onUpdateNode({ ...node, contains_pii: value }, `${node.title}: ${value ? 'holds' : 'no'} personal data`)}
+                    className={`px-3 py-1.5 rounded-[3px] border cursor-pointer ${node.contains_pii === value ? 'bg-sky-500 border-sky-400 text-slate-950 font-bold' : 'border-white/15 text-zinc-300 hover:border-white/40'}`}>{label}</button>
+                ))}
+              </div>
+            </div>
+            {!(node.is_confirmed && node.system_of_record && node.system_of_record !== 'Unknown') && (
+              <button onClick={() => onUpdateNode({ ...node, is_confirmed: true, system_of_record: !node.system_of_record || node.system_of_record === 'Unknown' ? node.title : node.system_of_record }, `${node.title}: access confirmed`)}
+                className="px-3 py-1.5 rounded-[3px] border border-white/15 text-zinc-300 hover:border-white/40 cursor-pointer">We have confirmed access to it</button>
+            )}
+          </div>
+        )}
 
         {/* Epistemic Status Card */}
         <div className="p-4 rounded-2xl bg-black/40 border border-white/5 space-y-2.5">

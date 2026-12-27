@@ -28,6 +28,8 @@ export interface AmbiguityFix {
   replacement: string;
   /** Text that replaces the vague phrase in the title. */
   titleReplacement: string;
+  /** Used instead of `replacement` when the vague word was plural ("users"). */
+  plural?: string;
   /** Testable acceptance criterion added to the requirement. */
   criterion: string;
 }
@@ -37,8 +39,13 @@ export interface AmbiguityPattern {
   regex: RegExp;
   reason: string;
   fix: string;
+  /** One-click rewrites. Empty when no rewrite would read well: the person writes their own. */
   fixes: AmbiguityFix[];
+  /** Skip this check when the text already contains this, e.g. a time figure. */
+  unless?: RegExp;
 }
+
+const HAS_TIME = /\d+\s*(?:ms|milliseconds?|s|secs?|seconds?|mins?|minutes?|h|hours?|days?)\b/i;
 
 export const AMBIGUITY_PATTERNS: AmbiguityPattern[] = [
   {
@@ -51,19 +58,19 @@ export const AMBIGUITY_PATTERNS: AmbiguityPattern[] = [
         label: 'Within 500 ms (event stream)',
         replacement: 'with under 500 ms latency',
         titleReplacement: 'Sub-Second',
-        criterion: 'Given a qualifying signal is recorded, when it reaches TRACE, then the action is raised within 500 ms (p95).',
+        criterion: 'Given the trigger happens, when the system responds, then the result is available within 500 ms (p95).',
       },
       {
         label: 'Within 60 minutes (hourly batch)',
         replacement: 'every 60 minutes',
         titleReplacement: 'Hourly',
-        criterion: 'Given a qualifying signal is recorded, when the hourly batch runs, then the action is raised within 60 minutes.',
+        criterion: 'Given the trigger happens, when the hourly batch runs, then the result is available within 60 minutes.',
       },
       {
         label: 'Within 24 hours (nightly batch)',
         replacement: 'every 24 hours',
         titleReplacement: 'Daily',
-        criterion: 'Given a qualifying signal is recorded, when the nightly batch runs, then the action is raised within 24 hours.',
+        criterion: 'Given the trigger happens, when the nightly batch runs, then the result is available within 24 hours.',
       },
     ],
   },
@@ -152,24 +159,80 @@ export const AMBIGUITY_PATTERNS: AmbiguityPattern[] = [
     fix: 'Name the role.',
     fixes: [
       {
-        label: 'Customer success managers',
-        replacement: 'customer success managers',
-        titleReplacement: 'CSM',
-        criterion: 'Given a user without the CSM role, when they try this action, then access is denied.',
+        label: 'Customer',
+        replacement: 'customer',
+        plural: 'customers',
+        titleReplacement: 'Customer',
+        criterion: 'Given someone who is not signed in as a customer, when they try this, then access is denied.',
       },
       {
-        label: 'Sales account executives',
-        replacement: 'sales account executives',
-        titleReplacement: 'AE',
-        criterion: 'Given a user without the AE role, when they try this action, then access is denied.',
+        label: 'Support agent',
+        replacement: 'support agent',
+        plural: 'support agents',
+        titleReplacement: 'Support Agent',
+        criterion: 'Given someone without the support agent role, when they try this, then access is denied.',
       },
       {
-        label: 'Platform administrators',
-        replacement: 'platform administrators',
-        titleReplacement: 'Admin',
-        criterion: 'Given a user without the admin role, when they try this action, then access is denied.',
+        label: 'Workspace admin',
+        replacement: 'workspace admin',
+        plural: 'workspace admins',
+        titleReplacement: 'Workspace Admin',
+        criterion: 'Given someone without the workspace admin role, when they try this, then access is denied.',
       },
     ],
+  },
+  {
+    id: 'speed-adverb',
+    regex: /\b(quickly|rapidly|promptly|as soon as possible|asap)\b/i,
+    reason: 'Speed is not defined',
+    fix: 'Say how fast, in seconds, minutes or hours.',
+    unless: HAS_TIME,
+    fixes: [
+      ['Within 2 seconds', 'within 2 seconds'],
+      ['Within 1 minute', 'within 1 minute'],
+      ['Within 1 hour', 'within 1 hour'],
+    ].map(([label, text]) => ({
+      label,
+      replacement: text,
+      titleReplacement: text,
+      criterion: `Given normal load, when this runs, then it finishes ${text} for 95 of every 100 attempts.`,
+    })),
+  },
+  {
+    id: 'speed-adjective',
+    regex: /\b(fast|faster|responsive|snappy|low[\s-]latency)\b/i,
+    reason: 'Speed is not defined',
+    fix: 'Say what must finish, and in how many seconds.',
+    unless: HAS_TIME,
+    fixes: [],
+  },
+  {
+    id: 'ease',
+    regex: /\b(easy|easily|simple|user[\s-]friendly|effortless(?:ly)?)\b/i,
+    reason: 'Ease of use cannot be tested as written',
+    fix: 'Say what a first-time person can finish without help, and in how many steps or minutes.',
+    fixes: [],
+  },
+  {
+    id: 'quality',
+    regex: /\b(scalable|robust|secure|reliable|flexible|efficient|modern|high[\s-]quality|performant)\b/i,
+    reason: 'Quality word with no measure',
+    fix: 'Say what would prove it: a load figure, an uptime target or a named security standard.',
+    fixes: [],
+  },
+  {
+    id: 'open-ended',
+    regex: /\b(etc|and so on|as appropriate|as needed|if possible|where possible|various|several|many)\b/i,
+    reason: 'The scope is left open',
+    fix: 'List every case, or give a number.',
+    fixes: [],
+  },
+  {
+    id: 'placeholder',
+    regex: /(\[[^\]]+\])/,
+    reason: 'A blank still has to be filled in',
+    fix: 'Agree the figure or name with your team, then replace the [brackets].',
+    fixes: [],
   },
 ];
 
@@ -194,7 +257,9 @@ export function auditRequirement(req: TraceNode): {
   const issues: AuditIssue[] = [];
   const text = `${req.title} ${req.description}`;
 
+  const accepted: string[] = req.metadata?.accepted_terms || [];
   for (const pat of AMBIGUITY_PATTERNS) {
+    if (accepted.includes(pat.id) || pat.unless?.test(text)) continue;
     const match = pat.regex.exec(text);
     if (match) {
       issues.push({
@@ -259,8 +324,14 @@ export function applyAuditFix(req: TraceNode, issue: AuditIssue, fix: AmbiguityF
   if (issue.kind === 'PATTERN' && issue.patternId) {
     const pat = AMBIGUITY_PATTERNS.find((p) => p.id === issue.patternId)!;
     const global = new RegExp(pat.regex.source, 'gi');
-    next.description = tidy(req.description.replace(global, fix.replacement));
-    next.title = tidy(req.title.replace(global, fix.titleReplacement));
+    next.description = tidy(
+      req.description.replace(global, (word) => {
+        const text = fix.plural && /s$/i.test(word) ? fix.plural : fix.replacement;
+        return /^[A-Z]/.test(word) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+      })
+    );
+    // Imported titles are cut from the description, so cut them again instead of patching words in.
+    next.title = req.metadata?.auto_title ? shortTitle(next.description) : tidy(req.title.replace(global, fix.titleReplacement));
   }
   if (issue.kind === 'NO_OWNER') {
     next.owner = fix.replacement;
@@ -273,6 +344,21 @@ export function applyAuditFix(req: TraceNode, issue: AuditIssue, fix: AmbiguityF
   return next;
 }
 
+/** A person decided this wording is clear enough here. The check stays off for this requirement only. */
+export function acceptTerm(req: TraceNode, patternId: string): TraceNode {
+  const accepted: string[] = req.metadata?.accepted_terms || [];
+  return { ...req, metadata: { ...req.metadata, accepted_terms: [...new Set([...accepted, patternId])] } };
+}
+
+/** First few words of a requirement, without "The system must". */
+export function shortTitle(body: string): string {
+  const core = body.replace(/^(?:the\s+)?(?:system|app|platform|service)\s+(?:shall|must|should|will need to|needs to|has to|will)\s+/i, '');
+  const words = core.split(/\s+/);
+  let short = words.slice(0, 7).join(' ').replace(/[.,;:]$/, '');
+  if (words.length > 7) short += '…';
+  return short.charAt(0).toUpperCase() + short.slice(1);
+}
+
 function tidy(s: string): string {
   return s.replace(/\s{2,}/g, ' ').replace(/\s+([.,;])/g, '$1').trim();
 }
@@ -282,7 +368,30 @@ function tidy(s: string): string {
 /* ------------------------------------------------------------------ */
 
 const AUTO_TERMS = /\b(automatic|automatically|autonomous|autonomously|direct outreach|without (?:human )?review)\b/i;
-const MANUAL_TERMS = /\b(manual approval|manually (?:reviewed|approved)|human sign-off|must approve|human review)\b/i;
+const MANUAL_TERMS = /\b(manual approval|manually (?:reviewed|approved)|human sign-off|must approve|must be approved by|human review)\b/i;
+/** "must not need manual approval" removes a gate, it does not add one. */
+const NO_GATE = /\b(?:no|not|never|without)\b(?:\s+\w+){0,2}\s+(?:manual approval|human sign-off|human review)\b/gi;
+/** "nothing is sent without human review" is a gate, despite the "without". */
+const DOUBLE_NEGATIVE = /\b(?:no|not|never|nothing)\b[^.]*\bwithout\b[^.]*\b(?:approval|review|sign-off)\b/i;
+
+function stance(n: TraceNode): { auto: boolean; manual: boolean } {
+  const text = `${n.title} ${n.description}`;
+  if (DOUBLE_NEGATIVE.test(text)) return { auto: false, manual: true };
+  return { auto: AUTO_TERMS.test(text), manual: MANUAL_TERMS.test(text.replace(NO_GATE, ' ')) };
+}
+
+const SUBJECT_STOP = new Set(
+  ('about action actions after also approval approve approved automatic automatically autonomous autonomously before being ' +
+   'between cannot delay direct each every from have human into manual manually mandatory must need needs only other over ' +
+   'person real review reviewed shall should sign system that their them then these they this time trigger triggering ' +
+   'under until when where which will with within without').split(' ')
+);
+
+/** Words that say what a requirement is about, reduced to a rough stem. */
+function subjects(n: TraceNode): Set<string> {
+  const words = `${n.title} ${n.description}`.toLowerCase().split(/[^a-z]+/);
+  return new Set(words.filter((w) => w.length >= 4 && !SUBJECT_STOP.has(w)).map((w) => w.replace(/(?:ies|es|s|ing|ed)$/, '')));
+}
 
 export const CONFLICT_OPTIONS = [
   'Human-in-the-loop: the system drafts, a person approves before anything is sent.',
@@ -296,13 +405,17 @@ export function detectConflicts(requirements: TraceNode[]): Contradiction[] {
     for (let j = i + 1; j < requirements.length; j++) {
       const ra = requirements[i];
       const rb = requirements[j];
-      const ta = `${ra.title} ${ra.description}`;
-      const tb = `${rb.title} ${rb.description}`;
+      const dismissed: string[] = [...(ra.metadata?.not_conflicting || []), ...(rb.metadata?.not_conflicting || [])];
+      if (dismissed.includes(ra.id) || dismissed.includes(rb.id)) continue;
+      const sa = stance(ra);
+      const sb = stance(rb);
       let auto: TraceNode | null = null;
       let manual: TraceNode | null = null;
-      if (AUTO_TERMS.test(ta) && MANUAL_TERMS.test(tb)) { auto = ra; manual = rb; }
-      else if (AUTO_TERMS.test(tb) && MANUAL_TERMS.test(ta)) { auto = rb; manual = ra; }
-      if (auto && manual) {
+      if (sa.auto && sb.manual) { auto = ra; manual = rb; }
+      else if (sb.auto && sa.manual) { auto = rb; manual = ra; }
+      const about = subjects(rb);
+      const shared = auto ? [...subjects(ra)].filter((w) => about.has(w)) : [];
+      if (auto && manual && shared.length) {
         conflicts.push({
           id: `CONF-${ra.id}-${rb.id}`,
           req_1: ra.id,
@@ -310,13 +423,22 @@ export function detectConflicts(requirements: TraceNode[]): Contradiction[] {
           auto_req: auto.id,
           manual_req: manual.id,
           title: 'Full automation vs. a mandatory human gate',
-          description: `${auto.id} asks the system to act on its own. ${manual.id} says a person must approve first. Both cannot be true.`,
+          description: `${auto.id} asks the system to act on its own. ${manual.id} says a person must approve first. Both mention the same thing, so both cannot be true as written.`,
           options: CONFLICT_OPTIONS,
         });
       }
     }
   }
   return conflicts;
+}
+
+/** A person decided these two can both be true. Recorded on the first requirement. */
+export function dismissConflict(nodes: TraceNode[], c: Contradiction): TraceNode[] {
+  return nodes.map((n) =>
+    n.id === c.req_1
+      ? { ...n, metadata: { ...n.metadata, not_conflicting: [...(n.metadata?.not_conflicting || []), c.req_2] } }
+      : n
+  );
 }
 
 function stripAuto(s: string): string {
@@ -353,7 +475,7 @@ export function resolveConflict(
         title: tidy(auto.title.replace(new RegExp(AUTO_TERMS.source, 'gi'), 'Approved')),
         description: `${stripAuto(auto.description).replace(/\.$/, '')}. Nothing is sent until the accountable person approves it.`,
       },
-      'Given a drafted action, when no approval is recorded, then nothing is sent to the customer.'
+      'Given a drafted action, when no approval is recorded, then nothing happens.'
     );
   } else if (optionIndex === 1) {
     out[manual.id] = addAC(
@@ -553,6 +675,8 @@ export const BLOCKER_RULES = [
   { id: 'tests', rule: 'Test coverage below 50%' },
   { id: 'conflicts', rule: 'Any unresolved conflict between requirements' },
   { id: 'outage', rule: 'Any simulated outage that reaches a requirement' },
+  { id: 'failed-tests', rule: 'Any test recorded as failed' },
+  { id: 'scope', rule: 'No requirements in the project' },
 ];
 
 export function evaluateReadiness(
@@ -627,28 +751,33 @@ export function evaluateReadiness(
     dimensions[spec.key] = {
       score: Math.round(score * 100) / 100,
       weight: spec.weight,
-      notes: `${passed} of ${items.length} pass`,
+      assessed: items.length > 0,
+      notes: items.length ? `${passed} of ${items.length} pass` : 'Not assessed',
       rule: spec.rule,
       rationale: spec.rationale,
       checks,
     };
   }
 
-  // Use exact fractions for the total, then round once.
-  const exact = DIMENSION_SPECS.reduce((acc, spec) => {
-    const d = dimensions[spec.key];
-    const passed = d.checks.filter((c) => c.passed).length;
-    const frac = d.checks.length ? passed / d.checks.length : 0;
-    return acc + frac * spec.weight;
+  // A check with nothing to check says nothing about the plan, so its weight is
+  // shared among the checks that were assessed. Exact fractions, rounded once.
+  const assessed = DIMENSION_SPECS.filter((spec) => dimensions[spec.key].assessed);
+  const assessed_weight = assessed.reduce((acc, spec) => acc + spec.weight, 0);
+  const exact = assessed.reduce((acc, spec) => {
+    const { checks } = dimensions[spec.key];
+    return acc + (checks.filter((c) => c.passed).length / checks.length) * spec.weight;
   }, 0);
-  const total_score = Math.round(exact * 1000) / 10;
+  const total_score = assessed_weight ? Math.round((exact / assessed_weight) * 1000) / 10 : 0;
+  const not_assessed = DIMENSION_SPECS.filter((spec) => !dimensions[spec.key].assessed).map((spec) => spec.key);
 
   const frac = (k: string) => {
     const d = dimensions[k];
-    return d.checks.length ? d.checks.filter((c) => c.passed).length / d.checks.length : 0;
+    return d.checks.length ? d.checks.filter((c) => c.passed).length / d.checks.length : 1;
   };
 
   const blocker_details: Blocker[] = [];
+  if (!reqs.length)
+    blocker_details.push({ id: 'scope', rule: BLOCKER_RULES[6].rule, message: 'No requirements yet, so there is no plan to judge. Import or add some.' });
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   if (frac('Requirement Precision') < 0.6)
     blocker_details.push({ id: 'precision', rule: BLOCKER_RULES[0].rule, message: `Requirement precision is ${pct(frac('Requirement Precision'))}. Fix vague or untestable requirements first.` });
@@ -665,6 +794,10 @@ export function evaluateReadiness(
   if (hitReqs.length)
     blocker_details.push({ id: 'outage', rule: BLOCKER_RULES[4].rule, message: `The simulated outage breaks ${hitReqs.length} requirement${hitReqs.length > 1 ? 's' : ''}: ${hitReqs.map((r) => r.id).join(', ')}.` });
 
+  const failedTests = tests.filter((t) => t.test_status === 'FAILED');
+  if (failedTests.length)
+    blocker_details.push({ id: 'failed-tests', rule: BLOCKER_RULES[5].rule, message: `${failedTests.length} test${failedTests.length > 1 ? 's' : ''} failed: ${failedTests.map((t) => t.id).join(', ')}.` });
+
   const passedTests = tests.filter((t) => t.test_status === 'PASSED').length;
 
   return {
@@ -674,6 +807,8 @@ export function evaluateReadiness(
     blocker_details,
     is_ready: blocker_details.length === 0,
     dimensions,
+    not_assessed,
+    assessed_weight,
   };
 }
 
@@ -731,6 +866,51 @@ export function calculateEstimation(
     estimated_calendar_weeks: sprints * 2,
     monthly_infra_cost: components.reduce((acc, c) => acc + (c.monthly_infra_cost || 0), 0),
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* 7. What to fix first                                                */
+/* ------------------------------------------------------------------ */
+
+export interface NextFix {
+  id: string;
+  title: string;
+  why: string;
+  /** Where in the app this gets fixed. */
+  where: 'CLARIFY' | 'TESTS' | 'MAP';
+  nodeId?: string;
+  blocks: boolean;
+  /** Points the score gains when this is fixed. */
+  points: number;
+}
+
+/** Every open problem, the ones that block launch first, then by points gained. */
+export function nextFixes(nodes: TraceNode[], readiness: ReadinessResult): NextFix[] {
+  const blocking = new Set(readiness.blocker_details.map((b) => b.id));
+  const gain = (key: string) => {
+    const d = readiness.dimensions[key];
+    return d.assessed ? Math.round((d.weight / d.checks.length / readiness.assessed_weight) * 1000) / 10 : 0;
+  };
+  const failing = (key: string) => readiness.dimensions[key].checks.filter((c) => !c.passed);
+  const reqs = nodes.filter((n) => n.node_type === 'REQUIREMENT');
+  const out: NextFix[] = [];
+
+  for (const c of detectConflicts(reqs))
+    out.push({ id: c.id, title: `Settle ${c.req_1} vs ${c.req_2}`, why: c.description, where: 'CLARIFY', nodeId: c.req_1, blocks: true, points: 0 });
+  for (const t of nodes.filter((n) => n.node_type === 'TEST_CASE' && n.test_status === 'FAILED'))
+    out.push({ id: `failed-${t.id}`, title: `Fix what ${t.id} found`, why: `"${t.title}" is recorded as failed.`, where: 'TESTS', nodeId: t.id, blocks: true, points: 0 });
+  for (const c of failing('Requirement Precision'))
+    out.push({ id: `clear-${c.id}`, title: `Make ${c.id} testable`, why: `${c.title}: ${c.reason}.`, where: 'CLARIFY', nodeId: c.id, blocks: blocking.has('precision'), points: gain('Requirement Precision') });
+  for (const c of failing('Testability Coverage'))
+    out.push({ id: `test-${c.id}`, title: `Add a test for ${c.id}`, why: `${c.title} has no linked test.`, where: 'TESTS', nodeId: c.id, blocks: blocking.has('tests'), points: gain('Testability Coverage') });
+  for (const c of failing('Data Readiness'))
+    out.push({ id: `data-${c.id}`, title: `Confirm access to ${c.title}`, why: `${c.reason}.`, where: 'MAP', nodeId: c.id, blocks: blocking.has('data'), points: gain('Data Readiness') });
+  for (const c of failing('Governance & Security'))
+    out.push({ id: `pii-${c.id}`, title: `Say whether ${c.title} holds personal data`, why: `${c.reason}.`, where: 'MAP', nodeId: c.id, blocks: false, points: gain('Governance & Security') });
+
+  // Conflicts and failed tests come first: each one blocks launch on its own.
+  const alone = (f: NextFix) => Number(f.blocks && f.points === 0);
+  return out.sort((a, b) => Number(b.blocks) - Number(a.blocks) || alone(b) - alone(a) || b.points - a.points);
 }
 
 /** Items with no links at all: often forgotten scope or missing wiring. */

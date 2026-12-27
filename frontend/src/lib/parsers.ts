@@ -5,8 +5,10 @@
  */
 import { parse as parseYaml, parseAllDocuments } from 'yaml';
 import { TraceNode, TraceEdge, NodeType } from '../types/trace';
+import { shortTitle } from './readinessEngine';
+import { readProject } from './project';
 
-export type SourceKind = 'requirements' | 'openapi' | 'compose' | 'kubernetes' | 'terraform';
+export type SourceKind = 'requirements' | 'openapi' | 'compose' | 'kubernetes' | 'terraform' | 'trace';
 
 export interface ImportResult {
   kind: SourceKind;
@@ -48,6 +50,7 @@ export function detectKind(text: string): SourceKind {
   }
   const first = Array.isArray(obj) ? obj[0] : obj;
   if (first && typeof first === 'object') {
+    if (first.trace_project) return 'trace';
     if (first.openapi || first.swagger) return 'openapi';
     if (first.apiVersion && first.kind) return 'kubernetes';
     if (first.services && typeof first.services === 'object') return 'compose';
@@ -59,6 +62,10 @@ export function detectKind(text: string): SourceKind {
 
 export function importSource(text: string, kind: SourceKind = detectKind(text)): ImportResult {
   switch (kind) {
+    case 'trace': {
+      const p = readProject(text);
+      return { kind: 'trace', title: p.title, nodes: p.nodes, edges: p.edges, warnings: [] };
+    }
     case 'openapi': return importOpenApi(text);
     case 'compose': return importCompose(text);
     case 'kubernetes': return importKubernetes(text);
@@ -82,15 +89,19 @@ export function importRequirements(text: string): ImportResult {
   const nodes: TraceNode[] = [];
   const edges: TraceEdge[] = [];
   const warnings: string[] = [];
-  let title = 'Imported requirements';
+  let title = 'Your plan';
   let current: TraceNode | null = null;
   let problem: TraceNode | null = null;
   let n = 0;
+  // Many real plans are plain bullet lists. If nothing says "must" or "should",
+  // read each bullet or numbered line as a requirement and say so.
+  const anyVerb = lines.some((l) => REQ_VERB.test(l) && !AC_LINE.test(l));
+  const isBullet = (l: string) => /^(?:[-*•]|\d+[.)])\s+\S+\s+\S+/.test(l);
 
-  for (const raw of lines) {
+  for (const [index, raw] of lines.entries()) {
     if (!raw) continue;
     const heading = /^#+\s*(.+)$/.exec(raw);
-    if (heading && !nodes.length && title === 'Imported requirements') { title = heading[1]; continue; }
+    if (heading && !nodes.length && title === 'Your plan') { title = heading[1]; continue; }
 
     const prob = /^(?:problem|why)\s*[:-]\s*(.+)$/i.exec(raw);
     if (prob) {
@@ -109,18 +120,15 @@ export function importRequirements(text: string): ImportResult {
     if (prio && current) { current.priority = prio[1].toUpperCase() as any; continue; }
 
     const body = raw.replace(/^(?:[-*•]|\d+[.)])\s*/, '').replace(/^(?:REQ[-\s]?\d+\s*[:.-]\s*)/i, '');
-    if (REQ_VERB.test(body)) {
+    if (REQ_VERB.test(body) || (!anyVerb && isBullet(raw))) {
       n++;
       const id = `REQ-${String(n).padStart(3, '0')}`;
-      const core = body.replace(/^(?:the\s+)?(?:system|app|platform|service)\s+(?:shall|must|should|will need to|needs to|has to|will)\s+/i, '');
-      const words = core.split(/\s+/);
-      let short = words.slice(0, 7).join(' ').replace(/[.,;:]$/, '');
-      if (words.length > 7) short += '…';
-      current = node(id, 'REQUIREMENT', short.charAt(0).toUpperCase() + short.slice(1), body, {
+      current = node(id, 'REQUIREMENT', shortTitle(body), body, {
+        metadata: { auto_title: true },
         acceptance_criteria: [],
         priority: /\bmust\b|\bshall\b/i.test(body) ? 'HIGH' : 'MEDIUM',
         owner: null,
-        source_reference: `Line ${lines.indexOf(raw) + 1}`,
+        source_reference: `Line ${index + 1}`,
         raw_source_text: raw,
       });
       nodes.push(current);
@@ -129,7 +137,9 @@ export function importRequirements(text: string): ImportResult {
   }
 
   if (!nodes.some((x) => x.node_type === 'REQUIREMENT'))
-    warnings.push('No requirements found. TRACE looks for sentences with "shall", "must", "should" or "needs to".');
+    warnings.push('No requirements found. TRACE looks for sentences with "must", "shall", "should" or "needs to", or a bulleted or numbered list.');
+  else if (!anyVerb)
+    warnings.push('No line says "must" or "should", so each bullet was read as a requirement. Check that is what you meant.');
   return { kind: 'requirements', title, nodes, edges, warnings };
 }
 
@@ -326,7 +336,8 @@ export function mergeImport(
   const reqs = nodes.filter((n) => n.node_type === 'REQUIREMENT');
   const targets = nodes.filter((n) => n.node_type === 'SYSTEM_COMPONENT' || n.node_type === 'DATA_SOURCE');
   const inferred: TraceEdge[] = [];
-  for (const req of reqs) {
+  // A saved project already has the links its owner wants.
+  for (const req of incoming.kind === 'trace' && mode === 'replace' ? [] : reqs) {
     const text = `${req.title} ${req.description}`.toLowerCase();
     for (const t of targets) {
       const hit = keywords(t).find((k) => new RegExp(`\\b${k}`).test(text));

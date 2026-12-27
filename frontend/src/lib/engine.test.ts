@@ -104,7 +104,7 @@ describe('importers', () => {
     expect(reqs[0].owner).toBe('Payments team');
     expect(reqs[0].acceptance_criteria).toHaveLength(1);
     expect(auditRequirement(reqs[1]).notes.join(' ')).toMatch(/Speed is not defined/);
-    expect(detectConflicts(reqs).map((c) => c.id)).toEqual(['CONF-REQ-004-REQ-005']);
+    expect(detectConflicts(reqs)).toEqual([]);
   });
 
   it('reads Docker Compose depends_on as links', () => {
