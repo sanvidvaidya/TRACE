@@ -73,6 +73,34 @@ describe('AI review', () => {
   });
 });
 
+describe('AI review limits', () => {
+  const many = Array.from({ length: 25 }, (_, i) => ({ id: `REQ-${i}`, title: 'Fast page', description: 'The page must be fast. '.repeat(26) }));
+  const answer = JSON.stringify({ findings: many.map((m) => ({ ...good, id: m.id, suggestion: `Use {braces} and "quotes". ${m.description}` })) });
+
+  it('keeps the complete entries of an answer that was cut off, and names the rest', async () => {
+    const res = await call('/api/review', { items: many }, { AI: ai(answer.slice(0, 16000)) });
+    expect(res.status).toBe(200);
+    const { findings, unchecked } = await res.json();
+    expect(findings.length).toBeGreaterThan(10);
+    expect(findings.length + unchecked.length).toBe(25);
+    expect(unchecked).toContain('REQ-24');
+  });
+  it('pays for an answer that fits the plan, up to a ceiling', async () => {
+    const tokens = async (items: unknown[]) => { const AI = ai({ findings: [] }); await call('/api/review', { items }, { AI }); return (AI.run.mock.calls as any)[0][1].max_tokens; };
+    expect(await tokens(ITEMS)).toBeLessThan(500);
+    expect(await tokens(many)).toBe(4000);
+  });
+  it.each([{ id: 'x'.repeat(81) }, { title: 'x'.repeat(121) }])('refuses an oversized id or title', async (extra) =>
+    expect((await call('/api/review', { items: [{ ...ITEMS[0], ...extra }] }, { AI: ai({ findings: [good] }) })).status).toBe(400));
+  it('blames the allowance only when the allowance is used up', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = async (AI: Env['AI']) => (await (await call('/api/review', { items: ITEMS }, { AI })).json()).error;
+    expect(await error({ run: async () => { throw new Error('4006: you have used up your daily free allocation of 10,000 neurons'); } })).toMatch(/allowance/);
+    expect(await error(ai('not json'))).not.toMatch(/allowance/);
+    quiet.mockRestore();
+  });
+});
+
 describe('analytics', () => {
   it('counts a known event', async () => {
     const EVENTS = { writeDataPoint: vi.fn() };

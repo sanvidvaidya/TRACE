@@ -45,29 +45,39 @@ async function review(request: Request, env: Env, visitor: string): Promise<Resp
     { role: 'system', content: SYSTEM },
     { role: 'user', content: JSON.stringify(items.map(({ id, title, description }) => ({ id, title, description }))) },
   ];
+  // Room for one full entry per requirement: about its own length again, plus the other fields.
+  const max_tokens = Math.min(4000, 200 + items.reduce((sum, i) => sum + 150 + Math.ceil(i.description.length / 3), 0));
   try {
     // Plain JSON on purpose: with a json_schema response_format this model returned an empty list every time.
-    const out = await env.AI.run(MODEL, { messages, max_tokens: 4000, temperature: 0.1 });
+    const out = await env.AI.run(MODEL, { messages, max_tokens, temperature: 0.1 });
     const all = readAnswer(out.response);
     const findings = cleanFindings({ findings: all }, items);
-    const clear = all.filter((f) => f?.clear === true).length;
+    const answered = new Set([...findings.map((f) => f.id), ...all.filter((f) => f?.clear === true).map((f) => f.id)]);
+    const unchecked = items.map((i) => i.id).filter((id) => !answered.has(id));
     // "No problems" must mean the model judged them clear, not that its answer was empty or unusable.
-    if (!findings.length && clear < items.length) throw new Error(`Unusable answer: ${all.length} entries for ${items.length} requirements, ${clear} clear`);
-    return json({ findings });
+    if (!findings.length && unchecked.length) throw new Error(`Unusable answer: ${all.length} entries for ${items.length} requirements, ${unchecked.length} unanswered`);
+    return json(unchecked.length ? { findings, unchecked } : { findings });
   } catch (e) {
     // The message comes from the AI service, not from the visitor's plan.
-    console.error('AI review failed:', e instanceof SyntaxError ? 'answer was not JSON' : e instanceof Error ? e.message : 'unknown');
-    return json({ error: "The AI review did not finish. It may have used up today's free allowance. The rule checks still work." }, 502);
+    const reason = e instanceof Error ? e.message : 'unknown';
+    console.error('AI review failed:', e instanceof SyntaxError ? 'answer was not JSON' : reason);
+    return json({ error: `${/\b4006\b|allocation|neurons/i.test(reason) ? "The AI review has used up today's free allowance. Try again tomorrow." : 'The AI review did not finish. Try again in a minute.'} The rule checks still work.` }, 502);
   }
 }
 
 /** Finds the list of findings in an object, a JSON string, or JSON wrapped in other text. */
 function readAnswer(raw: unknown): any[] {
   let v: any = raw;
-  if (typeof v === 'string') {
+  if (typeof raw === 'string') {
     const start = v.search(/[[{]/);
     const end = Math.max(v.lastIndexOf('}'), v.lastIndexOf(']'));
-    v = JSON.parse(start < 0 ? v : v.slice(start, end + 1));
+    try {
+      v = JSON.parse(start < 0 ? v : v.slice(start, end + 1));
+    } catch (e) {
+      // A long answer can be cut off partway. Keep the entries that are complete.
+      v = [...raw.matchAll(/\{(?:[^{}"]|"(?:[^"\\]|\\.)*")*\}/g)].flatMap(([entry]) => { try { return [JSON.parse(entry)]; } catch { return []; } });
+      if (!v.length) throw e;
+    }
   }
   const list = Array.isArray(v) ? v : v?.findings;
   if (!Array.isArray(list)) throw new Error('No findings list in the answer');

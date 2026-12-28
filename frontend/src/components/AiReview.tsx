@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { TraceNode } from '../types/trace';
-import { AiFinding, MAX_CHARS, MAX_ITEMS, isReviewItem, requestReview } from '../lib/aiReview';
+import { AiFinding, MAX_CHARS, MAX_ITEMS, isReviewItem, requestReview, toReviewItem } from '../lib/aiReview';
 import { track } from '../lib/events';
 import { Sparkles } from 'lucide-react';
 
@@ -15,8 +15,9 @@ interface Props {
 export const AiReview: React.FC<Props> = ({ reqs, findings, onFindings, onUse }) => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [unchecked, setUnchecked] = useState<string[]>([]);
 
-  const items = reqs.map(({ id, title, description }) => ({ id, title, description })).filter(isReviewItem).slice(0, MAX_ITEMS);
+  const items = reqs.map(toReviewItem).filter(isReviewItem).slice(0, MAX_ITEMS);
   const left = reqs.length - items.length;
   // A finding is stale once the words it quotes have been edited away.
   const open = findings?.filter((f) => {
@@ -27,8 +28,11 @@ export const AiReview: React.FC<Props> = ({ reqs, findings, onFindings, onUse })
   const run = async () => {
     setBusy(true);
     setError('');
+    setUnchecked([]);
     try {
-      onFindings(await requestReview(items));
+      const review = await requestReview(items);
+      onFindings(review.findings);
+      setUnchecked(review.unchecked || []);
       track('ai_review', 'finished');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'The AI review did not finish.');
@@ -56,6 +60,7 @@ export const AiReview: React.FC<Props> = ({ reqs, findings, onFindings, onUse })
       </div>
       <div aria-live="polite" className="space-y-2">
         {error && <p className="text-xs text-amber-300">{error}</p>}
+        {unchecked.length > 0 && <p className="text-xs text-amber-300">The AI gave no usable answer for {unchecked.join(', ')}, so it says nothing about {unchecked.length > 1 ? 'them' : 'it'}.</p>}
         {open && !open.length && !error && !busy && <p className="text-xs text-slate-300">{findings!.length ? 'You have dealt with everything it raised.' : 'It raised no problems. That is not proof there are none.'}</p>}
         {open?.map((f, i) => (
           <div key={`${f.id}-${i}`} className="p-3 rounded-[3px] bg-slate-900 border border-slate-800 text-xs space-y-1.5">

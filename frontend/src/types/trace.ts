@@ -181,13 +181,6 @@ export interface Contradiction {
   options: string[];
 }
 
-export interface EstimationResult {
-  total_story_points: number;
-  estimated_sprints: number;
-  estimated_calendar_weeks: number;
-  monthly_infra_cost: number;
-}
-
 export interface VersionSnapshot {
   id: string;
   title: string;

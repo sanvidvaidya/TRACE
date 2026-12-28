@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { TraceNode, Contradiction } from '../../types/trace';
-import { auditRequirement, detectConflicts, applyAuditFix, acceptTerm, AuditIssue, AMBIGUITY_PATTERNS, isPlaceholderCriterion } from '../../lib/readinessEngine';
+import { auditRequirement, detectConflicts, applyAuditFix, fixReadsWell, acceptTerm, AuditIssue, AMBIGUITY_PATTERNS, isPlaceholderCriterion } from '../../lib/readinessEngine';
 import { AiFinding } from '../../lib/aiReview';
 import { AiReview } from '../AiReview';
 import { RequirementEditor } from '../RequirementEditor';
@@ -54,7 +54,7 @@ export const AmbiguityRadarMode: React.FC<Props> = ({
   const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
     Object.fromEntries([...audits.filter((x) => x.a.isAmbiguous).map((x) => x.r.id), ...(focusId ? [focusId] : [])].map((id) => [id, true]))
   );
-  const [editing, setEditing] = useState<{ id: string; draft?: string } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; draft?: string; from?: TraceNode } | null>(null);
   const [adding, setAdding] = useState<TraceNode | null>(null);
 
   const scrollTo = (id: string) => requestAnimationFrame(() => document.getElementById(`req-${id}`)?.scrollIntoView({ block: 'center' }));
@@ -69,6 +69,7 @@ export const AmbiguityRadarMode: React.FC<Props> = ({
   const applyFix = (req: TraceNode, issue: AuditIssue, fixIndex: number) => {
     const fix = issue.fixes[fixIndex];
     const next = applyAuditFix(req, issue, fix);
+    if (!fixReadsWell(req, issue)) { setEditing({ id: req.id, from: next }); return; } // Needs a person to finish the sentence.
     const what = issue.kind === 'NO_OWNER' ? `owner set to ${fix.label}` : issue.kind === 'NO_CRITERIA' ? 'acceptance criterion added' : `"${issue.match}" → ${fix.label.toLowerCase()}`;
     onUpdateRequirement(next, `${req.id}: ${what}`, 'suggestion');
   };
@@ -160,7 +161,7 @@ export const AmbiguityRadarMode: React.FC<Props> = ({
                 <div className="px-4 pb-4 pt-3 border-t border-slate-800/80">
                   <RequirementEditor
                     key={editing.draft || r.id}
-                    req={r}
+                    req={editing.from || r}
                     draft={editing.draft}
                     onSave={(next) => { onUpdateRequirement(next, `${r.id}: rewritten`, 'own_words'); setEditing(null); }}
                     onCancel={() => setEditing(null)}
@@ -195,7 +196,7 @@ export const AmbiguityRadarMode: React.FC<Props> = ({
                       <div className="flex flex-wrap gap-1.5">
                         {issue.fixes.map((f, i) => (
                           <button key={i} onClick={() => applyFix(r, issue, i)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] bg-slate-900 border border-slate-700 hover:border-sky-400/70 text-slate-200 cursor-pointer">
-                            <Wand2 className="w-3 h-3 text-sky-400" />{f.label}
+                            {fixReadsWell(r, issue) ? <Wand2 className="w-3 h-3 text-sky-400" /> : <Pencil className="w-3 h-3 text-sky-400" />}{f.label}
                           </button>
                         ))}
                         <button onClick={() => edit(r.id)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[3px] bg-slate-900 border border-slate-700 hover:border-sky-400/70 text-slate-200 cursor-pointer">

@@ -14,7 +14,6 @@ import {
   DimensionCheck,
   Blocker,
   Contradiction,
-  EstimationResult,
 } from '../types/trace';
 
 /* ------------------------------------------------------------------ */
@@ -340,21 +339,56 @@ export function auditRequirement(req: TraceNode): {
   };
 }
 
-/** Apply one fix to a requirement and return the rewritten copy. */
+/** Words that can follow "in real time" or "quickly" without it describing the next word, as in "a quick login". */
+const CLAUSE_END = /^\s*(?:$|[.,;:)!?]|(?:and|or|but|for|to|when|if|after|before|on|in|at|by|from|with|so|while|as|across|during|via|through|once|until|unless)\b)/i;
+const article = (next: string, old: string) => {
+  const a = /^(?:[aeio]|LLM)/i.test(next) ? 'an' : 'a';
+  return /^A/.test(old) ? a.charAt(0).toUpperCase() + a.slice(1) : a;
+};
+/** Finds the vague phrase, with the "a" or "an" in front of it. */
+const phrase = (pat: AmbiguityPattern) => new RegExp(`(?:\\b(?<art>an?)\\s+)?(?:${pat.regex.source})`, 'gi');
+
+/** False when swapping the words in would not read as a sentence, so a person has to finish the rewrite. */
+export function fixReadsWell(req: TraceNode, issue: AuditIssue): boolean {
+  if (issue.kind !== 'PATTERN' || issue.patternId === 'actor' || issue.patternId === 'mechanism') return true;
+  const pat = AMBIGUITY_PATTERNS.find((p) => p.id === issue.patternId)!;
+  return [...req.description.matchAll(phrase(pat))].every((m) =>
+    !m.groups!.art && !/^(?:seamless|frictionless|intuitive|unlimited|huge scale|all data)$/i.test(m[0])
+    && !/\b(?:be|is|are|feels?)\s+$/i.test(req.description.slice(0, m.index)) && CLAUSE_END.test(req.description.slice(m.index + m[0].length)));
+}
+
+/** Takes the vague words out and puts the measure at the end of that sentence: a draft for a person to finish. */
+function draftWithout(text: string, vague: RegExp, measure: string): string {
+  const at = text.search(vague);
+  if (at < 0) return text;
+  const stop = text.slice(at).search(/[.!?](?:\s|$)/);
+  const end = stop < 0 ? text.length : at + stop;
+  const cut = (s: string) => s.replace(new RegExp(`${vague.source}\\s*`, 'gi'), (...m) => {
+    const { art } = m[m.length - 1];
+    const rest = s.slice(m[m.length - 3] + m[0].length);
+    return art ? `${article(rest, art)} ` : '';
+  });
+  const out = tidy(`${cut(text.slice(0, end)).trimEnd()}, ${measure}${cut(text.slice(end))}`);
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
+/** Apply one fix to a requirement and return the rewritten copy. Check fixReadsWell before saving it unseen. */
 export function applyAuditFix(req: TraceNode, issue: AuditIssue, fix: AmbiguityFix): TraceNode {
   const next: TraceNode = { ...req, acceptance_criteria: [...(req.acceptance_criteria || [])] };
 
   if (issue.kind === 'PATTERN' && issue.patternId) {
     const pat = AMBIGUITY_PATTERNS.find((p) => p.id === issue.patternId)!;
-    const global = new RegExp(pat.regex.source, 'gi');
-    next.description = tidy(
-      req.description.replace(global, (word) => {
+    next.description = !fixReadsWell(req, issue) ? draftWithout(req.description, phrase(pat), fix.replacement) : tidy(
+      req.description.replace(phrase(pat), (...m) => {
+        const { art } = m[m.length - 1];
+        const word = m[0].slice(art ? art.length : 0).trimStart();
         const text = fix.plural && /s$/i.test(word) ? fix.plural : fix.replacement;
+        if (art || /^someone$/i.test(word)) return `${article(text, art || (/^S/.test(word) ? 'A' : 'a'))} ${text}`;
         return /^[A-Z]/.test(word) ? text.charAt(0).toUpperCase() + text.slice(1) : text;
       })
     );
     // Imported titles are cut from the description, so cut them again instead of patching words in.
-    next.title = req.metadata?.auto_title ? shortTitle(next.description) : tidy(req.title.replace(global, fix.titleReplacement));
+    next.title = req.metadata?.auto_title ? shortTitle(next.description) : tidy(req.title.replace(new RegExp(pat.regex.source, 'gi'), fix.titleReplacement));
   }
   if (issue.kind === 'NO_OWNER') {
     next.owner = fix.replacement;
@@ -429,7 +463,9 @@ export const CONFLICT_OPTIONS = [
 const UNIT_SECONDS: Array<[RegExp, number]> = [
   [/^(?:ms|milli)/i, 0.001], [/^s/i, 1], [/^mo/i, 2_629_800], [/^mi/i, 60], [/^h/i, 3600], [/^d/i, 86_400], [/^w/i, 604_800], [/^y/i, 31_557_600],
 ];
-const DURATION = /(\d+(?:\.\d+)?)[\s-]*(ms|milliseconds?|s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|weeks?|months?|years?)\b/i;
+/** Not the "5 seconds" inside "15 seconds", "1.5 seconds" or "2-5 seconds". */
+const WHOLE = '(?<![\\d.,]|\\d[-–])';
+const DURATION = new RegExp(`${WHOLE}${/(\d[\d,]*(?:\.\d+)?)[\s-]*(ms|milliseconds?|s|secs?|seconds?|mins?|minutes?|h|hrs?|hours?|days?|weeks?|months?|years?)\b/.source}`, 'gi');
 const DELETES = /\b(?:delet|eras|purg|destroy|remov)\w*/i;
 const KEEPS = /\b(?:keep|kept|retain\w*|retention|archiv\w*|stor(?:e|ed|es|ing))\b/i;
 const CEILING = /\b(?:at most|no more than|no longer than|up to|maximum|max)\b/i;
@@ -440,16 +476,15 @@ const NOT = /\b(?:must|shall|should|can|may|will)\s*not\b|\bcannot\b|\bnever\b/i
 const RULE_WORDS = new Set(['second', 'minute', 'hour', 'day', 'week', 'month', 'year', 'keep', 'kept', 'retain', 'delet', 'remov', 'eras', 'purg', 'stor', 'archiv', 'least', 'most', 'more', 'than', 'account', 'creat', 'register', 'guest', 'every', 'never', 'anonymou']);
 
 interface Duration { text: string; seconds: number }
-function durationOf(text: string): Duration | null {
-  const m = DURATION.exec(text);
-  if (!m) return null;
-  const unit = UNIT_SECONDS.find(([re]) => re.test(m[2]))!;
-  return { text: m[0], seconds: Number(m[1]) * unit[1] };
+function durationsOf(text: string): Duration[] {
+  return [...text.matchAll(DURATION)].map((m) => {
+    const unit = UNIT_SECONDS.find(([re]) => re.test(m[2]))!;
+    return { text: m[0], seconds: Number(m[1].replace(/,/g, '')) * unit[1] };
+  });
 }
 
 /** How long data must stay (min) or may stay (max). */
-function retention(text: string): { min?: Duration; max?: Duration } | null {
-  const d = durationOf(text);
+function retention(text: string, d?: Duration): { min?: Duration; max?: Duration } | null {
   if (!d) return null;
   if (KEEPS.test(text)) return CEILING.test(text) ? { max: d } : { min: d };
   return DELETES.test(text) ? { max: d } : null;
@@ -457,6 +492,22 @@ function retention(text: string): { min?: Duration; max?: Duration } | null {
 
 const overlap = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w));
 const topic = (n: TraceNode) => new Set([...subjects({ ...n, title: '' })].filter((w) => !RULE_WORDS.has(w)));
+
+/** What the conflict checks need from one requirement. Every pair is compared, so it is worked out once per requirement. */
+function read(n: TraceNode) {
+  const text = n.description;
+  const times = durationsOf(text);
+  return {
+    stance: stance(n), subjects: subjects(n), topic: topic(n), times, retention: retention(text, times[0]),
+    finishBy: FINISH_BY.test(text), noAccount: NO_ACCOUNT.test(text), needsAccount: NEEDS_ACCOUNT.test(text), forbids: NOT.test(text),
+  };
+}
+const readings = new WeakMap<TraceNode, ReturnType<typeof read>>();
+function reading(n: TraceNode) {
+  let r = readings.get(n);
+  if (!r) readings.set(n, r = read(n));
+  return r;
+}
 
 type Found = Pick<Contradiction, 'kind' | 'title' | 'description' | 'options' | 'prompt'> & { auto_req?: string; manual_req?: string };
 
@@ -469,44 +520,44 @@ function sameGatedAction(closed: string, open: string): boolean {
 }
 
 function compare(ra: TraceNode, rb: TraceNode): Found | null {
-  const sa = stance(ra);
-  const sb = stance(rb);
+  const fa = reading(ra);
+  const fb = reading(rb);
+  const sa = fa.stance;
+  const sb = fb.stance;
   const pair = sa.auto && sb.manual ? [ra, rb] : sb.auto && sa.manual ? [rb, ra] : null;
-  if (pair && overlap(subjects(ra), subjects(rb)).length) {
+  if (pair && overlap(fa.subjects, fb.subjects).length) {
     return {
       kind: 'AUTONOMY', auto_req: pair[0].id, manual_req: pair[1].id,
       title: 'Full automation vs. a mandatory human gate',
       description: `${pair[0].id} asks the system to act on its own. ${pair[1].id} says a person must approve first. Both mention the same thing, so both cannot be true as written.`,
       prompt: 'Pick the operating model. TRACE rewrites the requirements to match:',
-      options: CONFLICT_OPTIONS,
+      options: CONFLICT_OPTIONS.map((o, i) => (i ? `${o} This replaces the wording of ${pair[1].id}.` : o)),
     };
   }
 
-  const a = ra.description;
-  const b = rb.description;
-  const ta = topic(ra);
-  const tb = topic(rb);
-  const shared = overlap(ta, tb);
-  const alike = shared.length / Math.max(1, new Set([...ta, ...tb]).size);
-  const da = durationOf(a);
-  const db = durationOf(b);
-  const pickOne = da && db ? [`Use "${da.text}" from ${ra.id} in both.`, `Use "${db.text}" from ${rb.id} in both.`] : [];
-  const choose = 'Pick the figure that is right. TRACE puts it in both requirements:';
+  const shared = overlap(fa.topic, fb.topic);
+  const alike = shared.length / Math.max(1, fa.topic.size + fb.topic.size - shared.length);
+  const [da] = fa.times;
+  const [db] = fb.times;
+  // With a second figure in the sentence, only a person knows which one is meant.
+  const pickOne = fa.times.length === 1 && fb.times.length === 1 ? [`Use "${da.text}" from ${ra.id} in both.`, `Use "${db.text}" from ${rb.id} in both.`] : [];
+  const editOne = 'Only you know which is right. Open one of the two above and edit it.';
+  const choose = pickOne.length ? 'Pick the figure that is right. TRACE puts it in both requirements:' : editOne;
 
-  const ka = retention(a);
-  const kb = retention(b);
+  const ka = fa.retention;
+  const kb = fb.retention;
   if (ka && kb && shared.length) {
     const clash = (x: typeof ka, y: typeof ka) => !!(x.max && y.min && x.max.seconds < y.min.seconds);
     if (clash(ka, kb) || clash(kb, ka)) {
       return {
         kind: 'RETENTION', title: 'Deleted before it may be deleted',
-        description: `${ra.id} says "${da!.text}" and ${rb.id} says "${db!.text}" for the same data (${shared.slice(0, 3).join(', ')}). One deletes it while the other still needs it.`,
+        description: `${ra.id} says "${da.text}" and ${rb.id} says "${db.text}" for the same data (${shared.slice(0, 3).join(', ')}). One deletes it while the other still needs it.`,
         prompt: choose, options: pickOne,
       };
     }
   }
 
-  if (!ka && !kb && da && db && da.seconds !== db.seconds && FINISH_BY.test(a) && FINISH_BY.test(b) && alike >= 0.5) {
+  if (!ka && !kb && da && db && da.seconds !== db.seconds && fa.finishBy && fb.finishBy && alike >= 0.5) {
     return {
       kind: 'LIMIT', title: 'Two different time limits',
       description: `${ra.id} says "${da.text}" and ${rb.id} says "${db.text}" for what looks like the same thing. A tester would not know which one to check.`,
@@ -514,26 +565,29 @@ function compare(ra: TraceNode, rb: TraceNode): Found | null {
     };
   }
 
-  const open = NO_ACCOUNT.test(a) ? ra : NO_ACCOUNT.test(b) ? rb : null;
+  const open = fa.noAccount ? ra : fb.noAccount ? rb : null;
   const closed = open === ra ? rb : ra;
-  if (open && !NO_ACCOUNT.test(closed.description) && NEEDS_ACCOUNT.test(closed.description)
+  if (open && !reading(closed).noAccount && reading(closed).needsAccount
     && (sameGatedAction(closed.description, open.description) || /\b(?:every|all|each|any)\b/i.test(closed.description))) {
     return {
       kind: 'ACCESS', title: 'No account needed vs. an account required',
       description: `${open.id} lets people in without an account. ${closed.id} says they must have one.`,
-      prompt: 'Only you know which is right. Open one of the two above and edit it.', options: [],
+      prompt: editOne, options: [],
     };
   }
 
-  if (NOT.test(a) !== NOT.test(b) && shared.length >= 2 && alike >= 0.75) {
+  if (fa.forbids !== fb.forbids && shared.length >= 2 && alike >= 0.75) {
     return {
       kind: 'OPPOSITE', title: 'One says do it, the other says never',
       description: `${ra.id} and ${rb.id} describe almost the same thing, but one of them forbids it.`,
-      prompt: 'Only you know which is right. Open one of the two above and edit it.', options: [],
+      prompt: editOne, options: [],
     };
   }
   return null;
 }
+
+/** A dismissal holds for these exact words. An id would also match a different requirement that reuses it. */
+const pairKey = (a: TraceNode, b: TraceNode) => [a.description, b.description].sort().join('\n');
 
 export function detectConflicts(requirements: TraceNode[]): Contradiction[] {
   const conflicts: Contradiction[] = [];
@@ -542,7 +596,7 @@ export function detectConflicts(requirements: TraceNode[]): Contradiction[] {
       const ra = requirements[i];
       const rb = requirements[j];
       const dismissed: string[] = [...(ra.metadata?.not_conflicting || []), ...(rb.metadata?.not_conflicting || [])];
-      if (dismissed.includes(ra.id) || dismissed.includes(rb.id)) continue;
+      if (dismissed.length && dismissed.includes(pairKey(ra, rb))) continue;
       const found = compare(ra, rb);
       if (found) conflicts.push({ id: `CONF-${ra.id}-${rb.id}`, req_1: ra.id, req_2: rb.id, ...found });
     }
@@ -552,9 +606,10 @@ export function detectConflicts(requirements: TraceNode[]): Contradiction[] {
 
 /** A person decided these two can both be true. Recorded on the first requirement. */
 export function dismissConflict(nodes: TraceNode[], c: Contradiction): TraceNode[] {
+  const other = nodes.find((n) => n.id === c.req_2)!;
   return nodes.map((n) =>
     n.id === c.req_1
-      ? { ...n, metadata: { ...n.metadata, not_conflicting: [...(n.metadata?.not_conflicting || []), c.req_2] } }
+      ? { ...n, metadata: { ...n.metadata, not_conflicting: [...(n.metadata?.not_conflicting || []), pairKey(n, other)] } }
       : n
   );
 }
@@ -580,9 +635,9 @@ export function resolveConflict(
   if (conflict.kind === 'RETENTION' || conflict.kind === 'LIMIT') {
     const [keep, change] = (optionIndex === 0 ? [conflict.req_1, conflict.req_2] : [conflict.req_2, conflict.req_1])
       .map((id) => nodes.find((n) => n.id === id)!);
-    const right = durationOf(keep.description)!.text;
-    const wrong = durationOf(change.description)!.text;
-    const swap = (t: string) => t.split(wrong).join(right);
+    const right = durationsOf(keep.description)[0].text;
+    const wrong = durationsOf(change.description)[0].text;
+    const swap = (t: string) => t.replace(new RegExp(`${WHOLE}${wrong.replace('.', '\\.')}\\b`, 'g'), right);
     const description = swap(change.description);
     return {
       [change.id]: {
@@ -597,6 +652,12 @@ export function resolveConflict(
   const auto = nodes.find((n) => n.id === conflict.auto_req)!;
   const manual = nodes.find((n) => n.id === conflict.manual_req)!;
   const out: Record<string, TraceNode> = {};
+  // Keep what the replaced sentence was about: "Refunds over $500 must be approved" is about refunds over $500.
+  const about = /^(.+?)\s+(?:must|shall|should|needs? to|has to|have to)\s+(?:always\s+)?be\s/i.exec(manual.description)?.[1]
+    ?? /\bmust\s+(?:manually\s+)?(?:approve|review)\s+(.+?)(?:\s+before\b.*)?\.?$/i.exec(manual.description)?.[1];
+  const scoped = (text: string) => (about ? `${about.charAt(0).toUpperCase()}${about.slice(1)}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text);
+  const autoTitle = (description: string, word: string) =>
+    auto.metadata?.auto_title ? shortTitle(description) : tidy(auto.title.replace(new RegExp(AUTO_TERMS.source, 'gi'), word));
   const addAC = (n: TraceNode, c: string): TraceNode => ({
     ...n,
     acceptance_criteria: [...(n.acceptance_criteria || []).filter((x) => x !== c), c],
@@ -604,12 +665,9 @@ export function resolveConflict(
   });
 
   if (optionIndex === 0) {
+    const description = `${stripAuto(auto.description).replace(/\.$/, '')}. Nothing is sent until the accountable person approves it.`;
     out[auto.id] = addAC(
-      {
-        ...auto,
-        title: tidy(auto.title.replace(new RegExp(AUTO_TERMS.source, 'gi'), 'Approved')),
-        description: `${stripAuto(auto.description).replace(/\.$/, '')}. Nothing is sent until the accountable person approves it.`,
-      },
+      { ...auto, title: autoTitle(description, 'Approved'), description },
       'Given a drafted action, when no approval is recorded, then nothing happens.'
     );
   } else if (optionIndex === 1) {
@@ -617,24 +675,21 @@ export function resolveConflict(
       {
         ...manual,
         title: 'Human Oversight with Rollback',
-        description: 'Every automated action is written to a live audit feed that the accountable person can review and roll back within 24 hours.',
+        description: scoped('Every automated action is written to a live audit feed that the accountable person can review and roll back within 24 hours.'),
       },
       'Given an automated action, when it is sent, then it appears in the audit feed within 1 minute with a working rollback.'
     );
   } else {
+    const description = `${stripAuto(auto.description).replace(/\.$/, '')}, sending on its own only when model confidence is above 92%.`;
     out[auto.id] = addAC(
-      {
-        ...auto,
-        title: tidy(auto.title.replace(new RegExp(AUTO_TERMS.source, 'gi'), 'Confidence-Tiered')),
-        description: `${stripAuto(auto.description).replace(/\.$/, '')}, sending on its own only when model confidence is above 92%.`,
-      },
+      { ...auto, title: autoTitle(description, 'Confidence-Tiered'), description },
       'Given model confidence of 92% or below, when an action is proposed, then it is routed for approval instead of sent.'
     );
     out[manual.id] = addAC(
       {
         ...manual,
         title: 'Approval Gate for Low-Confidence Actions',
-        description: 'Any action proposed at 92% model confidence or below must be approved by the accountable person before it is sent.',
+        description: scoped('Any action proposed at 92% model confidence or below must be approved by the accountable person before it is sent.'),
       },
       'Given a low-confidence action, when it is approved, then the approver and time are logged.'
     );
@@ -824,6 +879,18 @@ function linkedTests(tests: TraceNode[], edges: TraceEdge[]): Map<string, TraceN
   return out;
 }
 
+/**
+ * Put rewritten requirements into the plan. A test result belongs to the words that were
+ * tested, so when the wording or criteria change, linked results go back to "not run".
+ */
+export function replaceRequirements(nodes: TraceNode[], edges: TraceEdge[], updates: Record<string, TraceNode>): { nodes: TraceNode[]; reset: string[] } {
+  const testsOf = linkedTests(nodes.filter((n) => n.node_type === 'TEST_CASE'), edges);
+  const words = (n: TraceNode) => JSON.stringify([n.description, n.acceptance_criteria || []]);
+  const reset = new Set(nodes.filter((n) => updates[n.id] && words(n) !== words(updates[n.id]))
+    .flatMap((n) => testsOf.get(n.id) || []).filter((t) => t.test_status && t.test_status !== 'PENDING').map((t) => t.id));
+  return { nodes: nodes.map((n) => (reset.has(n.id) ? { ...n, test_status: 'PENDING' } : updates[n.id] || n)), reset: [...reset] };
+}
+
 export function evaluateReadiness(
   nodes: TraceNode[],
   disabledNodeIds?: Set<string>,
@@ -991,31 +1058,7 @@ export function draftTestFor(req: TraceNode, existingIds: Set<string>): { test: 
 }
 
 /* ------------------------------------------------------------------ */
-/* 6. Effort estimate (kept for the memo)                              */
-/* ------------------------------------------------------------------ */
-
-export function calculateEstimation(
-  requirements: TraceNode[],
-  components: TraceNode[],
-  velocity: number = 22
-): EstimationResult {
-  let totalPoints = 0;
-  requirements.forEach((r) => {
-    let pts = 3 + (r.acceptance_criteria || []).length * 2;
-    if (r.priority === 'CRITICAL') pts += 3;
-    totalPoints += pts;
-  });
-  const sprints = Math.max(1, Math.ceil(totalPoints / velocity));
-  return {
-    total_story_points: totalPoints,
-    estimated_sprints: sprints,
-    estimated_calendar_weeks: sprints * 2,
-    monthly_infra_cost: components.reduce((acc, c) => acc + (c.monthly_infra_cost || 0), 0),
-  };
-}
-
-/* ------------------------------------------------------------------ */
-/* 7. What to fix first                                                */
+/* 6. What to fix first                                                */
 /* ------------------------------------------------------------------ */
 
 export interface NextFix {

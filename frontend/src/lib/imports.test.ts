@@ -1,13 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { INITIAL_NODES, INITIAL_EDGES } from '../data/phoenixData';
 import { TraceNode } from '../types/trace';
 import {
   evaluateReadiness, auditRequirement, applyAuditFix, acceptTerm, detectConflicts, dismissConflict,
-  resolveConflict, draftTestFor, nextFixes,
+  resolveConflict, draftTestFor, nextFixes, fixReadsWell, replaceRequirements,
 } from './readinessEngine';
 import { isPlaceholderCriterion } from './readinessEngine';
 import { importSource, mergeImport } from './parsers';
-import { isUntouchedSample, readProject, writeProject } from './project';
+import { isUntouchedSample, loadProject, readProject, writeProject } from './project';
 import { SAMPLES } from './samples';
 
 const load = (text: string) => mergeImport({ nodes: [], edges: [] }, importSource(text), 'replace');
@@ -207,4 +207,164 @@ describe('the ways people really write plans', () => {
     expect(r.nodes.map((n) => n.description)).toEqual(['Customers can pay by card.', 'Receipts will be emailed.']);
     expect(r.warnings).toHaveLength(1);
   });
+});
+
+describe('nothing in a pasted plan disappears without a word', () => {
+  const read = (text: string) => { const r = importSource(text); return { r, reqs: r.nodes.filter((n) => n.node_type === 'REQUIREMENT') }; };
+  const texts = (text: string) => read(text).reqs.map((n) => n.description);
+
+  it('reads the bullets under must-have and should-have headings, not the headings', () => {
+    expect(texts('# Checkout\n## Must have\n- Customers can pay by card\n- Refunds are issued in one day\n## Should have\n- Order history is searchable'))
+      .toEqual(['Customers can pay by card', 'Refunds are issued in one day', 'Order history is searchable']);
+    expect(texts('**Must have**\n- Customers can pay by card\n\nShould haves (P1):\n- Orders are searchable')).toEqual(['Customers can pay by card', 'Orders are searchable']);
+  });
+  it('reads every bullet even when only one says must, and says so', () => {
+    const { r, reqs } = read('- Customers can pay by card\n- Refunds are issued automatically\n- The checkout must show a receipt within 3 seconds');
+    expect(reqs).toHaveLength(3);
+    expect(r.warnings[0]).toMatch(/^2 bullets do not say "must"/);
+  });
+  it('reports lines it left out', () => {
+    const { r, reqs } = read('We met on Tuesday.\nThe page must show the total.\nEveryone liked blue.\n## Out of scope\n- A mobile app');
+    expect(reqs).toHaveLength(1);
+    expect(r.warnings).toEqual(['3 lines were left out because they do not read as a requirement: line 1, 3, 5.']);
+  });
+  it('keeps details listed under a requirement', () => {
+    expect(texts('- The checkout must take cards\n  - Visa\n  - Mastercard debit\n- Refunds must be logged')).toEqual(['The checkout must take cards: Visa; Mastercard debit', 'Refunds must be logged']);
+    expect(texts('The export must include:\n\n- order number\n- tax')).toEqual(['The export must include: order number; tax']);
+  });
+  it('joins Given, When and Then written on separate lines', () => {
+    const { reqs } = read('The checkout must take cards.\nGiven a valid card\nWhen the customer pays\nThen the page should show a receipt\nAnd the order is saved');
+    expect(reqs).toHaveLength(1);
+    expect(reqs[0].acceptance_criteria).toEqual(['Given a valid card, when the customer pays, then the page should show a receipt, and the order is saved']);
+  });
+  it('reads criteria that follow a blank line', () => {
+    expect(read('Users must log in.\n\nAcceptance criteria:\n\n- A wrong password is refused').reqs[0].acceptance_criteria).toEqual(['A wrong password is refused']);
+  });
+});
+
+describe('ids stay unique', () => {
+  it('keeps every endpoint of an API with long paths', () => {
+    const paths = Object.fromEntries(['members', 'settings', 'billing', '{id}', 'id'].map((x) => [`/api/v1/organizations/{orgId}/projects/{projectId}/${x}`, { get: { summary: x } }]));
+    const g = load(JSON.stringify({ openapi: '3.0.0', paths }));
+    expect(new Set(g.nodes.map((n) => n.id)).size).toBe(5);
+  });
+  it('keeps the same Kubernetes names apart in two namespaces, with their own links', () => {
+    const app = (ns: string) => `apiVersion: apps/v1\nkind: Deployment\nmetadata: { name: web, namespace: ${ns} }\nspec: { template: { metadata: { labels: { app: web } } } }\n---\napiVersion: v1\nkind: Service\nmetadata: { name: web, namespace: ${ns} }\nspec: { selector: { app: web } }\n`;
+    const g = load(`${app('staging')}---\n${app('prod')}`);
+    expect(g.nodes.map((n) => n.id)).toEqual(['K8S-STAGING-DEPLOYMENT-WEB', 'K8S-STAGING-SERVICE-WEB', 'K8S-PROD-DEPLOYMENT-WEB', 'K8S-PROD-SERVICE-WEB']);
+    expect(g.edges.map((e) => `${e.source_id}>${e.target_id}`)).toEqual(['K8S-STAGING-SERVICE-WEB>K8S-STAGING-DEPLOYMENT-WEB', 'K8S-PROD-SERVICE-WEB>K8S-PROD-DEPLOYMENT-WEB']);
+  });
+  it('separates two items that arrive with one id', () => {
+    const g = load('resource "aws_lb" "a_b" {}\nresource "aws_lb" "a-b" {}');
+    expect(new Set(g.nodes.map((n) => n.id)).size).toBe(2);
+  });
+});
+
+describe('Terraform plan and state files', () => {
+  const res = (name: string, extra = {}) => ({ type: 'aws_instance', name, address: `aws_instance.${name}`, ...extra });
+  it('reads a plan, without what it deletes, and says links are missing', () => {
+    const r = importSource(JSON.stringify({ resource_changes: [res('web', { change: { actions: ['create'] } }), res('old', { change: { actions: ['delete'] } })] }));
+    expect(r.nodes.map((n) => n.title)).toEqual(['aws_instance.web']);
+    expect(r.warnings).toHaveLength(1);
+  });
+  it('reads a state with modules and depends_on', () => {
+    const r = importSource(JSON.stringify({ values: { root_module: { resources: [res('db', { address: 'aws_instance.db[0]' })], child_modules: [{ resources: [res('web', { depends_on: ['aws_instance.db'] })] }] } } }));
+    expect(r.edges.map((e) => `${e.source_id}>${e.target_id}`)).toEqual(['TF-AWS-INSTANCE-WEB>TF-AWS-INSTANCE-DB-0']);
+  });
+});
+
+describe('one-click answers never write something wrong', () => {
+  it('swaps only the whole figure', () => {
+    const b = { ...req('The search page must load within 5 seconds.', 'REQ-002'), acceptance_criteria: ['Given 15 seconds of no reply, when the page loads within 5 seconds, then no error is shown.'] };
+    const nodes = [req('The search page must load within 2 seconds.'), b];
+    expect(resolveConflict(nodes, detectConflicts(nodes)[0], 0)['REQ-002'].acceptance_criteria).toEqual(['Given 15 seconds of no reply, when the page loads within 2 seconds, then no error is shown.']);
+  });
+  it('offers no swap when a sentence has two figures', () => {
+    const [c] = detectConflicts([req('Order records must be kept for 7 years.'), req('After 90 days without use, order records must be deleted within 30 days.', 'REQ-002')]);
+    expect(c.kind).toBe('RETENTION');
+    expect(c.options).toEqual([]);
+  });
+  it('keeps the subject of the approval rule it replaces, and says it replaces it', () => {
+    const nodes = [req('Refunds must be issued automatically.'), req('Refunds over $500 must be manually approved by a lead.', 'REQ-002')];
+    const [c] = detectConflicts(nodes);
+    expect(c.options[1]).toContain('This replaces the wording of REQ-002.');
+    expect(resolveConflict(nodes, c, 1)['REQ-002'].description).toMatch(/^Refunds over \$500: every automated action/);
+  });
+
+  const fix = (text: string, i = 0) => {
+    const r = req(text);
+    const issue = auditRequirement(r).issues[0];
+    return [fixReadsWell(r, issue), applyAuditFix(r, issue, issue.fixes[i]).description];
+  };
+  it.each([
+    ['The dashboard must show real-time sales data.', 2, 'The dashboard must show sales data, every 24 hours.'],
+    ['The app must have a seamless login. It must log out after use.', 1, 'The app must have a login, through single sign-on (OAuth 2.0 / OIDC). It must log out after use.'],
+    ['The API must support unlimited uploads.', 0, 'The API must support uploads, up to 5,000 requests per second.'],
+    ['The page must quickly load.', 0, 'The page must load, within 2 seconds.'],
+  ] as const)('leaves "%s" for a person to finish, as a draft', (text, i, draft) => expect(fix(text, i)).toEqual([false, draft]));
+  it.each([
+    ['The screen must refresh in real time.', 0, 'The screen must refresh with under 500 ms latency.'],
+    ['The system must give an intelligent answer.', 0, 'The system must give a rule-based answer.'],
+    ['The system must give a smart answer.', 2, 'The system must give an LLM-assisted, human-approved answer.'],
+    ['The system must notify someone.', 1, 'The system must notify a support agent.'],
+  ] as const)('rewrites "%s" directly', (text, i, done) => expect(fix(text, i)).toEqual([true, done]));
+});
+
+describe('decisions and results belong to the words they were made about', () => {
+  const auto = req('Refunds must be issued automatically.');
+  const manual = req('Refunds must be manually approved.', 'REQ-002');
+  const dismissed = dismissConflict([auto, manual], detectConflicts([auto, manual])[0]);
+
+  it('brings a dismissed conflict back when a different requirement takes the id', () =>
+    expect(detectConflicts([dismissed[0], req('Refunds over $50 must be manually approved by finance.', 'REQ-002')])).toHaveLength(1));
+  it('does not trust an old dismissal that names only an id', () =>
+    expect(detectConflicts([{ ...auto, metadata: { not_conflicting: ['REQ-002'] } }, manual])).toHaveLength(1));
+  it('keeps a dismissal when a saved project is merged and renumbered', () => {
+    const other = { nodes: [req('Totals must include tax.')], edges: [] };
+    const g = mergeImport(other, importSource(writeProject({ title: 'x', nodes: dismissed, edges: [], history: [] })), 'merge');
+    expect(g.nodes.map((n) => n.id)).toEqual(['REQ-001', 'REQ-002', 'REQ-003']);
+    expect(detectConflicts(g.nodes)).toEqual([]);
+  });
+
+  it('sets a passed test back to not run when its requirement is rewritten', () => {
+    const r = req('The checkout must show a receipt within 3 seconds.');
+    const d = draftTestFor(r, new Set())!;
+    const nodes = [r, { ...d.test, test_status: 'PASSED' as const }];
+    expect(evaluateReadiness(nodes, new Set(), [d.edge]).is_ready).toBe(true);
+    const after = replaceRequirements(nodes, [d.edge], { [r.id]: { ...r, description: 'The checkout must charge the card twice within 9 seconds.' } });
+    expect(after.reset).toEqual(['TEST-001']);
+    expect(evaluateReadiness(after.nodes, new Set(), [d.edge]).is_ready).toBe(false);
+    expect(replaceRequirements(nodes, [d.edge], { [r.id]: { ...r, owner: 'Someone else' } }).reset).toEqual([]);
+  });
+});
+
+describe('project files', () => {
+  const file = (node: object) => JSON.stringify({ trace_project: 1, title: 'x', edges: [], nodes: [{ id: 'T', node_type: 'TEST_CASE', title: 't', description: 'd', ...node }] });
+  it.each([{ given: { a: 1 } }, { owner: 5 }, { test_status: ['PASSED'] }])('refuses a field that is not text: %o', (bad) => {
+    expect(() => readProject(file({}))).not.toThrow();
+    expect(() => readProject(file(bad))).toThrow('damaged');
+  });
+  it('hands back a damaged save instead of dropping it', () => {
+    vi.stubGlobal('localStorage', { getItem: () => file({ given: {} }) });
+    const onDamaged = vi.fn();
+    expect(loadProject(onDamaged)).toBeNull();
+    expect(onDamaged).toHaveBeenCalledWith(file({ given: {} }));
+    vi.unstubAllGlobals();
+  });
+  it('brings the change log along when a project is imported', () => {
+    const entry = { id: 'h-1', title: 'Edited', timestamp: '10:00', nodesCount: 1, score: 1, nodes: INITIAL_NODES, edges: INITIAL_EDGES };
+    expect(importSource(writeProject({ title: 'x', nodes: INITIAL_NODES, edges: INITIAL_EDGES, history: [entry] })).history).toEqual([entry]);
+  });
+  it('can reopen a plan whose API summary was a number', () => {
+    const g = load('openapi: 3.0.0\npaths:\n  /a:\n    get: { summary: 2024 }');
+    expect(() => readProject(writeProject({ title: 'x', ...g, history: [] }))).not.toThrow();
+  });
+});
+
+it('compares a 300-requirement plan without freezing the page', () => {
+  const g = load(Array.from({ length: 300 }, (_, i) => `- The report number ${i} must show the customer total and tax for order group ${i * 7} within ${2 + (i % 5)} seconds`).join('\n'));
+  evaluateReadiness(g.nodes, new Set(), g.edges);
+  const start = performance.now();
+  evaluateReadiness(g.nodes, new Set(), g.edges);
+  expect(performance.now() - start).toBeLessThan(300); // Took about 700 ms when every pair was read again.
 });

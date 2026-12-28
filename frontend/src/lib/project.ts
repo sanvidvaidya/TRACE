@@ -11,10 +11,10 @@ export interface SavedProject {
   history: VersionSnapshot[];
 }
 
-const KEY = 'trace.project';
+export const KEY = 'trace.project';
 const FORMAT = 1;
 /** Each change-log entry holds a full copy of the graph, so only recent ones are kept. */
-const MAX_HISTORY = 15;
+export const MAX_HISTORY = 15;
 
 const NODE_TYPES: Record<NodeType, true> = {
   BUSINESS_OUTCOME: true, PROBLEM: true, STAKEHOLDER: true, GOAL: true, REQUIREMENT: true, DATA_SOURCE: true,
@@ -24,8 +24,13 @@ const NODE_TYPES: Record<NodeType, true> = {
 const isText = (v: unknown): v is string => typeof v === 'string';
 const isList = (v: unknown) => v == null || (Array.isArray(v) && v.every(isText));
 
+/** Fields the screens print or trim. Anything but text here would crash the page, and again on every reload. */
+const TEXT_FIELDS = ['epistemic_status', 'validation_status', 'owner', 'source_reference', 'raw_source_text', 'system_of_record',
+  'layer', 'lifecycle_state', 'actor_id', 'system_id', 'requirement_id', 'given', 'when', 'then', 'test_status'];
+
 function isNode(v: any): v is TraceNode {
   return !!v && isText(v.id) && isText(v.title) && isText(v.description) && Object.hasOwn(NODE_TYPES, v.node_type)
+    && TEXT_FIELDS.every((k) => v[k] == null || isText(v[k]))
     && isList(v.acceptance_criteria) && isList(v.metadata?.accepted_terms) && isList(v.metadata?.not_conflicting);
 }
 const isEdge = (v: any): v is TraceEdge =>
@@ -49,8 +54,8 @@ export function readProject(text: string): SavedProject {
 }
 
 /**
- * True when the save is only the sample as first loaded. Test results are not in the
- * change log, so the graph itself is compared, not just the number of entries.
+ * True when the save is only the sample as first loaded. Older saves can hold test results that
+ * are not in the change log, so the graph itself is compared, not just the number of entries.
  */
 export function isUntouchedSample(p: SavedProject): boolean {
   const [first] = p.history;
@@ -58,13 +63,16 @@ export function isUntouchedSample(p: SavedProject): boolean {
     && JSON.stringify([p.nodes, p.edges]) === JSON.stringify([first.nodes, first.edges]);
 }
 
-export function loadProject(): SavedProject | null {
+/** Calls `onDamaged` with the raw text when a save exists but cannot be read, so it is not lost without a word. */
+export function loadProject(onDamaged: (text: string) => void): SavedProject | null {
+  let text: string | null = null;
   try {
-    const text = localStorage.getItem(KEY);
+    text = localStorage.getItem(KEY);
     if (!text) return null;
     const p = readProject(text);
     return isUntouchedSample(p) ? null : p; // Show today's sample, not an old copy of it.
   } catch {
+    if (text) onDamaged(text);
     return null; // Storage blocked, or an unreadable save: start fresh.
   }
 }

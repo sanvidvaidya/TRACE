@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot, Contradiction } from './types/trace';
 import { INITIAL_NODES, INITIAL_EDGES } from './data/phoenixData';
-import { evaluateReadiness, resolveConflict, dismissConflict, draftTestFor, NextFix } from './lib/readinessEngine';
+import { evaluateReadiness, resolveConflict, dismissConflict, draftTestFor, replaceRequirements, NextFix } from './lib/readinessEngine';
 import { ImportResult, importSource, mergeImport } from './lib/parsers';
-import { loadProject, saveProject, writeProject, downloadFile, fileName } from './lib/project';
+import { KEY, loadProject, saveProject, writeProject, downloadFile, fileName } from './lib/project';
 import { AiFinding } from './lib/aiReview';
 import { track } from './lib/events';
 import { TraceHeader, SpatialMode } from './components/TraceHeader';
@@ -19,7 +19,8 @@ import { Toaster, toast } from 'sonner';
 const PHOENIX_TITLE = 'Project Phoenix: renewal-risk alerts';
 const INITIAL_SCORE = evaluateReadiness(INITIAL_NODES, new Set(), INITIAL_EDGES).total_score;
 
-const SAVED = loadProject();
+let damagedSave = '';
+const SAVED = loadProject((text) => { damagedSave = text; });
 
 const newId = () => `h-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const stamp = () => new Date().toTimeString().slice(0, 5);
@@ -44,15 +45,35 @@ export const App: React.FC = () => {
     [nodes, simulatedFailures, edges]
   );
 
+  const loaded = useRef(history);
+  const otherTab = useRef(false);
   useEffect(() => {
-    setIsSaved(saveProject({ title: projectTitle, nodes, edges, history }));
+    // Every change adds to the log, so an unchanged log means there is nothing new to save.
+    if (history !== loaded.current) setIsSaved(!otherTab.current && saveProject({ title: projectTitle, nodes, edges, history }));
   }, [projectTitle, nodes, edges, history]);
+
+  useEffect(() => {
+    // Two open tabs would overwrite each other's work, so the one that did not save last stops saving.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== KEY || otherTab.current) return;
+      otherTab.current = true;
+      setIsSaved(false);
+      toast.warning('This project was changed in another tab.', { duration: Infinity, description: 'This tab no longer saves. Reload it to carry on with the newer version, or download this one first.' });
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
 
   const counted = useRef(false);
   useEffect(() => {
     if (counted.current) return;
     counted.current = true;
     track('visit', SAVED ? 'returning' : 'new');
+    if (damagedSave)
+      toast.error('Your saved project could not be opened.', {
+        duration: Infinity, description: 'You are seeing the sample. Your next change replaces the damaged save, so download it first if you need it.',
+        action: { label: 'Download', onClick: () => downloadFile('damaged-save.trace.json', damagedSave, 'application/json') },
+      });
   }, []);
 
   const wasReady = useRef(readiness.is_ready);
@@ -74,15 +95,18 @@ export const App: React.FC = () => {
   };
 
   /** Apply a change, recalculate the score and record it in the change log. */
-  const commit = (nextNodes: TraceNode[], nextEdges: TraceEdge[], label: string, title = projectTitle) => {
+  const commit = (nextNodes: TraceNode[], nextEdges: TraceEdge[], label: string, title = projectTitle, failures = simulatedFailures, imported: VersionSnapshot[] = []) => {
     const before = readiness.total_score;
-    const after = evaluateReadiness(nextNodes, simulatedFailures, nextEdges);
+    const after = evaluateReadiness(nextNodes, failures, nextEdges);
     setProjectTitle(title);
     setNodes(nextNodes);
     setEdges(nextEdges);
+    setSimulatedFailures(failures);
     setHistory((h) => [
       { id: newId(), projectTitle: title, title: label, timestamp: stamp(), nodesCount: nextNodes.length, score: after.total_score, nodes: nextNodes, edges: nextEdges },
-      ...h,
+      ...h.slice(0, 1), // Your last version stays first in line, so an import never pushes it out of the saved log.
+      ...imported.filter((i) => !h.some((x) => x.id === i.id)),
+      ...h.slice(1),
     ]);
     if (selectedNode) setSelectedNode(nextNodes.find((n) => n.id === selectedNode.id) || null);
     const delta = Math.round((after.total_score - before) * 10) / 10;
@@ -93,9 +117,14 @@ export const App: React.FC = () => {
     });
   };
 
+  const commitRequirements = (updates: Record<string, TraceNode>, label: string) => {
+    const { nodes: next, reset } = replaceRequirements(nodes, edges, updates);
+    commit(next, edges, reset.length ? `${label}. ${reset.join(', ')} set back to "not run"` : label);
+  };
+
   const handleUpdateRequirement = (updated: TraceNode, label: string, how: 'suggestion' | 'own_words' | 'accepted') => {
     track('fix_applied', how);
-    commit(nodes.map((n) => (n.id === updated.id ? updated : n)), edges, label);
+    commitRequirements({ [updated.id]: updated }, label);
   };
 
   const handleUpdateNode = (updated: TraceNode, label: string) =>
@@ -115,8 +144,7 @@ export const App: React.FC = () => {
 
   const handleResolveConflict = (conflict: Contradiction, optionIndex: number) => {
     track('fix_applied', 'conflict');
-    const updates = resolveConflict(nodes, conflict, optionIndex);
-    commit(nodes.map((n) => updates[n.id] || n), edges, `Resolved ${conflict.req_1} vs ${conflict.req_2}`);
+    commitRequirements(resolveConflict(nodes, conflict, optionIndex), `Resolved ${conflict.req_1} vs ${conflict.req_2}`);
   };
 
   const handleDraftTest = (reqId: string) => {
@@ -132,7 +160,8 @@ export const App: React.FC = () => {
   };
 
   const handleUpdateTestStatus = (testId: string, status: 'PASSED' | 'FAILED' | 'PENDING') => {
-    setNodes((prev) => prev.map((n) => (n.id === testId ? { ...n, test_status: status } : n)));
+    if ((nodes.find((n) => n.id === testId)?.test_status || 'PENDING') === status) return;
+    commit(nodes.map((n) => (n.id === testId ? { ...n, test_status: status } : n)), edges, `${testId} recorded as ${status === 'PENDING' ? 'not run' : status.toLowerCase()}`);
   };
 
   const handleToggleSimulatedFailure = (nodeId: string) => {
@@ -150,19 +179,12 @@ export const App: React.FC = () => {
   };
 
   const handleRestore = (snap: VersionSnapshot) => {
-    if (snap.projectTitle) setProjectTitle(snap.projectTitle);
     setAiFindings(null);
-    setNodes(snap.nodes);
-    setEdges(snap.edges);
-    setSimulatedFailures(new Set());
-    toast.info(`Restored: ${snap.title}`);
+    commit(snap.nodes, snap.edges, `Restored: ${snap.title.replace(/^(?:Restored: )+/, '')}`, snap.projectTitle, new Set());
   };
 
   const handlePromoteValidation = (nodeId: string) => {
-    const next = nodes.map((n) => (n.id === nodeId ? { ...n, validation_status: 'VALIDATED_BY_HUMAN' as const } : n));
-    setNodes(next);
-    setSelectedNode(next.find((n) => n.id === nodeId) || null);
-    toast.success(`${nodeId} marked as checked by a person.`);
+    commit(nodes.map((n) => (n.id === nodeId ? { ...n, validation_status: 'VALIDATED_BY_HUMAN' as const } : n)), edges, `${nodeId} marked as checked by a person`);
   };
 
   const handleSelectConnectedNode = (nodeId: string) => {
@@ -173,10 +195,9 @@ export const App: React.FC = () => {
   const handleImport = (result: ImportResult, mode: 'merge' | 'replace') => {
     const merged = mergeImport({ nodes, edges }, result, mode);
     track('import_finished', result.kind);
-    setSimulatedFailures(new Set());
     setAiFindings(null);
-    commit(merged.nodes, merged.edges, `Imported "${result.title}"${mode === 'merge' ? ' into the current project' : ''}`, mode === 'replace' ? result.title : projectTitle);
-    result.warnings.forEach((w) => toast.warning(w));
+    commit(merged.nodes, merged.edges, `Imported "${result.title}"${mode === 'merge' ? ' into the current project' : ''}`, mode === 'replace' ? result.title : projectTitle, new Set(), mode === 'replace' ? result.history : []);
+    result.warnings.forEach((w) => toast.warning(w, { duration: 15000 }));
     if (merged.inferred.length)
       toast.info(`${merged.inferred.length} link${merged.inferred.length > 1 ? 's' : ''} inferred from matching names`, {
         description: 'Shown as dashed lines on the map. Check them before trusting them.',
@@ -208,17 +229,9 @@ export const App: React.FC = () => {
   };
 
   const handleResetPhoenix = () => {
-    setNodes(INITIAL_NODES);
-    setEdges(INITIAL_EDGES);
-    setProjectTitle(PHOENIX_TITLE);
     setAiFindings(null);
-    setSimulatedFailures(new Set());
     setIsIngestOpen(false);
-    setHistory((h) => [
-      { id: newId(), projectTitle: PHOENIX_TITLE, title: 'Reset to the Project Phoenix sample', timestamp: stamp(), nodesCount: INITIAL_NODES.length, score: INITIAL_SCORE, nodes: INITIAL_NODES, edges: INITIAL_EDGES },
-      ...h,
-    ]);
-    toast.info('Back to the Project Phoenix sample.');
+    commit(INITIAL_NODES, INITIAL_EDGES, 'Reset to the Project Phoenix sample', PHOENIX_TITLE, new Set());
   };
 
   return (

@@ -16,9 +16,11 @@ export interface AiFinding {
 
 export const MAX_ITEMS = 25;
 export const MAX_CHARS = 600;
+/** Longest text accepted per field. Small, because anyone can call the endpoint and the answer is paid for by length. */
+const LIMITS = { id: 80, title: 120, description: MAX_CHARS };
 
 export function isReviewItem(v: any): v is ReviewItem {
-  return !!v && ['id', 'title', 'description'].every((k) => typeof v[k] === 'string' && v[k].length <= MAX_CHARS) && !!v.id && !!v.description;
+  return !!v && Object.entries(LIMITS).every(([k, max]) => typeof v[k] === 'string' && v[k].length <= max) && !!v.id && !!v.description;
 }
 
 /** Ignores case, spacing, and quote marks or a full stop the model wraps around its quote. */
@@ -47,8 +49,17 @@ export function cleanFindings(raw: any, items: ReviewItem[]): AiFinding[] {
     }));
 }
 
+/** What is sent for one requirement. Titles repeat the start of the text, so a long one is cut. */
+export const toReviewItem = ({ id, title, description }: ReviewItem): ReviewItem => ({ id, title: title.slice(0, LIMITS.title), description });
+
+export interface Review {
+  findings: AiFinding[];
+  /** Requirements the AI gave no usable answer for. */
+  unchecked?: string[];
+}
+
 /** Asks the site's own worker for a review. Throws with a message to show the person. */
-export async function requestReview(items: ReviewItem[]): Promise<AiFinding[]> {
+export async function requestReview(items: ReviewItem[]): Promise<Review> {
   let res: Response;
   try {
     res = await fetch('/api/review', {
@@ -61,5 +72,5 @@ export async function requestReview(items: ReviewItem[]): Promise<AiFinding[]> {
   }
   const body = await res.json().catch(() => null);
   if (!res.ok || !Array.isArray(body?.findings)) throw new Error(body?.error || 'The AI review is not available right now.');
-  return body.findings;
+  return body;
 }

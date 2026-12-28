@@ -150,16 +150,16 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
             <li>• Flags vague wording, missing acceptance criteria, missing owners and contradicting requirements, using fixed rules you can read. An optional AI review gives a second opinion.</li>
             <li>• Traces failures through the graph with a breadth-first search that respects which way each link points.</li>
             <li>• Scores readiness across 8 weighted checks and applies 7 hard blocking rules, showing every item that passed or failed.</li>
-            <li>• In the repo, a Python version runs in CI and fails the build if the architecture drifts from its approved profile.</li>
+            <li>• In the repo, a Python check runs in CI and fails the build when a mapped file changes without its tests.</li>
           </ul>
         </div>
         <div className="p-5 rounded-[4px] bg-[#070b16] border border-slate-800 space-y-3">
           <h2 className="text-base font-bold text-white">What it does not do (yet)</h2>
           <ul className="text-xs text-slate-300 space-y-2 leading-relaxed">
             <li>• The rules are keyword patterns, so they can miss vague phrasing. The AI review can catch more, but it can be wrong, so it never changes the score.</li>
-            <li>• It does not store your plan. It counts anonymous events such as "a plan was imported", with no plan text, cookies or IP addresses.</li>
+            <li>• It does not store your plan. It can count anonymous events such as "a plan was imported", with no plan text, cookies or IP addresses. That counting is switched off right now.</li>
             <li>• It checks how a plan is written, not whether the idea makes sense. A silly but precise plan with recorded passes can still be Ready.</li>
-            <li>• It does not run your tests or watch live traffic. Test results are recorded by hand; runtime traces are imported from files.</li>
+            <li>• It does not run your tests or watch live traffic. Test results are recorded by hand.</li>
             <li>• The weights are my judgement, not an industry standard. They are written down with a reason for each, so you can disagree with them.</li>
             <li>• Links between requirements and infrastructure are guessed from matching names, shown dashed, and need a person to confirm them.</li>
           </ul>
@@ -187,7 +187,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
             ['Browser importers for requirements, OpenAPI, Compose, Kubernetes, Terraform', 'frontend/src/lib/parsers.ts'],
             ['Tests that pin the sample numbers on this page', 'frontend/src/lib/engine.test.ts'],
             ['The sample project data', 'frontend/src/data/phoenixData.json'],
-            ['Python importers and SQLite graph store', 'trace_ingest.py'],
+            ['Drift check that compares changed files with the approved profile', 'trace_drift.py'],
             ['CI job that blocks architecture drift', '.github/workflows/trace-drift-check.yml'],
           ].map(([label, path]) => (
             <a key={path} href={file(path)} target="_blank" rel="noreferrer" className="p-3 rounded-[3px] bg-[#070b16] border border-slate-800 hover:border-slate-600 text-xs flex items-start justify-between gap-2">

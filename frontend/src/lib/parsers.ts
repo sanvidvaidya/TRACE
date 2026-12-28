@@ -1,12 +1,11 @@
 /**
  * In-browser importers. Each one turns a source file into TRACE nodes and
- * edges. They mirror the Python importers in trace_ingest.py so the website
- * and the backend read files the same way.
+ * edges.
  */
 import { parse as parseYaml, parseAllDocuments } from 'yaml';
 import { TraceNode, TraceEdge, NodeType } from '../types/trace';
 import { shortTitle, STORY } from './readinessEngine';
-import { readProject } from './project';
+import { readProject, SavedProject } from './project';
 
 export type SourceKind = 'requirements' | 'openapi' | 'compose' | 'kubernetes' | 'terraform' | 'trace';
 
@@ -16,17 +15,19 @@ export interface ImportResult {
   nodes: TraceNode[];
   edges: TraceEdge[];
   warnings: string[];
+  /** Saved projects only: the change log that came with the file. */
+  history?: SavedProject['history'];
 }
 
 const safeId = (prefix: string, raw: string) =>
-  `${prefix}-${raw.replace(/[^a-zA-Z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')}`.slice(0, 48).toUpperCase();
+  `${prefix}-${raw.replace(/[^a-zA-Z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')}`.toUpperCase();
 
 function node(id: string, node_type: NodeType, title: string, description: string, extra: Partial<TraceNode> = {}): TraceNode {
   return {
     id,
     node_type,
     title,
-    description,
+    description: String(description), // YAML turns an unquoted 2024 into a number.
     epistemic_status: 'SOURCE_FACT',
     validation_status: 'PROPOSED_BY_AI',
     confidence: 1,
@@ -54,7 +55,7 @@ export function detectKind(text: string): SourceKind {
     if (first.openapi || first.swagger) return 'openapi';
     if (first.apiVersion && first.kind) return 'kubernetes';
     if (first.services && typeof first.services === 'object') return 'compose';
-    if (first.resource || first.resource_changes || first.values?.root_module) return 'terraform';
+    if (first.resource || first.resource_changes || first.planned_values?.root_module || first.values?.root_module) return 'terraform';
   }
   if (/^\s*resource\s+"[^"]+"\s+"[^"]+"/m.test(t)) return 'terraform';
   return 'requirements';
@@ -64,7 +65,7 @@ export function importSource(text: string, kind: SourceKind = detectKind(text)):
   switch (kind) {
     case 'trace': {
       const p = readProject(text);
-      return { kind: 'trace', title: p.title, nodes: p.nodes, edges: p.edges, warnings: [] };
+      return { kind: 'trace', title: p.title, nodes: p.nodes, edges: p.edges, warnings: [], history: p.history };
     }
     case 'openapi': return importOpenApi(text);
     case 'compose': return importCompose(text);
@@ -94,35 +95,57 @@ function sentences(line: string): string[] {
   return parts;
 }
 
+/** The lines after "Given ..." when each step has its own line. */
+const STEP = /^(?:[-*•]\s*)?((?:when|then|and|but)\b.+)/i;
+/** "Must have", "Should-haves (P1)": names a section, asks for nothing. */
+const LABEL = /^(?:must|should|could|won['’]?t|nice)[\s-]+(?:to[\s-]+)?haves?(?:\s+(?:features?|requirements?|items?|stories|scope))?(?:[\s(–-]+p\d\)?)?$/i;
+const NOT_PLANNED = /\b(?:out of scope|non[\s-]?goals?|won['’]?t[\s-]+(?:have|do))/i;
+
 export function importRequirements(text: string): ImportResult {
-  const numbered = text.split(/\r?\n/).flatMap((l, i) => sentences(l.trim()).map((part) => ({ part, line: i + 1 })));
+  const numbered = text.split(/\r?\n/).flatMap((l, i) =>
+    sentences(l.trim()).map((part) => ({ part, line: i + 1, indent: l.replace(/\t/g, '    ').search(/\S/) })));
   const lines = numbered.map((l) => l.part);
-  const lineOf = (index: number) => numbered[index].line;
   const nodes: TraceNode[] = [];
   const edges: TraceEdge[] = [];
-  const warnings: string[] = [];
   let title = 'Your plan';
   let current: TraceNode | null = null;
   let problem: TraceNode | null = null;
+  /** The requirement that indented bullets, or bullets after its colon, belong to. */
+  let parent: { node: TraceNode; indent: number; colon: boolean } | null = null;
   let n = 0;
-  // Many real plans are plain bullet lists. If nothing says "must" or "should",
-  // read each bullet or numbered line as a requirement and say so.
+  let guessed = 0;
+  const skipped: number[] = [];
   const bare = (l: string) => l.replace(/^(?:[-*•]|\d+[.)])\s*/, '').replace(/^(?:REQ[-\s]?\d+\s*[:.-]\s*)/i, '');
   const isRule = (l: string) => REQ_VERB.test(l) || STORY.test(bare(l));
-  const anyVerb = lines.some((l) => isRule(l) && !AC_LINE.test(l));
   const isBullet = (l: string) => /^(?:[-*•]|\d+[.)])\s+\S+\s+\S+/.test(l);
+  const isLabel = (l: string) => LABEL.test(bare(l).replace(/^[#*_\s]+|[*_:\s]+$/g, ''))
+    || (/^#|:\W*$/.test(l) && NOT_PLANNED.test(l));
 
   // With no rule words and no bullets, fall back to sentences that offer something.
+  const anyVerb = lines.some((l) => isRule(l) && !isLabel(l) && !AC_LINE.test(l) && !/^(?:[-*•]\s*)?then\b/i.test(l));
   const prose = !anyVerb && !lines.some(isBullet);
-  let inCriteria = false;
+  let criteria: 'none' | 'empty' | 'filled' = 'none';
+  let notPlanned = false;
+  let afterGiven = false;
 
-  for (const [index, raw] of lines.entries()) {
-    if (!raw) { inCriteria = false; continue; }
-    if (/^(?:#+\s*|\*\*)?acceptance criteria\s*:?(?:\*\*)?\s*:?$/i.test(raw)) { inCriteria = !!current; continue; }
-    if (inCriteria && current && isBullet(raw)) { current.acceptance_criteria!.push(bare(raw)); continue; }
-    inCriteria = false;
-    const heading = /^#+\s*(.+)$/.exec(raw);
-    if (heading && !nodes.length && title === 'Your plan') { title = heading[1]; continue; }
+  for (const { part, line, indent } of numbered) {
+    const step = afterGiven && STEP.exec(part);
+    afterGiven = false;
+    if (!part) { if (criteria === 'filled') criteria = 'none'; continue; }
+    if (/^(?:#+\s*|\*\*)?acceptance criteria\s*:?(?:\*\*)?\s*:?$/i.test(part)) { criteria = current ? 'empty' : 'none'; continue; }
+    if (criteria !== 'none' && current && isBullet(part)) { current.acceptance_criteria!.push(bare(part)); criteria = 'filled'; continue; }
+    criteria = 'none';
+
+    const heading = /^#+\s*(.+)$/.exec(part);
+    if (heading || isLabel(part)) {
+      parent = null;
+      notPlanned = NOT_PLANNED.test(part);
+      if (isLabel(part)) continue;
+      if (!nodes.length && title === 'Your plan') { title = heading![1]; continue; }
+      if (!isRule(heading![1]) || /^(?:what|why|how|when|who|where)\b/i.test(heading![1]) || /\bhaves?$/i.test(heading![1])) continue;
+    }
+    if (notPlanned) { skipped.push(line); continue; }
+    const raw = heading ? heading[1] : part;
 
     const prob = /^(?:problem|why)\s*[:-]\s*(.+)$/i.exec(raw);
     if (prob) {
@@ -132,7 +155,16 @@ export function importRequirements(text: string): ImportResult {
     }
 
     const ac = AC_LINE.exec(raw);
-    if (ac && current) { current.acceptance_criteria!.push(ac[1]); continue; }
+    if (ac && current) { current.acceptance_criteria!.push(ac[1]); afterGiven = true; continue; }
+    if (step && current) {
+      const list = current.acceptance_criteria!;
+      const given = list[list.length - 1];
+      if (/^(?:and|but)\b/i.test(step[1]) || !/\bthen\b/i.test(given)) {
+        list[list.length - 1] = `${given.replace(/[,.;]$/, '')}, ${step[1].charAt(0).toLowerCase()}${step[1].slice(1)}`;
+        afterGiven = true;
+        continue;
+      }
+    }
 
     const owner = /^(?:[-*•]\s*)?owner\s*[:-]\s*(.+)$/i.exec(raw);
     if (owner && current) { current.owner = owner[1]; continue; }
@@ -141,7 +173,16 @@ export function importRequirements(text: string): ImportResult {
     if (prio && current) { current.priority = prio[1].toUpperCase() as any; continue; }
 
     const body = bare(raw);
-    if (isRule(body) || (!anyVerb && isBullet(raw)) || (prose && OFFERS.test(body))) {
+    const listed = /^(?:[-*•]|\d+[.)])\s+\S/.test(raw);
+    const nested = listed && !!parent && (indent > parent.indent || parent.colon);
+    if (nested && !isRule(body) && !OFFERS.test(body)) {
+      // "The checkout must take:" + "- Visa" is one requirement with its details, not two.
+      const p = parent!.node;
+      p.description = `${p.description.replace(/[.:]$/, '')}${p.description === bare(p.raw_source_text!) ? ':' : ';'} ${body}`;
+      continue;
+    }
+    if (isRule(body) || isBullet(raw) || (prose && OFFERS.test(body))) {
+      if (!isRule(body)) guessed++;
       n++;
       const id = `REQ-${String(n).padStart(3, '0')}`;
       current = node(id, 'REQUIREMENT', shortTitle(body), body, {
@@ -149,19 +190,30 @@ export function importRequirements(text: string): ImportResult {
         acceptance_criteria: [],
         priority: /\bmust\b|\bshall\b/i.test(body) ? 'HIGH' : 'MEDIUM',
         owner: null,
-        source_reference: `Line ${lineOf(index)}`,
+        source_reference: `Line ${line}`,
         raw_source_text: raw,
       });
       nodes.push(current);
+      if (!nested) parent = { node: current, indent, colon: /:$/.test(body) };
       if (problem) edges.push(edge(id, 'ADDRESSES', problem.id));
+      continue;
     }
+    if (!listed) parent = null;
+    if (/[\p{L}\d]/u.test(raw)) skipped.push(line);
   }
 
-  if (!nodes.some((x) => x.node_type === 'REQUIREMENT'))
-    warnings.push('No requirements found. TRACE looks for "must", "shall", "should" or "needs to", user stories ("As a shopper, I want..."), or a bulleted or numbered list.');
-  else if (!anyVerb)
-    warnings.push(`No line says "must" or "should", so each ${prose ? 'sentence with "can" or "will"' : 'bullet'} was read as a requirement. Check that is what you meant.`);
-  return { kind: 'requirements', title, nodes, edges, warnings };
+  const notes: string[] = [];
+  if (!n)
+    notes.push('No requirements found. TRACE looks for "must", "shall", "should" or "needs to", user stories ("As a shopper, I want..."), or a bulleted or numbered list.');
+  else {
+    if (!anyVerb)
+      notes.push(`No line says "must" or "should", so each ${prose ? 'sentence with "can" or "will"' : 'bullet'} was read as a requirement. Check that is what you meant.`);
+    else if (guessed)
+      notes.push(`${guessed} bullet${guessed > 1 ? 's do' : ' does'} not say "must" or "should" but ${guessed > 1 ? 'were' : 'was'} read as ${guessed > 1 ? 'requirements' : 'a requirement'} too. Remove any that ${guessed > 1 ? 'are' : 'is'} not.`);
+    if (skipped.length)
+      notes.push(`${skipped.length} line${skipped.length > 1 ? 's were' : ' was'} left out because ${skipped.length > 1 ? 'they do' : 'it does'} not read as a requirement: line ${skipped.slice(0, 8).join(', ')}${skipped.length > 8 ? ' and more' : ''}.`);
+  }
+  return { kind: 'requirements', title, nodes, edges, warnings: notes.length ? [notes.join(' ')] : [] };
 }
 
 /* ---------------- OpenAPI ---------------- */
@@ -178,7 +230,8 @@ export function importOpenApi(text: string): ImportResult {
       const op = item?.[m];
       if (!op) continue;
       const opId = op.operationId || `${m}-${path}`;
-      const id = safeId('API', opId);
+      let id = safeId('API', opId);
+      for (let i = 2; nodes.has(id); i++) id = safeId('API', `${opId}-${i}`); // "/a/{id}" and "/a/id" give the same id.
       nodes.set(id, node(id, 'SYSTEM_COMPONENT', `${m.toUpperCase()} ${path}`, op.summary || op.description || `${m.toUpperCase()} ${path}`, {
         layer: 'API', lifecycle_state: 'DOCUMENTED', metadata: { method: m.toUpperCase(), path },
       }));
@@ -218,10 +271,10 @@ export function importCompose(text: string): ImportResult {
   const idFor = (name: string, image = '') => (DATA_IMAGES.test(image) || DATA_IMAGES.test(name) ? safeId('DATA', name) : safeId('SVC', name));
   const services: Record<string, any> = doc.services || {};
   const imageOf: Record<string, string> = {};
-  for (const [name, conf] of Object.entries<any>(services)) imageOf[name] = conf?.image || '';
+  for (const [name, conf] of Object.entries<any>(services)) imageOf[name] = String(conf?.image || '');
 
   for (const [name, conf] of Object.entries<any>(services)) {
-    const image = conf?.image || 'local build';
+    const image = String(conf?.image || 'local build');
     const id = idFor(name, image);
     if (id.startsWith('DATA')) {
       nodes.push(node(id, 'DATA_SOURCE', name, `Container "${name}" running ${image}`, { system_of_record: image, is_confirmed: true }));
@@ -238,33 +291,39 @@ export function importCompose(text: string): ImportResult {
 
 /* ---------------- Kubernetes ---------------- */
 
+const WORKLOADS = ['Deployment', 'StatefulSet', 'DaemonSet'];
+
 export function importKubernetes(text: string): ImportResult {
   const docs: any[] = parseAllDocuments(text).map((d) => d.toJS()).filter((d) => d && typeof d === 'object');
   const nodes: TraceNode[] = [];
   const edges: TraceEdge[] = [];
-  const bySelector = new Map<string, string>();
-  const byLabel = new Map<string, string>();
+  const nsOf = (d: any) => d.metadata?.namespace || '';
+  const idOf = (d: any, kind: string, name: string) => safeId('K8S', [nsOf(d), kind, name].filter(Boolean).join('-'));
+  const labelsOf = (d: any) => d.spec?.template?.metadata?.labels || {};
 
   for (const d of docs) {
     const kind = d.kind || 'Resource';
     const name = d.metadata?.name || 'unnamed';
-    const id = safeId('K8S', `${kind}-${name}`);
+    const id = idOf(d, kind, name);
     const isConfig = kind === 'ConfigMap' || kind === 'Secret';
-    nodes.push(node(id, isConfig ? 'DATA_SOURCE' : 'SYSTEM_COMPONENT', `${kind}: ${name}`, `Kubernetes ${kind} in namespace "${d.metadata?.namespace || 'default'}"`,
+    nodes.push(node(id, isConfig ? 'DATA_SOURCE' : 'SYSTEM_COMPONENT', `${kind}: ${name}`, `Kubernetes ${kind} in namespace "${nsOf(d) || 'default'}"`,
       isConfig ? { system_of_record: 'Kubernetes', is_confirmed: true, contains_pii: kind === 'Secret' ? true : undefined } : { layer: kind === 'Service' || kind === 'Ingress' ? 'Network' : 'Workload', lifecycle_state: 'DECLARED' }));
-    if (kind === 'Service') for (const [k, v] of Object.entries(d.spec?.selector || {})) bySelector.set(`${k}=${v}`, id);
-    if (['Deployment', 'StatefulSet', 'DaemonSet'].includes(kind)) {
-      for (const [k, v] of Object.entries(d.spec?.template?.metadata?.labels || {})) byLabel.set(`${k}=${v}`, id);
-      const containers = d.spec?.template?.spec?.containers || [];
-      for (const c of containers) {
+    if (kind === 'Service') {
+      const selector = Object.entries(d.spec?.selector || {});
+      for (const w of docs) {
+        if (selector.length && nsOf(w) === nsOf(d) && WORKLOADS.includes(w.kind) && selector.every(([k, v]) => labelsOf(w)[k] === v))
+          edges.push(edge(id, 'DEPENDS_ON', idOf(w, w.kind, w.metadata?.name || 'unnamed')));
+      }
+    }
+    if (WORKLOADS.includes(kind)) {
+      for (const c of d.spec?.template?.spec?.containers || []) {
         for (const env of c.envFrom || []) {
-          const ref = env.configMapRef?.name ? `ConfigMap-${env.configMapRef.name}` : env.secretRef?.name ? `Secret-${env.secretRef.name}` : null;
-          if (ref) edges.push(edge(id, 'DEPENDS_ON', safeId('K8S', ref)));
+          if (env.configMapRef?.name) edges.push(edge(id, 'DEPENDS_ON', idOf(d, 'ConfigMap', env.configMapRef.name)));
+          if (env.secretRef?.name) edges.push(edge(id, 'DEPENDS_ON', idOf(d, 'Secret', env.secretRef.name)));
         }
       }
     }
   }
-  for (const [sel, svc] of bySelector) if (byLabel.has(sel)) edges.push(edge(svc, 'DEPENDS_ON', byLabel.get(sel)!));
   const ids = new Set(nodes.map((x) => x.id));
   const kept = edges.filter((e) => ids.has(e.target_id));
   const warnings = nodes.length ? [] : ['No Kubernetes resources found.'];
@@ -276,10 +335,10 @@ export function importKubernetes(text: string): ImportResult {
 export function importTerraform(text: string): ImportResult {
   const nodes: TraceNode[] = [];
   const edges: TraceEdge[] = [];
+  const warnings: string[] = [];
   const layerOf = (type: string) =>
     /rds|db|sql|dynamo/.test(type) ? 'Data' : /s3|bucket|storage/.test(type) ? 'Storage' : /lambda|function|instance|ecs|eks|container/.test(type) ? 'Compute' : /lb|gateway|route|cdn|cloudfront/.test(type) ? 'Network' : 'Infrastructure';
-  const add = (type: string, name: string) => {
-    const addr = `${type}.${name}`;
+  const add = (type: string, name: string, addr = `${type}.${name}`) => {
     const id = safeId('TF', addr);
     const isData = /rds|db|sql|dynamo|s3|bucket/.test(type);
     nodes.push(node(id, isData ? 'DATA_SOURCE' : 'SYSTEM_COMPONENT', addr, `Terraform resource ${addr}`,
@@ -294,6 +353,16 @@ export function importTerraform(text: string): ImportResult {
       const id = add(type, name);
       for (const dep of body?.depends_on || []) edges.push(edge(id, 'DEPENDS_ON', safeId('TF', dep)));
     }
+  } else if (obj) {
+    // `terraform show -json`: a plan lists changes, a state lists resources per module.
+    const inModule = (m: any): any[] => [...(m?.resources || []), ...(m?.child_modules || []).flatMap(inModule)];
+    const found: any[] = (obj.resource_changes || inModule((obj.values || obj.planned_values)?.root_module))
+      .filter((r: any) => r.mode !== 'data' && (r.change?.actions || []).join() !== 'delete');
+    const base = (addr: string) => addr.replace(/\[[^\]]*\]$/, ''); // depends_on names "web", not "web[0]".
+    const added = found.map((r) => ({ r, addr: r.address || `${r.type}.${r.name}`, id: add(r.type, r.name, r.address) }));
+    for (const { r, id } of added) for (const dep of r.depends_on || [])
+      for (const t of added) if (base(t.addr) === base(dep)) edges.push(edge(id, 'DEPENDS_ON', t.id));
+    if (obj.resource_changes && nodes.length) warnings.push('A Terraform plan does not say which resources depend on each other, so no links were read.');
   } else {
     // Light HCL reader: finds resource blocks and the resources each block refers to.
     const blocks = [...text.matchAll(/resource\s+"([^"]+)"\s+"([^"]+)"\s*\{/g)];
@@ -307,7 +376,7 @@ export function importTerraform(text: string): ImportResult {
   }
   const ids = new Set(nodes.map((x) => x.id));
   const kept = edges.filter((e) => ids.has(e.target_id));
-  const warnings = nodes.length ? [] : ['No resource blocks found in this Terraform file.'];
+  if (!nodes.length) warnings.push('No resource blocks found in this Terraform file.');
   return { kind: 'terraform', title: 'Terraform infrastructure', nodes, edges: kept, warnings };
 }
 
@@ -334,20 +403,22 @@ export function mergeImport(
   const baseEdges = mode === 'replace' ? [] : current.edges;
   const taken = new Set(baseNodes.map((n) => n.id));
 
-  // Renumber clashing ids from the incoming file.
+  // Renumber clashing ids from the incoming file. Links to a repeated id go to its first item.
   const rename = new Map<string, string>();
-  for (const n of incoming.nodes) {
-    if (!taken.has(n.id)) { taken.add(n.id); continue; }
-    const m = /^(.*?)(\d+)$/.exec(n.id);
-    let i = m ? parseInt(m[2], 10) : 1;
-    const prefix = m ? m[1] : `${n.id}-`;
-    let id: string;
-    do { i++; id = `${prefix}${String(i).padStart(3, '0')}`; } while (taken.has(id));
+  const newNodes = incoming.nodes.map((n) => {
+    let id = n.id;
+    if (taken.has(id)) {
+      const m = /^(.*?)(\d+)$/.exec(n.id);
+      let i = m ? parseInt(m[2], 10) : 1;
+      const prefix = m ? m[1] : `${n.id}-`;
+      do { i++; id = `${prefix}${String(i).padStart(3, '0')}`; } while (taken.has(id));
+    }
     taken.add(id);
-    rename.set(n.id, id);
-  }
+    if (!rename.has(n.id)) rename.set(n.id, id);
+    return { ...n, id };
+  });
   const r = (id: string) => rename.get(id) || id;
-  const newNodes = incoming.nodes.map((n) => ({ ...n, id: r(n.id), requirement_id: n.requirement_id ? r(n.requirement_id) : n.requirement_id }));
+  for (const n of newNodes) if (n.requirement_id) n.requirement_id = r(n.requirement_id);
   const newEdges = incoming.edges.map((e) => ({ ...e, source_id: r(e.source_id), target_id: r(e.target_id) }));
 
   const nodes = [...baseNodes, ...newNodes];

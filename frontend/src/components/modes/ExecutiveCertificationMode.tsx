@@ -4,7 +4,7 @@ import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot } from '../../ty
 import { ScoreBreakdown } from '../ScoreBreakdown';
 import { SpatialMode } from '../TraceHeader';
 import { track } from '../../lib/events';
-import { downloadFile, fileName } from '../../lib/project';
+import { downloadFile, fileName, MAX_HISTORY } from '../../lib/project';
 import { Copy, Download, Lock, CheckCircle2, FlaskConical, Plus, History, RotateCcw, Check, X } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -180,7 +180,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
 
       {tab === 'HISTORY' && (
         <div className="p-4 rounded-[4px] bg-[#070b16] border border-slate-800 space-y-2">
-          <p className="text-[11px] text-slate-400 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Every change you make is logged with the score it produced. Restore any point to compare.</p>
+          <p className="text-[11px] text-slate-400 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Every change you make is logged with the score it produced. Restore any point to compare. After a reload, the latest {MAX_HISTORY} are kept.</p>
           {history.map((h, i) => {
             const prev = history[i + 1];
             const delta = prev ? Math.round((h.score - prev.score) * 10) / 10 : 0;
