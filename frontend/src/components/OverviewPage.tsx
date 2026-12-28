@@ -15,7 +15,7 @@ interface Props {
   onFix: (f: NextFix) => void;
   onDownload: () => void;
   isSample: boolean;
-  /** False when the browser refuses to store anything, e.g. in private mode. */
+  /** False when the browser refuses to store anything, e.g. in private mode, or another tab has saved since. */
   isSaved: boolean;
 }
 
@@ -120,7 +120,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
         ))}
         <p className="text-xs text-slate-400">
           {fixes.length > 3 && `${fixes.length - 3} more after these. `}
-          {isSaved ? 'Your work is saved in this browser only. Download it to keep a copy or share it.' : 'This browser is not letting TRACE save your work. Download it before you close the page.'}
+          {isSaved ? 'Your work is saved in this browser only. Download it to keep a copy or share it.' : 'TRACE cannot save your work in this tab. Download it before you close the page.'}
         </p>
       </section>
 
