@@ -37,7 +37,7 @@ Your plan stays in your browser unless you press **Review with AI**, which sends
 
 **The graph.** Every requirement, component, data source, test, goal and assumption is a node. Links have a type and a direction, for example `REQ-001 IMPLEMENTED_BY COMP-001`.
 
-**Vague wording.** Each requirement is checked against fixed patterns: speed words with no number ("real-time"), quality words that can't be tested ("seamless"), unbounded capacity ("unlimited"), unexplained mechanisms ("smart"), and vague actors ("every user"), unmeasured qualities ("scalable") and open lists ("etc."). It also needs an owner and an acceptance criterion a tester could run: "Given x, when y, then z" does not count. Some flags come with one-click rewrites. You can always write your own, or accept the word as clear enough.
+**Vague wording.** Each requirement is checked against fixed patterns: speed words with no number ("real-time"), quality words that can't be tested ("seamless"), unbounded capacity ("unlimited"), unexplained mechanisms ("smart"), and vague actors ("every user"), unmeasured qualities ("scalable") and open lists ("etc."). It also needs an owner and an acceptance criterion a tester could run: "Given x, when y, then z" does not count. Some flags come with one-click rewrites. Where swapping words would break the sentence, TRACE opens a draft for you to finish instead. You can always write your own, or accept the word as clear enough.
 
 **Conflicts.** TRACE looks for five kinds: automatic action vs. a human approval gate, data deleted before it may be deleted, two different time limits for the same thing, no account needed vs. an account required, and one requirement forbidding what another asks for. Where a rewrite is safe, you pick the answer and TRACE applies it. Otherwise you edit one yourself. You can also say they don't conflict.
 
@@ -58,9 +58,9 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 
 **AI review (optional).** A second opinion from Llama 3.3 70B on Cloudflare Workers AI. Every finding must quote words that are really in the requirement, or it is dropped. It never changes the score.
 
-**Analytics.** The site counts a fixed list of anonymous events, such as "a plan was imported". No plan text, cookies or IP addresses are stored. The full list is in [`events.ts`](frontend/src/lib/events.ts), and [docs/ANALYTICS.md](docs/ANALYTICS.md) shows how to read the numbers.
+**Analytics.** The site can count a fixed list of anonymous events, such as "a plan was imported". No plan text, cookies or IP addresses are stored. That counting is switched off right now. The full list is in [`events.ts`](frontend/src/lib/events.ts), and [docs/ANALYTICS.md](docs/ANALYTICS.md) shows how to read the numbers.
 
-**Drift checks in CI.** The Python side of the repo stores graphs in SQLite and runs in GitHub Actions. On each pull request, [`trace_drift.py`](trace_drift.py) compares changed files with an approved architecture profile and fails the build on high or critical drift.
+**Drift checks in CI.** On each pull request and each push to main, a small Python script, [`trace_drift.py`](trace_drift.py), compares the changed files with an approved architecture profile. It fails the build when an important file changes without a change to its tests. It is not part of the website.
 
 ---
 
@@ -69,7 +69,7 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 - The score does not use AI. Its rules are keyword patterns, so they can miss vague phrasing and contradictions they were not written for. The optional AI review can catch more, but it can be wrong.
 - It checks how a plan is written, not whether the idea makes sense. A silly but precise plan can still be Ready.
 - It does not run your tests. On the site you record test results by hand.
-- It does not watch live traffic. The Python importers can read OpenTelemetry and eBPF captures saved as JSON files, but nothing is collected live, and that part is not on the website.
+- It does not watch live traffic.
 - The weights are my judgement, not an industry standard. Each one has a written reason so you can disagree with it.
 - When requirements and infrastructure come from separate files, links between them are guessed from matching names. They are drawn dashed and need a person to confirm them.
 
@@ -85,7 +85,6 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 | AI review and event counting (the only server code) | [`frontend/src/worker/index.ts`](frontend/src/worker/index.ts) |
 | Tests that pin the sample numbers | [`frontend/src/lib/engine.test.ts`](frontend/src/lib/engine.test.ts) |
 | Sample project data | [`frontend/src/data/phoenixData.json`](frontend/src/data/phoenixData.json) |
-| Python importers and SQLite store | [`trace_ingest.py`](trace_ingest.py) |
 | Drift check in CI | [`.github/workflows/trace-drift-check.yml`](.github/workflows/trace-drift-check.yml) |
 | Website tests and build in CI | [`.github/workflows/web-app.yml`](.github/workflows/web-app.yml) |
 
@@ -103,17 +102,17 @@ npm --prefix frontend test
 npm --prefix frontend run dev
 ```
 
-Python engine and drift check:
+Drift check (Python):
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pytest
-python trace_drift.py --profile phoenix
+python trace_drift.py --git-diff HEAD~1...HEAD
 ```
 
-The website is the only interface. An older Streamlit version existed but was removed so that there is one engine and one source of truth.
+The website is the only interface. An older Streamlit version and a Python copy of the engine were removed, so there is one engine.
 
 ---
 

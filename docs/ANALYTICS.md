@@ -9,6 +9,9 @@
    "analytics_engine_datasets": [{ "binding": "EVENTS", "dataset": "trace_events" }],
    ```
 
+   Until then the site sends events and the server discards them. After switching counting on, remove the sentence
+   "That counting is switched off right now" from `README.md` and `frontend/src/components/OverviewPage.tsx`.
+
 2. Workers AI needs no key. On the Workers Free plan it stops once the daily allowance is used. On the Paid plan, use above
    the allowance is billed, so check your plan first.
 

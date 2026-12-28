@@ -31,9 +31,9 @@ jobs:
           python-version: '3.11'
           cache: pip
       - name: Install test dependencies
-        run: pip install -r requirements.txt pytest
+        run: pip install -r requirements.txt
       - name: Test verifier
-        run: pytest -q tests/test_drift.py
+        run: pytest -q
       - name: Resolve profile and revision range
         id: context
         shell: bash

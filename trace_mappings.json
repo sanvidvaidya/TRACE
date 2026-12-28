@@ -79,7 +79,7 @@
           "title": "Verify Risk Classification Evidence Attribution",
           "requirement_id": "REQ-001",
           "file_patterns": [
-            "tests/test_risk_scoring.py"
+            "frontend/src/lib/engine.test.ts"
           ]
         }
       ],
@@ -242,7 +242,6 @@
             "frontend/vite.config.ts",
             "package.json",
             "wrangler.jsonc",
-            "vercel.json",
             ".github/workflows/web-app.yml"
           ],
           "associated_tests": [
@@ -263,48 +262,6 @@
           "title": "TRACE Engine Unit Tests (Vitest)",
           "file_patterns": [
             "frontend/src/**/*.test.ts"
-          ]
-        },
-        {
-          "node_id": "TRACE-STORAGE",
-          "node_type": "SYSTEM_COMPONENT",
-          "title": "TRACE Persistent Multi-Project SQLite Storage",
-          "layer": "Data & Persistence Layer",
-          "owner": "Systems Engineering",
-          "criticality": "CRITICAL",
-          "file_patterns": [
-            "trace_storage.py"
-          ],
-          "associated_tests": [
-            "TRACE-TEST-SUITE"
-          ]
-        },
-        {
-          "node_id": "TRACE-INGEST",
-          "node_type": "SYSTEM_COMPONENT",
-          "title": "TRACE Architecture Ingestion Engine",
-          "layer": "Ingestion Layer",
-          "owner": "Systems Engineering",
-          "criticality": "HIGH",
-          "file_patterns": [
-            "trace_ingest.py"
-          ],
-          "associated_tests": [
-            "TRACE-TEST-SUITE"
-          ]
-        },
-        {
-          "node_id": "TRACE-OTEL",
-          "node_type": "SYSTEM_COMPONENT",
-          "title": "TRACE Live OpenTelemetry & eBPF Runtime Stitching Engine",
-          "layer": "Observability & Runtime Layer",
-          "owner": "Platform & Quality",
-          "criticality": "HIGH",
-          "file_patterns": [
-            "trace_otel.py"
-          ],
-          "associated_tests": [
-            "TRACE-TEST-SUITE"
           ]
         }
       ],
@@ -354,36 +311,6 @@
             "id": "TRACE-WEB-TESTS",
             "node_type": "TEST_CASE",
             "title": "TRACE Engine Unit Tests (Vitest)"
-          },
-          {
-            "id": "TRACE-REQ-STORAGE",
-            "node_type": "REQUIREMENT",
-            "title": "Persist multi-project architecture graphs, versioned snapshots, and incremental mutations"
-          },
-          {
-            "id": "TRACE-REQ-INGEST",
-            "node_type": "REQUIREMENT",
-            "title": "Automate architecture ingestion from OpenAPI, Terraform, and container manifests"
-          },
-          {
-            "id": "TRACE-STORAGE",
-            "node_type": "SYSTEM_COMPONENT",
-            "title": "TRACE Persistent Multi-Project SQLite Storage"
-          },
-          {
-            "id": "TRACE-INGEST",
-            "node_type": "SYSTEM_COMPONENT",
-            "title": "TRACE Architecture Ingestion Engine"
-          },
-          {
-            "id": "TRACE-REQ-OTEL",
-            "node_type": "REQUIREMENT",
-            "title": "Correlate live distributed traces and eBPF flows to expose shadow dependencies and empirical blast radius"
-          },
-          {
-            "id": "TRACE-OTEL",
-            "node_type": "SYSTEM_COMPONENT",
-            "title": "TRACE Live OpenTelemetry & eBPF Runtime Stitching Engine"
           }
         ],
         "edges": [
@@ -423,51 +350,6 @@
             "relation": "SUPPORTS"
           },
           {
-            "from": "TRACE-REQ-STORAGE",
-            "to": "TRACE-STORAGE",
-            "relation": "IMPLEMENTED_BY"
-          },
-          {
-            "from": "TRACE-REQ-INGEST",
-            "to": "TRACE-INGEST",
-            "relation": "IMPLEMENTED_BY"
-          },
-          {
-            "from": "TRACE-REQ-STORAGE",
-            "to": "TRACE-TEST-SUITE",
-            "relation": "VALIDATED_BY"
-          },
-          {
-            "from": "TRACE-REQ-INGEST",
-            "to": "TRACE-TEST-SUITE",
-            "relation": "VALIDATED_BY"
-          },
-          {
-            "from": "TRACE-REQ-STORAGE",
-            "to": "TRACE-OUTCOME",
-            "relation": "SUPPORTS"
-          },
-          {
-            "from": "TRACE-REQ-INGEST",
-            "to": "TRACE-OUTCOME",
-            "relation": "SUPPORTS"
-          },
-          {
-            "from": "TRACE-REQ-OTEL",
-            "to": "TRACE-OTEL",
-            "relation": "IMPLEMENTED_BY"
-          },
-          {
-            "from": "TRACE-REQ-OTEL",
-            "to": "TRACE-TEST-SUITE",
-            "relation": "VALIDATED_BY"
-          },
-          {
-            "from": "TRACE-REQ-OTEL",
-            "to": "TRACE-OUTCOME",
-            "relation": "SUPPORTS"
-          },
-          {
             "from": "TRACE-REQ-MAPPING",
             "to": "TRACE-WEB-TESTS",
             "relation": "VALIDATED_BY"
@@ -487,11 +369,8 @@
     "docs/**",
     "frontend/.gitignore",
     "frontend/.oxlintrc.json",
-    "frontend/README.md",
     "frontend/public/**",
     "LICENSE",
-    "requirements.txt",
-    "data/**",
-    "*.db"
+    "requirements.txt"
   ]
 }

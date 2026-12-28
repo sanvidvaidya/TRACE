@@ -20,7 +20,7 @@ The profile's `graph.nodes` and `graph.edges` encode explicit `REQUIREMENT -> SY
 
 ```bash
 python trace_drift.py --git-diff origin/main...HEAD --profile trace_engine
-python trace_drift.py --files trace_storage.py tests/test_drift.py --profile trace_engine --format json
+python trace_drift.py --files trace_drift.py tests/test_drift.py --profile trace_engine --format json
 python trace_drift.py --git-diff origin/main...HEAD --profile phoenix --output report.md
 python trace_drift.py --git-diff origin/main...HEAD --profile all
 ```
@@ -33,4 +33,4 @@ Options include `--mappings PATH`, `--format markdown|json|summary`, and `--outp
 - **Ambiguous requirement impact:** a changed component traces to a requirement flagged ambiguous or conflicting in that profile's graph.
 - **Unmapped file:** a changed path has no matching component/test mapping or ignore pattern.
 
-A passing result means only that these deterministic checks found no blocking mapped drift. It is not a substitute for code review, test execution, security review, or runtime verification.
+With no changed files the status is `NOTHING_CHECKED`, not a pass. A passing result means only that these deterministic checks found no blocking mapped drift. It is not a substitute for code review, test execution, security review, or runtime verification.

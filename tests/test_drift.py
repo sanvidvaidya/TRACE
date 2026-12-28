@@ -20,9 +20,9 @@ def test_profiles_are_separate():
 
 
 def test_explicit_component_to_file_matching():
-    result = run(["trace_storage.py"])
-    assert result["file_to_nodes"]["trace_storage.py"] == ["TRACE-STORAGE"]
-    assert result["affected_requirements"] == ["TRACE-REQ-STORAGE"]
+    result = run(["trace_drift.py"])
+    assert result["file_to_nodes"]["trace_drift.py"] == ["TRACE-DRIFT"]
+    assert result["affected_requirements"] == ["TRACE-REQ-DRIFT"]
     assert "TRACE-OUTCOME" in result["affected_business_outcomes"]
 
 
@@ -94,3 +94,18 @@ def test_hidden_github_workflow_path_is_normalized_without_dropping_dot():
     result = run([".github/workflows/trace-drift-check.yml"])
     assert result["file_to_nodes"][".github/workflows/trace-drift-check.yml"] == ["TRACE-DRIFT"]
     assert result["orphan_files"] == []
+
+
+def test_no_files_is_not_a_pass():
+    result = run([])
+    assert result["status"] == "NOTHING_CHECKED"
+    assert "nothing was checked" in result["markdown_report"]
+
+
+def test_every_mapped_source_and_test_file_exists():
+    # Phoenix data sources are illustrative, so only components and tests are checked.
+    for profile in CONFIG.profiles.values():
+        for mapping in profile["mappings"]:
+            if mapping["node_type"] != "DATA_SOURCE":
+                for pattern in mapping["file_patterns"]:
+                    assert any(ROOT.glob(pattern)), f"{mapping['node_id']}: {pattern}"

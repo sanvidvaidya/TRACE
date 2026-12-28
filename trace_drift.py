@@ -138,7 +138,7 @@ def verify(config: MappingConfig, files: list[str], profile_name: str) -> dict[s
             "message": "Changed file has no explicit mapping or ignore rule."})
 
     blocking = any(f["severity"] in {"CRITICAL", "HIGH"} for f in findings)
-    status = "DRIFT_BLOCKED" if blocking else ("NEEDS_ATTENTION" if findings else "CERTIFIED")
+    status = "DRIFT_BLOCKED" if blocking else "NEEDS_ATTENTION" if findings else "CERTIFIED" if files else "NOTHING_CHECKED"
     result = {
         "status": status, "profile": profile_name, "profile_title": profile.get("title", profile_name),
         "changed_file_count": len(files), "mapped_file_count": len(file_nodes),
@@ -181,7 +181,7 @@ def markdown_report(result: dict[str, Any], mappings: dict[str, Any], graph_node
             lines.append(f"| **{f['severity']}** | {f['type']}: {f.get('title', f.get('file',''))} | {f['message']} {extra} |")
         lines.append("")
     else:
-        lines += ["No mapped architecture drift findings.", ""]
+        lines += ["No mapped architecture drift findings." if result["changed_file_count"] else "No changed files were given, so nothing was checked.", ""]
     lines += ["_Deterministic mapping and graph checks are review signals; they do not prove semantic correctness._"]
     return "\n".join(lines)
 
