@@ -196,7 +196,7 @@ export const PlainPage: React.FC = () => {
         </div>
         {photo && <figure className="m-0 space-y-2">
           <img src={photo} alt="Your photo" className="max-h-96 max-w-full border border-rule" />
-          <figcaption className="text-[15px]">{unread ? 'Next, press "Read the photo".' : <><strong>Compare the words below with your photo,</strong> above all the numbers and dates. TRACE cannot tell when a photo was misread.</>}</figcaption>
+          <figcaption className="text-[15px]">{unread ? 'Next, press "Read the photo".' : <><strong>Compare the words below with your photo,</strong> above all the numbers and dates. TRACE cannot tell when a photo was misread.{/\[(?:unreadable|cut off)\]/.test(text) && ' Some words could not be read. Fill in the parts in [brackets].'}</>}</figcaption>
         </figure>}
         <label htmlFor="any" className="block text-lg font-semibold">{photo ? 'The words' : 'Or paste the words'}</label>
         <textarea id="any" rows={8} value={text} onChange={(e) => { setText(e.target.value); setProblem(''); }} placeholder="Kindly refrain from eating for 6 hours prior to your appointment." className="w-full p-4 bg-well border border-rule focus:border-ink outline-none font-copy text-[17px] leading-relaxed placeholder:text-ink-3 resize-y" />
