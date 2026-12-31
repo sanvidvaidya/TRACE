@@ -87,7 +87,8 @@ export const LANGUAGES: Record<string, Language> = {
 export function countsIn(text: string, lang: string): string[] {
   const { counts, joined } = LANGUAGES[lang];
   const said = fold(text);
-  const list = new Set(said.split(/[^\p{L}\p{M}']+/u));
+  // Arabic writes "by", "and", "for" and "the" onto the next word.
+  const list = new Set(said.split(/[^\p{L}\p{M}']+/u).flatMap((w) => (lang === 'ar' ? [w, w.replace(/^[وف]?[بلك]?(?:ال)?/, '')] : [w])));
   return counts.flatMap((ways, i) => (ways.split('|').some((w) => (joined ? said.includes(w) : list.has(w))) ? [String(i + 2)] : []));
 }
 

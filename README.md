@@ -35,7 +35,9 @@ Every one of those numbers is checked by a test in [`frontend/src/lib/engine.tes
 
 **Then chase what is loose.** The same page lists requests nobody answered and days that moved, with who may still have the old one. It shows what a person already has before you ask for one more thing. "Say it back" makes a link where somebody writes what they understood in their own words. "Who decided that?" searches the plan for a decision and shows the exact words behind it.
 
-**Then try something that is not work.** "In plain words" takes any text, such as a hospital letter, a lease or your own notes, and says it simply in English, Hindi, Spanish, French, German, Italian, Portuguese or Thai. The original stays beside every line. A made-up letter opens in three languages without AI.
+**Then try something that is not work.** "In plain words" takes any text, such as a hospital letter, a lease or your own notes, or a photo of one, and says it simply in one of 28 languages, from Arabic to Vietnamese. With a photo, you compare the words TRACE read with the paper before it explains them. The original stays beside every line. A made-up letter opens in three languages without AI.
+
+A photo is made smaller in your browser, which also drops the place where it was taken, and is sent to the same service when you press **Read the photo**. TRACE does not store it.
 
 Your plan stays in your browser unless you press **Review with AI**, which sends the requirement text to Cloudflare's AI service. A transcript stays there too, until you tick the consent box and press **Read this meeting**, **Find the clashes** or **Make it plain**, which sends the names and words to the same service.
 
@@ -72,7 +74,7 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 
 **Following up.** Silence, moved days, free days, say-it-back and the decision search use plain rules and no AI: [`followUps.ts`](frontend/src/lib/followUps.ts), [`sayBack.ts`](frontend/src/lib/sayBack.ts) and [`remember.ts`](frontend/src/lib/remember.ts). A say-it-back link holds its words after the `#`, which browsers do not send to a server. Anyone with the link can read them, and TRACE does not check who wrote them.
 
-**Plain words.** TRACE numbers the sentences, and the model says which ones each simple line stands for. So the original shown is exact, and a sentence nobody covered is listed. Plain rules in [`plain.ts`](frontend/src/lib/plain.ts) then compare numbers, days, months and "not". In 13 runs over six made-up texts, no sentence was skipped. The check caught the one change of meaning I found in a number: "dinner at 7" had become 19:00. The rules were adjusted after reading those runs, so expect more false alarms on new texts.
+**Plain words.** TRACE numbers the sentences, and the model says which ones each simple line stands for. So the original shown is exact, and a sentence nobody covered is listed. Plain rules in [`plain.ts`](frontend/src/lib/plain.ts) then compare numbers, days, months and "not". The model is Gemma 4 on Workers AI. In a made-up tenancy letter it had not seen before, read in all 28 languages, no sentence was skipped and no number or "not" was lost. Punjabi kept two month names in English, and TRACE marked both. That says nothing about wording: I cannot read most of these languages, and "by the 1st" became "before the 1st" in some. A made-up letter with instructions hidden in it was explained, not obeyed. In photo tests, four of five made-up pages were copied exactly. When a line ran off the paper, TRACE marked it only some of the time, which is why you compare the words with the photo first.
 
 **Analytics.** The site can count a fixed list of anonymous events, such as "a plan was imported". No plan text, cookies or IP addresses are stored. That counting is switched off right now. The full list is in [`events.ts`](frontend/src/lib/events.ts), and [docs/ANALYTICS.md](docs/ANALYTICS.md) shows how to read the numbers.
 
@@ -88,7 +90,7 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 - "Nobody answered" means the person said nothing afterwards in that conversation. They may have answered elsewhere, and speaking is not the same as agreeing.
 - Say it back points out missing days and numbers. It cannot judge whether two sentences mean the same thing.
 - The decision search matches words, not meaning, and only covers what was put in the plan.
-- Plain words can be wrong. The checks see numbers, dates and a missing "not", and cannot judge meaning. Days, months and "not" are only checked when the original is in English. Some translations read awkwardly.
+- Plain words can be wrong. The checks see numbers, dates and a missing "not", and cannot judge meaning. Days, months and "not" are only checked when the original is in English. Some translations read awkwardly, and no native speakers have checked them yet.
 - It checks how a plan is written, not whether the idea makes sense. A silly but precise plan can still be Ready.
 - It does not run your tests. On the site you record test results by hand.
 - It does not watch live traffic.

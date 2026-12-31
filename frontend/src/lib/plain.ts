@@ -55,9 +55,11 @@ function stems(lang: string, kind: 'weekday' | 'month', index: number): string[]
 const short = (name: string) => `${name.slice(0, 3)}(?:${name.slice(3)}|${name === 'september' ? 't|' : ''}${name === 'tuesday' ? 's|' : ''}${name === 'thursday' ? 'rs?|' : ''})`;
 const names = (said: string, lang: string, kind: 'weekday' | 'month', index: number) =>
   // "2月" must not be found inside "12月".
-  lang === 'en' ? new RegExp(`\\b${short((kind === 'month' ? MONTHS : DAYS)[index])}\\b`).test(said)
+  // Filipino uses the English names too.
+  (lang === 'en' || lang === 'fil') && new RegExp(`\\b${short((kind === 'month' ? MONTHS : DAYS)[index])}\\b`).test(said)
+    || lang !== 'en' &&
     // Not in the middle of a word: "mar" is in "llamar". Arabic and languages without spaces join words.
-    : stems(lang, kind, index).some((n) => new RegExp(`${lang === 'ar' || LANGUAGES[lang].joined ? '(?<!\\d)' : '(?<![\\p{L}\\p{M}\\d])'}${n}${/\d$/.test(n) ? '(?!\\d)' : ''}`, 'u').test(said));
+    stems(lang, kind, index).some((n) => new RegExp(`${lang === 'ar' || LANGUAGES[lang].joined ? '(?<!\\d)' : '(?<![\\p{L}\\p{M}\\d])'}${n}${/\d$/.test(n) ? '(?!\\d)' : ''}`, 'u').test(said));
 
 /** Finds numbers, days, months and "not" that are in one text and not in the other. Reads day names and "not" in English originals only. */
 export function checkPlain(source: string, plain: string, lang: string, all = source): Check {

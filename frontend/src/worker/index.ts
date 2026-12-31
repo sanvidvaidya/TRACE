@@ -256,8 +256,6 @@ function visitorKey(ip: string): string {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const until = Number((env as any).AI_UNTIL);
-    if (until && Date.now() > until) env = { ...env, AI: undefined };
     const url = new URL(request.url);
     const paths: Record<string, typeof review> = { '/api/review': review, '/api/meeting': meeting, '/api/requests': requests, '/api/plain': plain, '/api/photo': photo, '/api/event': event };
     const handler = Object.hasOwn(paths, url.pathname) ? paths[url.pathname] : null;
