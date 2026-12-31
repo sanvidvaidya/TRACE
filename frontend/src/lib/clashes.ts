@@ -120,6 +120,13 @@ export function cleanRequests(entries: unknown, talks: Talk[], cut = false): Fou
     return lines.some((l) => has(l.text, name)) ? name.trim().slice(0, 40) : '';
   };
 
+  /** "Finn, the letter goes out Tuesday" names Finn. */
+  const opensWith = (text: string, from: string) => {
+    const name = /^(?:(?:hi|hey|hello|ok|okay|and|so|morning)\s+)?@?([^,:]{1,40})[,:]/i.exec(text)?.[1];
+    const who = person(name);
+    return speakers.includes(who) && who !== from ? who : '';
+  };
+
   for (const e of list) {
     if (e?.type !== 'request') continue;
     const near = [0, -1, 1, -2, 2, -3, 3].map((d) => e.line - 1 + d).filter((i) => lines[i]);
@@ -128,17 +135,22 @@ export function cleanRequests(entries: unknown, talks: Talk[], cut = false): Fou
     if (isText(e.quote) && isText(e.what)) for (const i of near) if ((quote = realQuote(e.quote, lines[i].text))) { line = i; break; }
     if (!quote) { dropped++; continue; }
     const { who: from, talk, at, text } = lines[line];
-    const to = person(e.to);
+    const to = person(e.to) || opensWith(text, from);
     if (to === from) { dropped++; continue; }
     const close = near.filter((i) => lines[i].talk === talk);
     const when = isText(e.when) && close.some((i) => has(lines[i].text, e.when)) ? e.when.trim().slice(0, 60) : '';
     const what = e.what.trim().slice(0, 80);
     const day = dayFor(when, talks[talk].said);
-    const same = requests.find((r) => r.from === from && r.to === to && alike(r.what) === alike(what) && r.day === day);
-    if (same) { kept.set(e.id, same.id); continue; }
-    const id = requests.length + 1;
+    const unclear = isText(e.unclear) && has(text, e.unclear) ? e.unclear.trim().slice(0, 40) : '';
+    // Asked again: one request, and the last day they gave counts.
+    const same = requests.findIndex((r) => r.from === from && r.to === to && alike(r.what) === alike(what));
+    const id = same < 0 ? requests.length + 1 : requests[same].id;
+    const next: Request = { id, line, from, to, what, day, when, quote, source: talks[talk].label, at, unclear };
     kept.set(e.id, id);
-    requests.push({ id, line, from, to, what, day, when, quote, source: talks[talk].label, at, unclear: isText(e.unclear) && has(text, e.unclear) ? e.unclear.trim().slice(0, 40) : '' });
+    if (same < 0) { requests.push(next); continue; }
+    const old = requests[same];
+    const order = (i: number) => `${talks[lines[i].talk].said} ${String(i).padStart(6, '0')}`;
+    if (day && (!old.day || order(line) > order(old.line))) requests[same] = next;
   }
 
   const differs = list.flatMap((e): Difference[] => {
@@ -210,7 +222,7 @@ export function noteForClash(c: Clash, requests: Request[]): string {
 
 /** So a request can join the plan the same way a meeting decision does. */
 export const asDecision = (r: Request): Decision => ({
-  id: r.id, line: r.line, at: r.at, who: r.from, quote: r.quote, answers: [],
+  id: r.id, line: r.line, at: r.at, who: r.from, quote: r.quote, answers: [], owner: r.to,
   text: `${r.to || 'Somebody'} must deliver: ${r.what}${r.day ? `, by ${dayName(r.day)}${r.suggested ? ' (suggested date)' : ''}` : ''}.`,
 });
 

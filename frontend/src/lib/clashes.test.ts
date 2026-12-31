@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { applied, cleanRequests, clashesIn, dayFor, joinTalks, noteForClash, Request, week } from './clashes';
-import { parseTranscript } from './meeting';
+import { applied, asDecision, cleanRequests, clashesIn, dayFor, joinTalks, noteForClash, Request, week } from './clashes';
+import { parseTranscript, toImport } from './meeting';
 import { SAMPLE_TALKS, SAMPLE_REQUESTS } from './sampleClashes';
 
 const MON = '2027-01-04';
+const TUE = '2027-01-05';
 describe('the day somebody meant', () => {
   it.each([
     ['by Tuesday', '2027-01-05'], ['Monday', '2027-01-11'], ['next Tuesday', '2027-01-12'], ['next Friday', '2027-01-15'], ['today', MON], ['EOD', MON], ['tomorrow morning', '2027-01-05'],
@@ -34,9 +35,22 @@ describe('checking what the AI found', () => {
   it('drops a quote nobody said, and a request somebody made to themselves', () =>
     expect(cleanRequests([{ ...demo, quote: 'I need the invoice paid' }, { ...demo, to: 'Anita' }], TALKS)).toMatchObject({ requests: [], dropped: 2 }));
   it('does not invent a person, a day or an unclear word', () =>
-    expect(cleanRequests([{ ...demo, to: 'Bob', when: 'by Friday', unclear: 'better' }], TALKS).requests[0]).toMatchObject({ to: '', day: null, unclear: '' }));
+    expect(cleanRequests([{ ...demo, to: 'Bob', when: 'by Friday', unclear: 'better' }], TALKS).requests[0]).toMatchObject({ to: 'Sam', day: null, unclear: '' }) /* Sam, because the line opens with that name */);
   it('counts the same request once when it is repeated', () =>
     expect(cleanRequests([demo, { ...demo, id: 3 }], TALKS).requests).toHaveLength(1));
+  it('uses the last day somebody gave for their own request, whatever order the talks are in', () => {
+    const early = talk('Anita: Sam, the demo by Tuesday.\nSam: Tight.\nAnita: Ok, the demo by Thursday then.');
+    const e = (id: number, line: number, day: string) => ({ ...demo, id, line, quote: `the demo by ${day}`, when: `by ${day}` });
+    const moved = cleanRequests([e(1, 1, 'Tuesday'), e(2, 3, 'Thursday'), { type: 'request', id: 3, line: 3, quote: 'the demo by Thursday', to: 'Sam', what: 'demo', when: '' }], [early]).requests;
+    expect(moved.map((r) => [r.id, r.day])).toEqual([[1, '2027-01-07']]);
+    const later = talk('Anita: Sam, the demo by Friday.\nSam: Ok.', TUE);
+    expect(cleanRequests([e(1, 1, 'Friday'), e(2, 3, 'Tuesday')], [later, early]).requests.map((r) => r.day)).toEqual(['2027-01-08']);
+  });
+  it('takes the name a line opens with when the AI gives none', () => {
+    const talks = [talk('Pia: Hi Finn, the letter goes out Tuesday.\nFinn: Ok.\nPia: Finn was right, the van needs cleaning.')];
+    const r = (line: number, quote: string) => ({ type: 'request', id: line, line, quote, to: '', what: quote, when: '' });
+    expect(cleanRequests([r(1, 'the letter goes out Tuesday'), r(3, 'the van needs cleaning')], talks).requests.map((x) => x.to)).toEqual(['Finn', '']);
+  });
   it('survives junk', () => {
     for (const junk of [null, 'x', [null, 5, {}], [{ type: 'request' }], [{ type: 'differs', ids: 'x' }]]) expect(cleanRequests(junk, TALKS).requests).toEqual([]);
   });
@@ -44,7 +58,6 @@ describe('checking what the AI found', () => {
 
 const R = (id: number, from: string, to: string, what: string, day: string | null, more: Partial<Request> = {}): Request =>
   ({ id, line: id, from, to, what, day, when: '', quote: what, source: 'Call', at: null, unclear: '', ...more });
-const TUE = '2027-01-05';
 const three = [R(1, 'Anita', 'Sam', 'Demo', TUE), R(2, 'Ravi', 'Sam', 'Search', TUE), R(3, 'Lena', 'Sam', 'Sign-up page', TUE)];
 
 describe('finding clashes', () => {
@@ -92,6 +105,12 @@ describe('settling', () => {
     expect(week('2027-01-08', ['2027-01-08', '2027-01-11']).slice(-2)).toEqual(['2027-01-08', '2027-01-11']);
     expect(week('2027-01-09', ['2027-01-09'])).toContain('2027-01-09');
   });
+});
+
+it('goes into the plan with its owner and its day', () => {
+  const plan = (r: Request) => toImport([asDecision(r)], 'x').nodes[0];
+  expect(plan(three[0])).toMatchObject({ owner: 'Sam', description: 'Sam must deliver: Demo, by Tuesday 5 January.' });
+  expect(plan(R(1, 'Anita', '', 'Demo', null)).owner).toBeNull();
 });
 
 it('the made-up week matches its own transcripts and shows all three kinds', () => {

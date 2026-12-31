@@ -1,11 +1,10 @@
 import React, { useRef, useState } from 'react';
 import { TraceNode } from '../types/trace';
-import { initials, MAX_BYTES, parseTranscript, requirementFor, Decision } from '../lib/meeting';
+import { and, Decision, initials, MAX_BYTES, parseTranscript, requirementFor } from '../lib/meeting';
 import {
   Answers, applied, asDecision, askers, clashesIn, cleanRequests, dayName, Found, isDay, MAX_TALKS,
   noteForClash, Request, requestClashes, saysClash, Talk, tooLong, week,
 } from '../lib/clashes';
-import { and } from '../lib/meeting';
 import { SAMPLE_REQUESTS, SAMPLE_TALKS } from '../lib/sampleClashes';
 import { track } from '../lib/events';
 import { FileText, Plus } from 'lucide-react';
@@ -122,6 +121,12 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan }) => {
     const settle = (value: string) => { setAnswers({ ...answers, [clash.key]: value }); setMeaning(''); requestAnimationFrame(() => title.current?.focus({ preventScroll: true })); };
     const undo = () => { const { [clash.key]: _, ...rest } = answers; setAnswers(rest); };
     const alter = (id: number, c: Partial<Request>) => setRequests(requests.map((r) => (r.id === id ? { ...r, ...c } : r)));
+    const remove = (r: Request) => {
+      const mine = run.current;
+      setRequests((old) => old.filter((x) => x.id !== r.id));
+      // Undo belongs to this list, not to one opened since.
+      toast('Removed from this list.', { action: { label: 'Undo', onClick: () => { if (mine === run.current) setRequests((old) => (old.some((x) => x.id === r.id) ? old : [...old, r].sort((a, b) => a.id - b.id))); } } });
+    };
     const waiting = after.filter((r) => !requirementFor(nodes, asDecision(r)));
     const next = clashes.findIndex((c, i) => i !== index && !answers[c.key]);
     const says = clash && saysClash(clash, requests);
@@ -231,7 +236,7 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan }) => {
                         <div className="flex flex-wrap gap-2 mt-2 items-end">
                           <label className="flex-1 min-w-32 text-sm text-ink-3">For<select value={r.to} onChange={(e) => alter(r.id, { to: e.target.value })} className={FIELD}><option value="">Nobody named</option>{found.people.filter((p) => p !== r.from).map((p) => <option key={p}>{p}</option>)}</select></label>
                           <label className="flex-1 min-w-36 text-sm text-ink-3">Day<input type="date" value={byId(requests, r.id).day ?? ''} onChange={(e) => { if (!e.target.value || isDay(e.target.value)) alter(r.id, { day: e.target.value || null }); }} className={FIELD} /></label>
-                          <button onClick={() => { const old = requests; setRequests(requests.filter((x) => x.id !== r.id)); toast('Removed from this list.', { action: { label: 'Undo', onClick: () => setRequests(old) } }); }} className={QUIET}>Not a request</button>
+                          <button onClick={() => remove(byId(requests, r.id))} className={QUIET}>Not a request</button>
                         </div>
                       </details>
                     </li>

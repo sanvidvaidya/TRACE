@@ -13,7 +13,7 @@ export interface Transcript { turns: Turn[]; people: Person[] }
 
 export type Kind = 'same' | 'question' | 'none' | 'different';
 export interface Answer { who: string; line: number; kind: Exclude<Kind, 'none'>; quote: string; heard: string }
-export interface Decision { id: number; line: number; at: number | null; who: string; quote: string; text: string; answers: Answer[] }
+export interface Decision { id: number; line: number; at: number | null; who: string; quote: string; text: string; answers: Answer[]; owner?: string }
 export interface Task { line: number; who: string; quote: string; text: string }
 export interface Meeting {
   decisions: Decision[];
@@ -265,7 +265,7 @@ export function toImport(decisions: Decision[], title: string): ImportResult {
     metadata: { auto_title: true, meeting_line: d.line },
     acceptance_criteria: [],
     priority: /\bmust\b|\bshall\b/i.test(d.text) ? 'HIGH' : 'MEDIUM',
-    owner: null,
+    owner: d.owner || null,
     source_reference: ['Meeting', clock(d.at), d.who].filter(Boolean).join(', '),
     raw_source_text: d.quote,
   }));
