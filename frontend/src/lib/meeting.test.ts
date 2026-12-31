@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseTranscript, looksLikeMeeting, cleanMeeting, groupsFor, noteFor, toImport, initials, matchPeople, renamed, correct, requirementFor, forModel, MAX_BYTES, Turn } from './meeting';
+import { realQuote, parseTranscript, looksLikeMeeting, cleanMeeting, groupsFor, noteFor, toImport, initials, matchPeople, renamed, correct, requirementFor, forModel, MAX_BYTES, Turn } from './meeting';
 import { SAMPLE_TRANSCRIPT, SAMPLE_ANSWER } from './sampleMeeting';
 import { evaluateReadiness } from './readinessEngine';
 import { importRequirements } from './parsers';
@@ -65,7 +65,7 @@ describe('checking what the AI said', () => {
     expect(g.map((x) => [x.kind, x.heard, x.names])).toEqual([
       ['same', 'Got it', ['Dana']], ['question', 'Do weekends count?', ['Kai']], ['none', 'No answer found', ['Arjun']], ['different', 'In real-time', ['Tom', 'Sam']],
     ]);
-    expect(tasks).toEqual([{ line: 5, text: 'Write the notice', quote: 'write the notice', who: 'Priya' }]);
+    expect(tasks).toEqual([{ line: 5, text: 'Write the notice', quote: 'Someone should write the notice', who: 'Priya' }]);
   });
   it.each([
     ['a made-up quote', { ...tom, quote: 'we ship on Friday' }], ['the wrong person', { ...tom, who: 'Dana' }], ['a line that is not there', { ...tom, line: 99 }],
@@ -79,11 +79,24 @@ describe('checking what the AI said', () => {
   it('finds a quote when the line number is off by a little, but only from the same person', () => {
     expect(cleanMeeting([{ ...decision, line: 2 }, { ...tom, line: 4 }], TURNS).decisions[0].answers.map((a) => [a.who, a.line])).toEqual([['Tom', 1]]);
   });
+  it.each([
+    ['update the page', 'Hi all. Bea, tickets are free for students, please update the page. Thanks!', 'Bea, tickets are free for students, please update the page'],
+    ['free. Please update', 'Hi. Tickets are free. Please update the page. Bye.', 'Tickets are free. Please update the page'],
+    ['we ship 2.5 tons', 'Ok, we ship 2.5 tons on Friday, right?', 'Ok, we ship 2.5 tons on Friday, right?'],
+    ['Hi', 'Hi', 'Hi'],
+  ])('shows the whole sentence around "%s"', (quote, said, whole) => expect(realQuote(quote, said)).toBe(whole));
+  it('keeps the part around the quote when a sentence never ends', () => {
+    const long = `${'and then we talked '.repeat(30)}about the free tickets ${'and so on and on '.repeat(30)}`;
+    const q = realQuote('the free tickets', long)!;
+    expect(q).toContain('about the free tickets and so');
+    expect(q.length).toBeLessThan(260);
+    expect(q).toMatch(/^\.\.\. \S.*\S \.\.\.$/);
+  });
   it('shows the real sentence when the AI shortened a quote', () => {
     const turns = [T('Priya', 'Ok. First thing, alerts. They have to go out within 24 hours of a score changing.'), T('Tom', 'Right so, um, we are building a live stream then.')];
     const r = cleanMeeting([{ ...decision, quote: 'alerts within 24 hours' }, { ...tom, quote: 'building live stream' }], turns);
-    expect(r.decisions[0].quote).toBe('They have to go out within 24 hours of a score changing.');
-    expect(r.decisions[0].answers[0].quote).toBe('Right so, um, we are building a live stream then.');
+    expect(r.decisions[0].quote).toBe('They have to go out within 24 hours of a score changing');
+    expect(r.decisions[0].answers[0].quote).toBe('Right so, um, we are building a live stream then');
   });
   it.each(['alerts within 48 hours', 'alerts hours', 'alerts every single working day'])('still drops a shortened quote that changes what was said: %s', (quote) =>
     expect(cleanMeeting([{ ...decision, quote }], TURNS).decisions).toEqual([]));
@@ -116,7 +129,7 @@ describe('using the meeting', () => {
   it('turns decisions into requirements the plan can check, with where they were said', () => {
     const r = toImport([d], 'Planning');
     expect(r.nodes).toHaveLength(1);
-    expect(r.nodes[0]).toMatchObject({ id: 'REQ-001', node_type: 'REQUIREMENT', description: 'Alerts must go out within 24 hours.', source_reference: 'Meeting, 0:04, Priya', raw_source_text: 'within 24 hours' });
+    expect(r.nodes[0]).toMatchObject({ id: 'REQ-001', node_type: 'REQUIREMENT', description: 'Alerts must go out within 24 hours.', source_reference: 'Meeting, 0:04, Priya', raw_source_text: 'Alerts must go out within 24 hours' });
     expect(evaluateReadiness(r.nodes, new Set(), r.edges).is_ready).toBe(false);
     expect(Object.keys(r.nodes[0]).sort()).toEqual(expect.arrayContaining(Object.keys(importRequirements('- The app must open.').nodes[0]).sort()));
   });

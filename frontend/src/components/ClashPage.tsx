@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { TraceNode } from '../types/trace';
 import { and, Decision, initials, MAX_BYTES, parseTranscript, requirementFor } from '../lib/meeting';
 import {
@@ -6,18 +6,20 @@ import {
   noteForClash, Request, requestClashes, saysClash, Talk, tooLong, week,
 } from '../lib/clashes';
 import { SAMPLE_REQUESTS, SAMPLE_TALKS } from '../lib/sampleClashes';
+import { noteAfter } from '../lib/followUps';
+import { sayLink } from '../lib/sayBack';
 import { track } from '../lib/events';
+import { copy, CopyNote, FIELD, MAIN, QUIET } from './CopyNote';
+import { Chase, OneMore } from './FollowUps';
 import { FileText, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-
-const QUIET = 'px-3.5 py-2 rounded-sm border border-rule hover:border-ink bg-sheet text-[15px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
-const MAIN = 'px-3.5 py-2 rounded-sm bg-ink hover:bg-ink-2 disabled:opacity-40 disabled:cursor-not-allowed text-sheet text-[15px] font-semibold cursor-pointer';
-const FIELD = 'w-full min-w-0 h-10 px-2.5 rounded-sm bg-sheet border border-rule focus:border-ink outline-none text-[15px]';
 
 interface Props {
   nodes: TraceNode[];
   onAdd: (decisions: Decision[]) => void;
   onOpenPlan: () => void;
+  /** Goes up each time the made-up week is asked for from another page. */
+  openWeek: number;
 }
 interface Draft { id: number; label: string; said: string; text: string }
 
@@ -42,12 +44,12 @@ const Card: React.FC<{ who: string; role: string; verb?: string; children: React
   );
 };
 
-export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan }) => {
+export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek }) => {
   const [drafts, setDrafts] = useState<Draft[]>(() => [draft(1), draft(2)]);
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
-  const [found, setFound] = useState<(Found & { roles: Map<string, string>; people: string[]; talks: number; sample: boolean }) | null>(null);
+  const [found, setFound] = useState<(Found & { roles: Map<string, string>; people: string[]; talks: Talk[]; sample: boolean }) | null>(null);
   const [requests, setRequests] = useState<Request[]>([]);
   const [answers, setAnswers] = useState<Answers>({});
   const [at, setAt] = useState(0);
@@ -63,11 +65,14 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan }) => {
   };
   const show = (f: Found, parsed: ReturnType<typeof parse>[], sample: boolean) => {
     const roles = new Map(parsed.flatMap((p) => p.people.filter((x) => x.role).map((x) => [x.name, x.role] as const)));
-    setFound({ ...f, roles, talks: parsed.length, sample, people: [...new Set([...parsed.flatMap((p) => p.people.map((x) => x.name)), ...f.requests.map((r) => r.to)])].filter(Boolean) });
+    setFound({ ...f, roles, talks: parsed.map((p) => p.talk), sample, people: [...new Set([...parsed.flatMap((p) => p.people.map((x) => x.name)), ...f.requests.map((r) => r.to)])].filter(Boolean) });
     setRequests(f.requests); setAnswers({}); setAt(0); setMeaning('');
     requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' }));
   };
   const openSample = () => { run.current++; setBusy(false); const parsed = SAMPLE_TALKS.map(parse); show(cleanRequests(SAMPLE_REQUESTS, parsed.map((p) => p.talk)), parsed, true); };
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (openWeek) openSample(); }, [openWeek]);
 
   const change = (id: number, c: Partial<Draft>) => { setProblem(''); setDrafts((old) => old.map((d) => (d.id === id ? { ...d, ...c } : d))); };
   const handleFile = async (id: number, e: React.ChangeEvent<HTMLInputElement>) => {
@@ -130,7 +135,13 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan }) => {
     const waiting = after.filter((r) => !requirementFor(nodes, asDecision(r)));
     const next = clashes.findIndex((c, i) => i !== index && !answers[c.key]);
     const says = clash && saysClash(clash, requests);
-    const note = clash && noteForClash(clash, requests);
+    const note = clash && (answer ? noteAfter(clash, requests, after, answer) : noteForClash(clash, requests));
+    const unsettled = new Set(clashes.filter((c) => !answers[c.key]).flatMap((c) => c.ids));
+    const addOne = (r: Pick<Request, 'from' | 'to' | 'what' | 'day'>) => {
+      const id = Math.max(0, ...found.requests.map((x) => x.id), ...requests.map((x) => x.id)) + 1;
+      setRequests([...requests, { ...r, id, line: -id, when: '', quote: r.what, source: 'Typed in by hand', at: null, unclear: '' }]);
+      toast.success(`Added for ${r.to}.`);
+    };
     const everyone = [...new Set(after.map((r) => r.to))].sort((a, b) => Number(!a) - Number(!b) || a.localeCompare(b));
 
     const calendar = () => {
@@ -159,7 +170,7 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan }) => {
       <div ref={top} className={frame}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-[15px] text-ink-2">
-            {found.sample && 'This team is made up. '}{requests.length} request{requests.length === 1 ? '' : 's'} from {found.talks} conversation{found.talks === 1 ? '' : 's'}. {clashes.length ? open ? `${open} of ${clashes.length} clash${clashes.length === 1 ? '' : 'es'} left to settle.` : 'Every clash is settled.' : ''}
+            {found.sample && 'This team is made up. '}{requests.length} request{requests.length === 1 ? '' : 's'} from {found.talks.length} conversation{found.talks.length === 1 ? '' : 's'}. {clashes.length ? open ? `${open} of ${clashes.length} clash${clashes.length === 1 ? '' : 'es'} left to settle.` : 'Every clash is settled.' : ''}
           </p>
           <button onClick={() => { run.current++; setFound(null); }} className={found.sample ? MAIN : QUIET}>{found.sample ? 'Use your own' : 'Change the conversations'}</button>
         </div>
@@ -211,12 +222,11 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan }) => {
             </div>
           </div>
 
-          {!answer && note && <div className="mt-6 max-w-2xl">
-            <h2 className="text-lg font-bold">Message to send</h2>
-            <pre className="mt-2 p-4 bg-sheet border border-rule font-sans text-[15px] leading-relaxed whitespace-pre-wrap break-words">{note}</pre>
-            <button className={`${QUIET} mt-2`} onClick={() => navigator.clipboard.writeText(note).then(() => toast.success('Message copied'), () => toast.error('Your browser blocked copying. Select the text instead.'))}>Copy the message</button>
-          </div>}
+          {note && <CopyNote title={answer ? 'Tell them the answer' : 'Message to send'} note={note} />}
         </section>}
+
+        <Chase requests={requests} talks={found.talks} />
+        {requests.length > 0 && <OneMore requests={after} people={found.people} onAdd={addOne} />}
 
         {after.length > 0 && <section aria-labelledby="lists" className="pt-2">
           <h2 id="lists" className="text-2xl font-bold">Who does what, by when</h2>
@@ -230,6 +240,7 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan }) => {
                     <li key={r.id} className="py-3 border-t border-rule mt-3 first:mt-2">
                       <p className="font-semibold break-words">{r.what}</p>
                       <p className="text-[15px] text-ink-2">{r.day ? `${r.suggested ? 'Suggested: ' : ''}${dayName(r.day)}` : r.when ? `"${r.when}" is not an exact day` : 'No day given'}, asked by {r.from}</p>
+                      {r.to && !unsettled.has(r.id) && <button className="block mt-1 text-[15px] underline underline-offset-4 decoration-line hover:decoration-ink cursor-pointer" onClick={() => copy(sayLink(location.origin + location.pathname, { text: `${r.what}${r.day ? `, by ${dayName(r.day)}${r.suggested ? ' (a suggestion)' : ''}` : ''}`, from: r.from, to: r.to }), 'Link copied', `Send it to ${r.to}. They say it back in their own words.`)}>Copy a link for {r.to} to say it back</button>}
                       <details className="mt-1 text-[15px]">
                         <summary className="cursor-pointer text-ink-3">Exact words, and fixes</summary>
                         <p className="mt-2 text-ink-2 break-words">"{r.quote}" <span className="text-ink-3">{r.source}</span></p>

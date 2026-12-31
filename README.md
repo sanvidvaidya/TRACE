@@ -33,6 +33,8 @@ Every one of those numbers is checked by a test in [`frontend/src/lib/engine.tes
 
 **Then see who wants what.** On the same page, "Who wants what" takes several meetings, chats or emails and shows where requests collide: different people wanting different things from one person on one day, two versions of the same thing, and requests nobody explained. It writes the question to send back, and never picks a winner. A made-up week opens with one press and uses no AI.
 
+**Then chase what is loose.** The same page lists requests nobody answered and days that moved, with who may still have the old one. It shows what a person already has before you ask for one more thing. "Say it back" makes a link where somebody writes what they understood in their own words. "Who decided that?" searches the plan for a decision and shows the exact words behind it.
+
 Your plan stays in your browser unless you press **Review with AI**, which sends the requirement text to Cloudflare's AI service. A transcript stays there too, until you tick the consent box and press **Read this meeting** or **Find the clashes**, which sends the names and words to the same service.
 
 ---
@@ -66,6 +68,8 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 
 **Clashes.** The model only reads: who for, what, and the words used for the day. The asker comes from the transcript, and each quote is checked against it. Dates and collisions are worked out by plain rules in [`clashes.ts`](frontend/src/lib/clashes.ts). In a test on ten made-up weeks written with known answers, it found all 25 requests and all 11 clashes with no false ones, after two fixes made using five of those weeks. Real conversations are messier, so expect mistakes: every name and day can be corrected.
 
+**Following up.** Silence, moved days, free days, say-it-back and the decision search use plain rules and no AI: [`followUps.ts`](frontend/src/lib/followUps.ts), [`sayBack.ts`](frontend/src/lib/sayBack.ts) and [`remember.ts`](frontend/src/lib/remember.ts). A say-it-back link holds its words after the `#`, which browsers do not send to a server. Anyone with the link can read them, and TRACE does not check who wrote them.
+
 **Analytics.** The site can count a fixed list of anonymous events, such as "a plan was imported". No plan text, cookies or IP addresses are stored. That counting is switched off right now. The full list is in [`events.ts`](frontend/src/lib/events.ts), and [docs/ANALYTICS.md](docs/ANALYTICS.md) shows how to read the numbers.
 
 **Drift checks in CI.** On each pull request and each push to main, a small Python script, [`trace_drift.py`](trace_drift.py), compares the changed files with an approved architecture profile. It fails the build when an important file changes without a change to its tests. It is not part of the website.
@@ -77,6 +81,9 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 - The score does not use AI. Its rules are keyword patterns, so they can miss vague phrasing and contradictions they were not written for. The optional AI review can catch more, but it can be wrong.
 - The meeting reader finds what an AI noticed. The checks prove a quote was said, not that the AI understood it, and a decision it missed is not shown.
 - The clash finder does not know how long work takes. Two requests on one day may be easy, so it asks which comes first and does not call it impossible. Days it suggests are marked as suggestions.
+- "Nobody answered" means the person said nothing afterwards in that conversation. They may have answered elsewhere, and speaking is not the same as agreeing.
+- Say it back points out missing days and numbers. It cannot judge whether two sentences mean the same thing.
+- The decision search matches words, not meaning, and only covers what was put in the plan.
 - It checks how a plan is written, not whether the idea makes sense. A silly but precise plan can still be Ready.
 - It does not run your tests. On the site you record test results by hand.
 - It does not watch live traffic.

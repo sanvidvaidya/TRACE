@@ -6,6 +6,8 @@ import {
 } from '../lib/meeting';
 import { SAMPLE_ANSWER, SAMPLE_TRANSCRIPT } from '../lib/sampleMeeting';
 import { track } from '../lib/events';
+import { sayLink } from '../lib/sayBack';
+import { copy } from './CopyNote';
 import { KIND_SAYS, MeetingThreads, people } from './MeetingThreads';
 import { FileText, Minus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -291,6 +293,11 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
                 <pre className="mt-3 p-4 bg-sheet border border-rule font-sans text-[15px] leading-relaxed whitespace-pre-wrap">{note}</pre>
                 <button className={`${QUIET} mt-3`} onClick={() => navigator.clipboard.writeText(note).then(() => toast.success('Note copied'), () => toast.error('Your browser blocked copying. Select the text instead.'))}>Copy the note</button>
               </> : <p className="mt-3 text-[15px] text-ink-2">Everyone showed they understood this one, so there is nothing to send.</p>}
+              {current && <div className="mt-6">
+                <h3 className="text-lg font-semibold">Ask somebody to say it back</h3>
+                <p className="text-[15px] text-ink-2 mt-1">Copy their link. They read the decision, then write what they understood.</p>
+                <div className="flex flex-wrap gap-2 mt-3">{names.filter((n) => n !== current.who).map((n) => <button key={n} className={QUIET} onClick={() => copy(sayLink(location.origin + location.pathname, { text: current.text, from: current.who, to: n }), 'Link copied', `Send it to ${n}.`)}>{n}</button>)}</div>
+              </div>}
             </section>
             <section aria-labelledby="tasks">
               <h2 id="tasks" className="text-xl font-bold">Nobody took this on</h2>

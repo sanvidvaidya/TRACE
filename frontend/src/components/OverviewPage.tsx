@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot } from '../types/trace';
 import { SpatialMode } from './TraceHeader';
 import { OpeningStory } from './OpeningStory';
-import { ReadyScene, SpreadScene } from './ScrollScenes';
+import { ReadyScene, SpreadScene, TuesdayScene } from './ScrollScenes';
 import { TraceMark } from './TraceMark';
 import { MarkedPlan, PlanActions } from './MarkedPlan';
 import { PlanPicture } from './PlanPicture';
@@ -19,6 +19,7 @@ interface Props extends PlanActions {
   focus: { id?: string };
   onSelectMode: (m: SpatialMode) => void;
   onOpenIngest: () => void;
+  onOpenWeek: () => void;
   onPastePlan: (text: string) => string | null;
   onFix: (f: NextFix) => void;
   onDownload: () => void;
@@ -42,7 +43,7 @@ const SpreadArt = () => (
   </svg>
 );
 
-export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, history, focus, onSelectMode, onOpenIngest, onPastePlan, onFix, onDownload, isSample, isSaved, ...planActions }) => {
+export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, history, focus, onSelectMode, onOpenIngest, onOpenWeek, onPastePlan, onFix, onDownload, isSample, isSaved, ...planActions }) => {
   // Only for someone new to the page. Decided once, so the page never jumps while they are working on the plan.
   const [firstVisit] = useState(history.length <= 1 && !focus.id);
   const story = firstVisit && isSample;
@@ -78,6 +79,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
         <button onClick={() => document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className={MAIN}>See a plan marked up</button>
         <button onClick={openPaste} className={QUIET}>Paste your own</button>
       </>} />}
+      {story && <TuesdayScene action={<button onClick={onOpenWeek} className={MAIN}>Settle this week yourself</button>} />}
       <div className="space-y-8">
         {story ? (
           <div className="max-w-2xl">
@@ -170,6 +172,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
           <ul className="text-[15px] text-ink-2 space-y-2 leading-relaxed list-disc pl-5 marker:text-line">
             <li>Reads plain-English requirements, OpenAPI, Docker Compose, Kubernetes and Terraform files into one typed graph, in the browser.</li>
             <li>Flags vague wording, missing acceptance criteria, missing owners and contradicting requirements, using fixed rules you can read. An optional AI review gives a second opinion.</li>
+            <li>Reads meetings and chats, then shows who understood something else, whose requests collide, what nobody answered and which days moved. An AI finds the requests; fixed rules do the rest.</li>
             <li>Traces failures through the graph with a breadth-first search that respects which way each link points.</li>
             <li>Scores readiness across 8 weighted checks and applies 7 hard blocking rules, showing every item that passed or failed.</li>
             <li>In the repo, a Python check runs in CI and fails the build when a mapped file changes without its tests.</li>
@@ -194,6 +197,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
         <p className="text-[15px] text-ink-2 leading-relaxed">
           I'm Sanvid. I work in product marketing and I'm moving into product management. On launches I kept seeing the same thing: a plan that looked fine in a review,
           then a slip because one requirement meant two different things to two teams, or because nobody knew a feature depended on a data feed that wasn't ready.
+          At a company I worked for, engineers got vague requests from the product head, the CEO and the CTO, sometimes all for the same day. So they half-finished all three.
           TRACE is my attempt to make those gaps visible early. I built it with AI coding tools. My part was deciding what it should check, how it should score,
           and how to prove each claim. It's a prototype and I'm still changing it.
         </p>

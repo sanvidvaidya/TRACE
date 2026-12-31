@@ -18,6 +18,10 @@ export interface Request {
   unclear: string;
   /** The day is TRACE's suggestion, not something anybody agreed to. */
   suggested?: boolean;
+  /** What was answered when a clash about the wording was settled, after the quote. */
+  settled?: string;
+  /** The day this person gave before they changed it. */
+  before?: { day: string; quote: string; source: string; line: number };
 }
 export interface Difference { about: string; versions: { id: number; says: string }[] }
 export type Clash = { key: string; ids: number[] } & (
@@ -29,10 +33,10 @@ export const MAX_TALKS = 10;
 
 /* ---------------- days ---------------- */
 
-const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+export const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+export const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const NTH = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth', 'seventeenth', 'eighteenth', 'nineteenth', 'twentieth', 'twenty-first', 'twenty-second', 'twenty-third', 'twenty-fourth', 'twenty-fifth', 'twenty-sixth', 'twenty-seventh', 'twenty-eighth', 'twenty-ninth', 'thirtieth', 'thirty-first'];
-const COUNT = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+export const COUNT = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const MONTH = `(${MONTHS.map((m) => (m.length > 4 ? `${m.slice(0, 3)}(?:${m.slice(3)})?` : m)).join('|')})`;
 
 const date = (day: string) => new Date(`${day}T00:00:00Z`);
@@ -150,7 +154,10 @@ export function cleanRequests(entries: unknown, talks: Talk[], cut = false): Fou
     if (same < 0) { requests.push(next); continue; }
     const old = requests[same];
     const order = (i: number) => `${talks[lines[i].talk].said} ${String(i).padStart(6, '0')}`;
-    if (day && (!old.day || order(line) > order(old.line))) requests[same] = next;
+    const later = order(line) > order(old.line);
+    const [now, then] = day && (!old.day || later) ? [next, old] : [old, next];
+    const before = then.day && then.day !== now.day ? { day: then.day, quote: then.quote, source: then.source, line: then.line } : now.before ?? then.before;
+    requests[same] = { ...now, ...(before ? { before } : {}) };
   }
 
   const differs = list.flatMap((e): Difference[] => {
@@ -180,6 +187,13 @@ export function clashesIn(requests: Request[], differs: Difference[]): Clash[] {
   return [...full, ...versions, ...unclear];
 }
 
+/** The first working day after this one, or from it, with nothing on it. */
+export function nextFree(requests: Request[], who: string, day: string, from = false): string {
+  let next = from ? day : plus(day, 1);
+  while ([0, 6].includes(weekday(next)) || requests.some((r) => r.to === who && r.day === next)) next = plus(next, 1);
+  return next;
+}
+
 /** Answers by clash key: the id that comes first, the version that is right, or what the unclear word means. */
 export type Answers = Record<string, string>;
 
@@ -192,11 +206,10 @@ export function applied(requests: Request[], clashes: Clash[], answers: Answers)
       let next = c.day;
       for (const id of c.ids) {
         if (String(id) === answer) continue;
-        do next = plus(next, 1); while ([0, 6].includes(weekday(next)) || out.some((r) => r.to === c.who && r.day === next));
-        const day = next;
+        const day = next = nextFree(out, c.who, next);
         out = out.map((r) => (r.id === id ? { ...r, day, suggested: true } : r));
       }
-    } else out = out.map((r) => (c.ids.includes(r.id) ? { ...r, what: `${r.what}: ${answer}`, unclear: c.kind === 'unclear' ? '' : r.unclear } : r));
+    } else out = out.map((r) => (c.ids.includes(r.id) ? { ...r, what: `${r.what}: ${answer}`, settled: answer, unclear: c.kind === 'unclear' ? '' : r.unclear } : r));
   }
   return out;
 }
@@ -217,12 +230,12 @@ export function noteForClash(c: Clash, requests: Request[]): string {
   const to = and(askers(c, requests));
   if (c.kind === 'day') return [`${to}: ${c.who} has ${mine.length} requests for ${dayName(c.day)}.`, ...mine.map((r) => `- ${r.what} (${r.from}: "${r.quote}")`), 'Which one comes first? And when do you need the others?'].join('\n');
   if (c.kind === 'versions') return [`${to}: there are different versions of this: ${c.about}.`, ...mine.map((r) => `- ${r.to || 'The room'} was told: ${c.versions.find((v) => v.id === r.id)!.says} (${r.from}: "${r.quote}")`), 'Which version is right?'].join('\n');
-  return `${to}: you said "${mine[0].quote}". What should be different when it is done? "${c.word}" could mean several things.`;
+  return `${to}: you said "${mine[0].quote}"\nWhat should be different when it is done? "${c.word}" could mean several things.`;
 }
 
 /** So a request can join the plan the same way a meeting decision does. */
 export const asDecision = (r: Request): Decision => ({
-  id: r.id, line: r.line, at: r.at, who: r.from, quote: r.quote, answers: [], owner: r.to,
+  id: r.id, line: r.line, at: r.at, who: r.from, quote: r.quote, answers: [], owner: r.to, source: r.source, settled: r.settled,
   text: `${r.to || 'Somebody'} must deliver: ${r.what}${r.day ? `, by ${dayName(r.day)}${r.suggested ? ' (suggested date)' : ''}` : ''}.`,
 });
 

@@ -13,7 +13,7 @@ export interface Transcript { turns: Turn[]; people: Person[] }
 
 export type Kind = 'same' | 'question' | 'none' | 'different';
 export interface Answer { who: string; line: number; kind: Exclude<Kind, 'none'>; quote: string; heard: string }
-export interface Decision { id: number; line: number; at: number | null; who: string; quote: string; text: string; answers: Answer[]; owner?: string }
+export interface Decision { id: number; line: number; at: number | null; who: string; quote: string; text: string; answers: Answer[]; owner?: string; source?: string; settled?: string }
 export interface Task { line: number; who: string; quote: string; text: string }
 export interface Meeting {
   decisions: Decision[];
@@ -134,19 +134,39 @@ export function isTurn(v: any): v is Turn {
 const flat = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim().replace(/^["'“”]+|["'“”.]+$/g, '');
 const wordsOf = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+const MAX_QUOTE = 240;
+/** The whole sentence around the words from `a` to `b`. Speech without full stops is cut near them instead. */
+function sentenceAround(said: string, a: number, b: number): string {
+  const stops = [0, ...[...said.matchAll(/[.!?]+\s+/g)].map((m) => m.index + m[0].length), said.length];
+  let from = Math.max(...stops.filter((s) => s <= a));
+  let to = Math.min(...stops.filter((s) => s >= b));
+  if (to - from <= MAX_QUOTE) return said.slice(from, to).trim().replace(/(?<!\.)\.$/, '');
+  const spare = Math.max(0, Math.floor((MAX_QUOTE - (b - a)) / 2));
+  const cutFrom = a - spare > from;
+  const cutTo = b + spare < to;
+  if (cutFrom) from = Math.min(a, said.indexOf(' ', a - spare) + 1);
+  if (cutTo) to = Math.max(b, said.lastIndexOf(' ', b + spare));
+  return `${cutFrom ? '... ' : ''}${said.slice(from, to).trim()}${cutTo ? ' ...' : ''}`;
+}
+
 /**
- * The words that were really said. The AI sometimes shortens a quote, so when nearly every word of it,
- * and every number, is in what the person said, their own sentence is shown instead. Otherwise null.
+ * The whole sentence that was really said, so a reader sees the proof and not a fragment. The AI sometimes
+ * shortens a quote, so it is enough that nearly every word of it, and every number, was said. Otherwise null.
  */
 export function realQuote(quote: string, said: string): string | null {
   const q = flat(quote);
   if (!q) return null;
+  // Lowercase and straight quotes keep every letter in its place, so positions match the original.
+  const at = said.toLowerCase().replace(/[‘’]/g, "'").indexOf(q);
+  if (at >= 0 && said.toLowerCase().length === said.length) return sentenceAround(said, at, at + q.length);
   if (flat(said).includes(q)) return quote.trim();
   const words = wordsOf(quote);
   const missing = (text: string) => { const has = new Set(wordsOf(text)); return words.filter((w) => !has.has(w)); };
   const gone = missing(said);
   if (words.length < 3 || gone.length > words.length / 4 || gone.some((w) => /\d/.test(w))) return null;
-  return said.split(/(?<=[.!?])\s+/).reduce((best, s) => (missing(s).length < missing(best).length ? s : best));
+  const best = said.split(/(?<=[.!?])\s+/).reduce((b, s) => (missing(s).length < missing(b).length ? s : b));
+  const start = said.indexOf(best);
+  return best.length > MAX_QUOTE ? `${best.slice(0, best.lastIndexOf(' ', MAX_QUOTE))} ...` : sentenceAround(said, start, start + best.length);
 }
 
 /** "Mm-hm" shows somebody is listening, not what they understood. */
@@ -197,7 +217,7 @@ export function cleanMeeting(entries: unknown, turns: Turn[], cut = false): Omit
     if (!d || !kind || !isText(e.who) || e.who === d.who || !isText(e.quote) || (kind !== 'same' && !isText(e.heard))) { dropped++; continue; }
     const theirs = (i: number) => i > d.line && turns[i].who === e.who;
     const at = find(e.line, e.quote, theirs);
-    if (!at || (kind === 'same' && NOISE.test(at.quote))) { dropped++; continue; }
+    if (!at || (kind === 'same' && (NOISE.test(e.quote) || NOISE.test(at.quote)))) { dropped++; continue; }
     const { line, quote } = at;
     const answer: Answer = { who: e.who, line, kind, quote, heard: kind === 'same' ? '' : e.heard.trim().slice(0, 80) };
     // The last thing somebody said counts: people correct themselves.
@@ -251,7 +271,7 @@ export function noteFor(d: Decision, everyone: string[]): string {
 
 /** The requirement a decision became, if it is still in the plan. */
 export const requirementFor = (nodes: TraceNode[], d: Decision) =>
-  nodes.find((n) => n.node_type === 'REQUIREMENT' && n.metadata?.meeting_line === d.line && n.raw_source_text === d.quote);
+  nodes.find((n) => n.node_type === 'REQUIREMENT' && n.metadata?.meeting_line === d.line && !!n.raw_source_text && d.quote.includes(n.raw_source_text)); // Plans saved earlier hold a shorter quote.
 
 export function toImport(decisions: Decision[], title: string): ImportResult {
   const nodes: TraceNode[] = decisions.map((d, i) => ({
@@ -262,11 +282,11 @@ export function toImport(decisions: Decision[], title: string): ImportResult {
     epistemic_status: 'SOURCE_FACT',
     validation_status: 'VALIDATED_BY_HUMAN',
     confidence: 1,
-    metadata: { auto_title: true, meeting_line: d.line },
+    metadata: { auto_title: true, meeting_line: d.line, ...(d.settled ? { settled: d.settled } : {}) },
     acceptance_criteria: [],
     priority: /\bmust\b|\bshall\b/i.test(d.text) ? 'HIGH' : 'MEDIUM',
     owner: d.owner || null,
-    source_reference: ['Meeting', clock(d.at), d.who].filter(Boolean).join(', '),
+    source_reference: [d.source || 'Meeting', clock(d.at), d.who].filter(Boolean).join(', '),
     raw_source_text: d.quote,
   }));
   return { kind: 'requirements', title, nodes, edges: [], warnings: [] };

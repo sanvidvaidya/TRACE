@@ -72,6 +72,9 @@
 }
 @media (max-width: 639px) { .story-stage { padding-bottom: 76px; } }
 
+/* A request lands on its day. */
+@media (prefers-reduced-motion: no-preference) { .land { animation: land 0.45s cubic-bezier(0.22, 1, 0.36, 1); } @keyframes land { from { opacity: 0; transform: translateY(-28px); } } }
+
 /* The map turns from lying down to facing you. --p is how far the page has scrolled through the scene. */
 .tilt { perspective: 1500px; pointer-events: none; --flat: min(1, var(--p, 1) / 0.34); --lie: calc(1 - var(--flat)); }
 .tilt > div { transform: rotateX(calc(var(--lie) * 56deg)) rotateZ(calc(var(--lie) * -24deg)) scale(calc(1 - var(--lie) * 0.24)); box-shadow: 0 calc(var(--lie) * 50px) calc(var(--lie) * 60px) rgb(22 33 58 / 0.16); }

@@ -12,6 +12,7 @@ import { TraceHeader, SpatialMode } from './components/TraceHeader';
 import { OverviewPage } from './components/OverviewPage';
 import { ClashPage } from './components/ClashPage';
 import { MeetingPage } from './components/MeetingPage';
+import { MemoryPage } from './components/MemoryPage';
 import { SystemsCanvasMode } from './components/modes/SystemsCanvasMode';
 import { BlastRadiusMode } from './components/modes/BlastRadiusMode';
 import { ExecutiveCertificationMode, Tab } from './components/modes/ExecutiveCertificationMode';
@@ -38,7 +39,8 @@ export const App: React.FC = () => {
   const [simulatedFailures, setSimulatedFailures] = useState<Set<string>>(new Set());
   const [isIngestOpen, setIsIngestOpen] = useState(false);
   const [focus, setFocus] = useState<{ id?: string; tab?: Tab }>({});
-  const [clashView, setClashView] = useState(false);
+  const [meetingView, setMeetingView] = useState<'heard' | 'wants' | 'decided'>('heard');
+  const [openWeek, setOpenWeek] = useState(0);
   const [meetingText, setMeetingText] = useState<{ text: string } | null>(null);
   const [aiFindings, setAiFindings] = useState<AiFinding[] | null>(null);
   const [isSaved, setIsSaved] = useState(true);
@@ -222,7 +224,7 @@ export const App: React.FC = () => {
 
   /** A transcript was pasted where a plan belongs. */
   const openMeeting = (text: string) => {
-    setClashView(false);
+    setMeetingView('heard');
     setMeetingText({ text }); // A new object, so the same text pasted twice opens twice.
     setIsIngestOpen(false);
     goTo('MEETING');
@@ -289,6 +291,7 @@ export const App: React.FC = () => {
             projectTitle={projectTitle}
             onSelectMode={goTo}
             onOpenIngest={openIngest}
+            onOpenWeek={() => { setMeetingView('wants'); setOpenWeek(openWeek + 1); goTo('MEETING'); }}
             onPastePlan={handlePastePlan}
             onFix={handleFix}
             onDownload={handleDownload}
@@ -308,13 +311,14 @@ export const App: React.FC = () => {
 
         {/* Kept while another page is open, so going to look at the plan does not lose the meeting. */}
         <div hidden={activeMode !== 'MEETING'}>
-          <div className="max-w-6xl mx-auto pt-5 flex gap-2" role="group" aria-label="What to look for">
-            {([[false, 'Who heard what'], [true, 'Who wants what']] as const).map(([view, label]) => (
-              <button key={label} onClick={() => setClashView(view)} aria-pressed={clashView === view} className={`px-3.5 py-2 rounded-sm border text-[15px] font-medium cursor-pointer ${clashView === view ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{label}</button>
+          <div className="max-w-6xl mx-auto pt-5 flex flex-wrap gap-2" role="group" aria-label="What to look for">
+            {([['heard', 'Who heard what'], ['wants', 'Who wants what'], ['decided', 'Who decided that?']] as const).map(([view, label]) => (
+              <button key={label} onClick={() => setMeetingView(view)} aria-pressed={meetingView === view} className={`px-3.5 py-2 rounded-sm border text-[15px] font-medium cursor-pointer ${meetingView === view ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{label}</button>
             ))}
           </div>
-          <div hidden={clashView}><MeetingPage incoming={meetingText} nodes={nodes} onAdd={handleAddDecisions} onRemove={handleDeleteRequirement} onOpenPlan={() => goTo('LANDING')} /></div>
-          <div hidden={!clashView}><ClashPage nodes={nodes} onAdd={handleAddDecisions} onOpenPlan={() => goTo('LANDING')} /></div>
+          <div hidden={meetingView !== 'heard'}><MeetingPage incoming={meetingText} nodes={nodes} onAdd={handleAddDecisions} onRemove={handleDeleteRequirement} onOpenPlan={() => goTo('LANDING')} /></div>
+          <div hidden={meetingView !== 'wants'}><ClashPage nodes={nodes} onAdd={handleAddDecisions} onOpenPlan={() => goTo('LANDING')} openWeek={openWeek} /></div>
+          {meetingView === 'decided' && <MemoryPage nodes={nodes} before={originals(history, projectTitle)} title={projectTitle} onOpen={(id) => { goTo('LANDING'); setFocus({ id }); }} />}
         </div>
 
         {activeMode === 'CANVAS' && (

@@ -1,6 +1,9 @@
 import React, { useRef, useState } from 'react';
 import { INITIAL_EDGES, INITIAL_NODES } from '../data/phoenixData';
 import { outage, road } from '../lib/showcase';
+import { applied, clashesIn, cleanRequests, dayName, week } from '../lib/clashes';
+import { initials, parseTranscript } from '../lib/meeting';
+import { SAMPLE_REQUESTS, SAMPLE_TALKS } from '../lib/sampleClashes';
 import { useScrollThrough } from '../lib/useScrollThrough';
 import { GraphView } from './GraphView';
 import { ScoreBar } from './ScoreBar';
@@ -69,6 +72,59 @@ export const ReadyScene: React.FC<{ action: React.ReactNode }> = ({ action }) =>
         <div className="bar-only" inert aria-hidden="true"><ScoreBar readiness={now} onPick={none} /></div>
         <p className="sr-only">Settling the wording and passing the tests takes the sample plan from {results[0].total_score.toFixed(1)}, blocked, to {results[2].total_score.toFixed(1)}, ready to launch.</p>
         <div>{action}<p className="text-sm text-ink-3 mt-3">The made-up sample plan, scored by the same rules as yours.</p></div>
+      </div>
+    </section>
+  );
+};
+
+/** The made-up week from the Meeting page, read by the same rules. */
+const theWeek = () => {
+  const { requests, differs } = cleanRequests(SAMPLE_REQUESTS, SAMPLE_TALKS.map((t) => ({ ...t, turns: parseTranscript(t.text, 1).turns })));
+  const clashes = clashesIn(requests, differs);
+  const clash = clashes.find((c) => c.kind === 'day')!;
+  const pick = (list: typeof requests) => list.filter((r) => clash.ids.includes(r.id));
+  return { who: requests.find((r) => r.id === clash.ids[0])!.to, day: requests.find((r) => r.id === clash.ids[0])!.day!, before: pick(requests), after: pick(applied(requests, clashes, { [clash.key]: String(clash.ids[0]) })) };
+};
+
+/** One request, then three on the same day, then one question that sorts them out. */
+export const TuesdayScene: React.FC<{ action: React.ReactNode }> = ({ action }) => {
+  const outer = useRef<HTMLElement>(null);
+  const [w] = useState(theWeek);
+  const [step, setStep] = useState(0);
+  useScrollThrough(outer, (at) => setStep(at === null ? 1 : at > 0.62 ? 2 : at > 0.24 ? 1 : 0));
+  const says = [
+    [`${w.before[0].from} wants something from ${w.who} on Tuesday`, 'One clear request. Nothing wrong so far.'],
+    ['Then two more people want Tuesday too', `None of them knows about the others. ${w.who} can do three things badly, or guess whose matters most.`],
+    ['One question, asked in time', 'TRACE reads the meetings and chats, finds the clash and writes the message to all three. Dashed cards are days it suggests, until they agree.'],
+  ][step];
+  const cards = step === 2 ? w.after : w.before.slice(0, step === 0 ? 1 : 3);
+  return (
+    <section ref={outer} className="story" aria-labelledby="tuesday">
+      <div className="story-stage">
+        <div>
+          <h2 id="tuesday" className={HEAD}>{says[0]}</h2>
+          <p className={`${TEXT} min-h-[4.9em] sm:min-h-[3.3em]`}>{says[1]}</p>
+        </div>
+        <ol className="grid sm:grid-cols-5 gap-1.5 sm:gap-3">
+          {week(w.day, []).map((day) => {
+            const here = cards.filter((r) => r.day === day);
+            const bad = here.length > 1;
+            return (
+              <li key={day} className={`rounded-md border-2 p-2 sm:p-3 flex sm:block items-center gap-3 sm:min-h-72 transition-colors duration-300 ${bad ? 'bg-red-wash border-red' : 'bg-sheet border-rule'}`}>
+                <p className="w-12 sm:w-auto shrink-0 text-[15px] font-semibold">{dayName(day, 'short').split(' ')[0]}</p>
+                <div className="flex sm:block flex-1 min-w-0 gap-1.5 sm:space-y-2 sm:mt-2">
+                  {here.map((r) => (
+                    <div key={r.id} className={`land flex-1 min-w-0 bg-sheet border-2 rounded-sm px-2 py-1.5 sm:p-2.5 ${bad ? 'border-red' : r.suggested ? 'border-dashed border-ink-3' : 'border-ok'}`}>
+                      <p className="hidden sm:flex items-center gap-2 text-[15px]"><span aria-hidden="true" className="w-7 h-7 rounded-full bg-ink text-sheet text-xs font-semibold flex items-center justify-center">{initials(r.from)}</span>{r.from}</p>
+                      <p className="font-copy text-[15px] sm:text-lg leading-tight sm:mt-1.5">{r.what}</p>
+                    </div>
+                  ))}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <div>{action}<p className="text-sm text-ink-3 mt-3">A made-up team.</p></div>
       </div>
     </section>
   );
