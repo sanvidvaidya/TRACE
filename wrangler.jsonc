@@ -9,7 +9,7 @@
     "run_worker_first": ["/api/*"]
   },
   // Branch builds need this block. Left empty so public preview links have no AI review to spend the allowance on.
-  "previews": {},
+  "previews": { "ai": { "binding": "AI" }, "vars": { "AI_UNTIL": "1798737219126" } },
   // Optional AI review. Uses the Workers AI daily allowance.
   "ai": { "binding": "AI" },
   // Shares the daily allowance out: see frontend/src/worker/budget.ts.

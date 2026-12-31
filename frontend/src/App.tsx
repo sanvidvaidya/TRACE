@@ -12,6 +12,7 @@ import { TraceHeader, SpatialMode } from './components/TraceHeader';
 import { OverviewPage } from './components/OverviewPage';
 import { ClashPage } from './components/ClashPage';
 import { MeetingPage } from './components/MeetingPage';
+import { PlainPage } from './components/PlainPage';
 import { MemoryPage } from './components/MemoryPage';
 import { SystemsCanvasMode } from './components/modes/SystemsCanvasMode';
 import { BlastRadiusMode } from './components/modes/BlastRadiusMode';
@@ -39,7 +40,7 @@ export const App: React.FC = () => {
   const [simulatedFailures, setSimulatedFailures] = useState<Set<string>>(new Set());
   const [isIngestOpen, setIsIngestOpen] = useState(false);
   const [focus, setFocus] = useState<{ id?: string; tab?: Tab }>({});
-  const [meetingView, setMeetingView] = useState<'heard' | 'wants' | 'decided'>('heard');
+  const [meetingView, setMeetingView] = useState<'heard' | 'wants' | 'decided' | 'plain'>('heard');
   const [openWeek, setOpenWeek] = useState(0);
   const [meetingText, setMeetingText] = useState<{ text: string } | null>(null);
   const [aiFindings, setAiFindings] = useState<AiFinding[] | null>(null);
@@ -312,12 +313,13 @@ export const App: React.FC = () => {
         {/* Kept while another page is open, so going to look at the plan does not lose the meeting. */}
         <div hidden={activeMode !== 'MEETING'}>
           <div className="max-w-6xl mx-auto pt-5 flex flex-wrap gap-2" role="group" aria-label="What to look for">
-            {([['heard', 'Who heard what'], ['wants', 'Who wants what'], ['decided', 'Who decided that?']] as const).map(([view, label]) => (
+            {([['heard', 'Who heard what'], ['wants', 'Who wants what'], ['decided', 'Who decided that?'], ['plain', 'In plain words']] as const).map(([view, label]) => (
               <button key={label} onClick={() => setMeetingView(view)} aria-pressed={meetingView === view} className={`px-3.5 py-2 rounded-sm border text-[15px] font-medium cursor-pointer ${meetingView === view ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{label}</button>
             ))}
           </div>
           <div hidden={meetingView !== 'heard'}><MeetingPage incoming={meetingText} nodes={nodes} onAdd={handleAddDecisions} onRemove={handleDeleteRequirement} onOpenPlan={() => goTo('LANDING')} /></div>
           <div hidden={meetingView !== 'wants'}><ClashPage nodes={nodes} onAdd={handleAddDecisions} onOpenPlan={() => goTo('LANDING')} openWeek={openWeek} /></div>
+          <div hidden={meetingView !== 'plain'}><PlainPage /></div>
           {meetingView === 'decided' && <MemoryPage nodes={nodes} before={originals(history, projectTitle)} title={projectTitle} onOpen={(id) => { goTo('LANDING'); setFocus({ id }); }} />}
         </div>
 

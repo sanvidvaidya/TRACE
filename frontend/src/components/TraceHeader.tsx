@@ -16,7 +16,7 @@ interface TraceHeaderProps {
 
 export const NAV_ITEMS: Array<{ id: SpatialMode; label: string; icon: React.ElementType }> = [
   { id: 'LANDING', label: 'Plan', icon: FileText },
-  { id: 'MEETING', label: 'Meeting', icon: Users },
+  { id: 'MEETING', label: 'Notes', icon: Users },
   { id: 'CANVAS', label: 'Map', icon: Network },
   { id: 'BLAST_RADIUS', label: 'Impact', icon: Zap },
   { id: 'CERTIFICATION', label: 'Launch', icon: ClipboardCheck },
