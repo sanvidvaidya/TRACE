@@ -132,6 +132,23 @@ export function isTurn(v: any): v is Turn {
 /* ---------------- checking the AI ---------------- */
 
 const flat = (s: string) => s.toLowerCase().replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim().replace(/^["'“”]+|["'“”.]+$/g, '');
+const wordsOf = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/**
+ * The words that were really said. The AI sometimes shortens a quote, so when nearly every word of it,
+ * and every number, is in what the person said, their own sentence is shown instead. Otherwise null.
+ */
+function realQuote(quote: string, said: string): string | null {
+  const q = flat(quote);
+  if (!q) return null;
+  if (flat(said).includes(q)) return quote.trim();
+  const words = wordsOf(quote);
+  const missing = (text: string) => { const has = new Set(wordsOf(text)); return words.filter((w) => !has.has(w)); };
+  const gone = missing(said);
+  if (words.length < 3 || gone.length > words.length / 4 || gone.some((w) => /\d/.test(w))) return null;
+  return said.split(/(?<=[.!?])\s+/).reduce((best, s) => (missing(s).length < missing(best).length ? s : best));
+}
+
 const isText = (v: unknown): v is string => typeof v === 'string' && !!v.trim();
 
 /**
@@ -146,34 +163,40 @@ export function cleanMeeting(entries: unknown, turns: Turn[], cut = false): Omit
 
   /** The turn holding the quote: the one named, or a close neighbour when the model miscounts. */
   const find = (line: unknown, quote: string, ok: (i: number) => boolean) => {
-    if (typeof line !== 'number' || !Number.isInteger(line)) return -1;
-    const q = flat(quote);
-    return !q ? -1 : [0, -1, 1, -2, 2, -3, 3].map((d) => line - 1 + d).find((i) => turns[i] && ok(i) && flat(turns[i].text).includes(q)) ?? -1;
+    if (typeof line !== 'number' || !Number.isInteger(line)) return null;
+    for (const d of [0, -1, 1, -2, 2, -3, 3]) {
+      const i = line - 1 + d;
+      const real = turns[i] && ok(i) ? realQuote(quote, turns[i].text) : null;
+      if (real) return { line: i, quote: real };
+    }
+    return null;
   };
 
   for (const e of list) {
     if (e?.type !== 'decision') continue;
-    const line = isText(e.quote) && isText(e.text) ? find(e.line, e.quote, () => true) : -1;
-    if (line < 0 || decisions.has(e.id) || decisions.size >= MAX_DECISIONS) { dropped++; continue; }
-    decisions.set(e.id, { id: decisions.size + 1, line, at: turns[line].at, who: turns[line].who, quote: e.quote.trim(), text: e.text.trim().slice(0, 300), answers: [] });
+    const at = isText(e.quote) && isText(e.text) ? find(e.line, e.quote, () => true) : null;
+    if (!at || decisions.has(e.id) || decisions.size >= MAX_DECISIONS) { dropped++; continue; }
+    const { line, quote } = at;
+    decisions.set(e.id, { id: decisions.size + 1, line, at: turns[line].at, who: turns[line].who, quote, text: e.text.trim().slice(0, 300), answers: [] });
   }
 
   for (const e of list) {
     if (e?.type === 'decision') continue;
     if (e?.type === 'task') {
       if (isText(e.owner)) continue; // Somebody took it.
-      const line = isText(e.quote) && isText(e.text) ? find(e.line, e.quote, () => true) : -1;
-      if (line < 0) dropped++;
-      else tasks.push({ line, who: turns[line].who, quote: e.quote.trim(), text: e.text.trim().slice(0, 200) });
+      const at = isText(e.quote) && isText(e.text) ? find(e.line, e.quote, () => true) : null;
+      if (!at) dropped++;
+      else tasks.push({ ...at, who: turns[at.line].who, text: e.text.trim().slice(0, 200) });
       continue;
     }
     const d = decisions.get(e?.id);
     const kind = ({ agree: 'same', different: 'different', question: 'question' } as const)[e?.type as 'agree'];
     if (!d || !kind || !isText(e.who) || e.who === d.who || !isText(e.quote) || (kind !== 'same' && !isText(e.heard))) { dropped++; continue; }
     const theirs = (i: number) => i > d.line && turns[i].who === e.who;
-    const line = find(e.line, e.quote, theirs);
-    if (line < 0) { dropped++; continue; }
-    const answer: Answer = { who: e.who, line, kind, quote: e.quote.trim(), heard: kind === 'same' ? '' : e.heard.trim().slice(0, 80) };
+    const at = find(e.line, e.quote, theirs);
+    if (!at) { dropped++; continue; }
+    const { line, quote } = at;
+    const answer: Answer = { who: e.who, line, kind, quote, heard: kind === 'same' ? '' : e.heard.trim().slice(0, 80) };
     // The last thing somebody said counts: people correct themselves.
     const before = d.answers.findIndex((a) => a.who === e.who);
     if (before < 0) d.answers.push(answer);

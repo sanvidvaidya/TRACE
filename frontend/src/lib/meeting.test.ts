@@ -79,6 +79,14 @@ describe('checking what the AI said', () => {
   it('finds a quote when the line number is off by a little, but only from the same person', () => {
     expect(cleanMeeting([{ ...decision, line: 2 }, { ...tom, line: 4 }], TURNS).decisions[0].answers.map((a) => [a.who, a.line])).toEqual([['Tom', 1]]);
   });
+  it('shows the real sentence when the AI shortened a quote', () => {
+    const turns = [T('Priya', 'Ok. First thing, alerts. They have to go out within 24 hours of a score changing.'), T('Tom', 'Right so, um, we are building a live stream then.')];
+    const r = cleanMeeting([{ ...decision, quote: 'alerts within 24 hours' }, { ...tom, quote: 'building live stream' }], turns);
+    expect(r.decisions[0].quote).toBe('They have to go out within 24 hours of a score changing.');
+    expect(r.decisions[0].answers[0].quote).toBe('Right so, um, we are building a live stream then.');
+  });
+  it.each(['alerts within 48 hours', 'alerts hours', 'alerts every single working day'])('still drops a shortened quote that changes what was said: %s', (quote) =>
+    expect(cleanMeeting([{ ...decision, quote }], TURNS).decisions).toEqual([]));
   it('uses the last thing somebody said, so a person who corrects themselves got it', () => {
     const turns = [...TURNS, T('Tom', 'Ah, a day, not live. Understood.', 40)];
     expect(cleanMeeting([decision, { type: 'agree', id: 1, who: 'Tom', line: 7, quote: 'Understood' }, tom], turns).decisions[0].answers).toMatchObject([{ who: 'Tom', kind: 'same' }]);
