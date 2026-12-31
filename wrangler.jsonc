@@ -8,6 +8,8 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  // Branch builds need this block. Left empty so public preview links have no AI review to spend the allowance on.
+  "previews": {},
   // Optional AI review. Uses the Workers AI daily allowance.
   "ai": { "binding": "AI" },
   // Event counts are off until Analytics Engine is on for the account. See docs/ANALYTICS.md.
