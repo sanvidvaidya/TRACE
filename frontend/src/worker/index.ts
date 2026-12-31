@@ -268,6 +268,8 @@ function visitorKey(ip: string): string {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    const until = Number((env as any).AI_UNTIL);
+    if (until && Date.now() > until) env = { ...env, AI: undefined };
     const paths: Record<string, typeof review> = { '/api/review': review, '/api/meeting': meeting, '/api/requests': requests, '/api/plain': plain, '/api/reply': reply, '/api/photo': photo, '/api/event': event };
     const handler = Object.hasOwn(paths, url.pathname) ? paths[url.pathname] : null;
     if (!handler) return json({ error: 'Not found' }, 404);
