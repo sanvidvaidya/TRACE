@@ -149,6 +149,9 @@ function realQuote(quote: string, said: string): string | null {
   return said.split(/(?<=[.!?])\s+/).reduce((best, s) => (missing(s).length < missing(best).length ? s : best));
 }
 
+/** "Mm-hm" shows somebody is listening, not what they understood. */
+const NOISE = /^(?:(?:m+|m+h+m*|h+m+|uh|huh|um|ah|oh)\W*)+$/i;
+
 const isText = (v: unknown): v is string => typeof v === 'string' && !!v.trim();
 
 /**
@@ -194,7 +197,7 @@ export function cleanMeeting(entries: unknown, turns: Turn[], cut = false): Omit
     if (!d || !kind || !isText(e.who) || e.who === d.who || !isText(e.quote) || (kind !== 'same' && !isText(e.heard))) { dropped++; continue; }
     const theirs = (i: number) => i > d.line && turns[i].who === e.who;
     const at = find(e.line, e.quote, theirs);
-    if (!at) { dropped++; continue; }
+    if (!at || (kind === 'same' && NOISE.test(at.quote))) { dropped++; continue; }
     const { line, quote } = at;
     const answer: Answer = { who: e.who, line, kind, quote, heard: kind === 'same' ? '' : e.heard.trim().slice(0, 80) };
     // The last thing somebody said counts: people correct themselves.

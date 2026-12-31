@@ -87,6 +87,10 @@ describe('checking what the AI said', () => {
   });
   it.each(['alerts within 48 hours', 'alerts hours', 'alerts every single working day'])('still drops a shortened quote that changes what was said: %s', (quote) =>
     expect(cleanMeeting([{ ...decision, quote }], TURNS).decisions).toEqual([]));
+  it.each([['Mm-hm.', 0], ['Uh-huh, um.', 0], ['Hmm', 0], ['Yes.', 1], ['Mm, a day, fine.', 1]])('does not take a noise for a yes: %s', (text, n) => {
+    const r = cleanMeeting([decision, { type: 'agree', id: 1, who: 'Dana', line: 2, quote: text }], [TURNS[0], T('Dana', text)]);
+    expect(r.decisions[0].answers).toHaveLength(n);
+  });
   it('uses the last thing somebody said, so a person who corrects themselves got it', () => {
     const turns = [...TURNS, T('Tom', 'Ah, a day, not live. Understood.', 40)];
     expect(cleanMeeting([decision, { type: 'agree', id: 1, who: 'Tom', line: 7, quote: 'Understood' }, tom], turns).decisions[0].answers).toMatchObject([{ who: 'Tom', kind: 'same' }]);
