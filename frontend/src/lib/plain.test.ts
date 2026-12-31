@@ -72,8 +72,16 @@ describe('what got lost', () => {
     // "due" is two in Italian and "on" is ten in Turkish.
     expect(checkPlain('The payment is due on Monday.', 'Pay in 2 days and 10 hours, on Monday.', 'en').added).toEqual(['2', '10']);
   });
+  it.each([
+    ['Take 1.5 tablets a day.', 'Take 15 tablets a day.', 'en', ['1.5']], ['Pay $5.00.', 'Pay $500.', 'en', ['5.00']], ['Pay 1,284.50.', 'Pague 1.284,50.', 'es', []], ['Pay $5.00.', 'Pay $5.', 'en', []], ['Take 0.125 mg.', 'Take 125 mg.', 'en', ['0.125']],
+    ['Earn 1,00,000 rupees.', '1,00,000 रुपये कमाएँ।', 'hi', []], ['Come at 8:15.', 'Venez à 8 h 15.', 'fr', []], ['Come at 8:15.', '8点15分来。', 'zh', []], ['Come at 9:00.', 'Kommen Sie um 9 Uhr.', 'de', []],
+    ['Pay the rent on Monday.', 'Pay the rent money on Friday.', 'en', ['Monday']], ['Call us on Tuesday.', 'Llamar el jueves.', 'es', ['Tuesday']], ['Call on Tuesday.', 'Llame en marzo.', 'es', ['Tuesday']], ['Come in June.', 'Venez en juillet.', 'fr', ['June']], ['Pay on Tuesday.', 'Pay on Tue.', 'en', []],
+  ])('keeps numbers and days apart: %s / %s', (s, p, l, lost) => expect(checkPlain(s, p, l).lost).toEqual(lost));
+  it.each([
+    ['No food after midnight.', 'Eat food after midnight.', true], ['Take it without food.', 'Take it with food.', true], ['See No. 5.', 'See number 5.', false], ['No later than 5 May.', 'By 5 May.', false], ['There is no charge.', 'It is free.', false],
+  ])('a lost "no": %s / %s', (s, p, lost) => expect(checkPlain(s, p, 'en').lostNot).toBe(lost));
   it('says it in words', () => {
-    expect(warnings({ lost: ['9:30', 'Tuesday'], added: ['14'], lostNot: true })).toEqual(['The original says 9:30 and Tuesday, and this line may not.', 'This line says 14, and the original does not.', 'The original says not to do something, and this line may have lost that.']);
+    expect(warnings({ lost: ['9:30', 'Tuesday'], added: ['14'], lostNot: true })).toEqual(['The original says 9:30 and Tuesday, and this line may not.', 'This line says 14, and the original does not.', 'The original has a "not" or "no", and this line may have lost it.']);
     expect(warnings({ lost: [], added: [], lostNot: false })).toEqual([]);
   });
 });

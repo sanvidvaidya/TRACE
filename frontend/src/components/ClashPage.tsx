@@ -3,7 +3,7 @@ import { TraceNode } from '../types/trace';
 import { and, Decision, initials, MAX_BYTES, parseTranscript, requirementFor } from '../lib/meeting';
 import {
   Answers, applied, asDecision, askers, clashesIn, cleanRequests, dayName, Found, isDay, MAX_TALKS,
-  noteForClash, Request, requestClashes, saysClash, Talk, tooLong, week,
+  noteForClash, oneName, Request, requestClashes, saysClash, Talk, tooLong, week,
 } from '../lib/clashes';
 import { SAMPLE_REQUESTS, SAMPLE_TALKS } from '../lib/sampleClashes';
 import { noteAfter } from '../lib/followUps';
@@ -63,13 +63,17 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
     const { turns, people } = parseTranscript(d.text, 1);
     return { talk: { label: d.label.trim() || 'Conversation', said: d.said, turns } as Talk, people };
   };
+  const parseAll = (list: Omit<Draft, 'id'>[]) => {
+    const parsed = list.map(parse);
+    return oneName(parsed.map((p) => p.talk)).map((talk, i) => ({ talk, people: parsed[i].people.map((p, n, all) => ({ ...p, name: talk.turns[parsed[i].talk.turns.findIndex((t) => t.who === all[n].name)].who })) }));
+  };
   const show = (f: Found, parsed: ReturnType<typeof parse>[], sample: boolean) => {
     const roles = new Map(parsed.flatMap((p) => p.people.filter((x) => x.role).map((x) => [x.name, x.role] as const)));
     setFound({ ...f, roles, talks: parsed.map((p) => p.talk), sample, people: [...new Set([...parsed.flatMap((p) => p.people.map((x) => x.name)), ...f.requests.map((r) => r.to)])].filter(Boolean) });
     setRequests(f.requests); setAnswers({}); setAt(0); setMeaning('');
     requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' }));
   };
-  const openSample = () => { run.current++; setBusy(false); const parsed = SAMPLE_TALKS.map(parse); show(cleanRequests(SAMPLE_REQUESTS, parsed.map((p) => p.talk)), parsed, true); };
+  const openSample = () => { run.current++; setBusy(false); const parsed = parseAll(SAMPLE_TALKS); show(cleanRequests(SAMPLE_REQUESTS, parsed.map((p) => p.talk)), parsed, true); };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (openWeek) openSample(); }, [openWeek]);
@@ -87,11 +91,11 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
   const filled = drafts.filter((d) => d.text.trim());
   const read = async (e: React.FormEvent) => {
     e.preventDefault();
-    const parsed: ReturnType<typeof parse>[] = [];
     for (const d of filled) {
       if (!isDay(d.said)) return setProblem(`Choose the day "${d.label}" happened. "By Tuesday" depends on it.`);
-      try { parsed.push(parse(d)); } catch { return setProblem(`"${d.label}" does not say who is talking. Put a name and a colon before each line, like "Anita: I need the demo by Tuesday."`); }
+      try { parse(d); } catch { return setProblem(`"${d.label}" does not say who is talking. Put a name and a colon before each line, like "Anita: I need the demo by Tuesday."`); }
     }
+    const parsed = parseAll(filled);
     const talks = parsed.map((p) => p.talk);
     if (tooLong(talks, MAX_BYTES)) return setProblem('That is more than TRACE can read in one go, which is about an hour of talking in total. Take one out, or paste only the part that matters.');
     const mine = ++run.current;
@@ -132,7 +136,8 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
       // Undo belongs to this list, not to one opened since.
       toast('Removed from this list.', { action: { label: 'Undo', onClick: () => { if (mine === run.current) setRequests((old) => (old.some((x) => x.id === r.id) ? old : [...old, r].sort((a, b) => a.id - b.id))); } } });
     };
-    const waiting = after.filter((r) => !requirementFor(nodes, asDecision(r)));
+    const inPlan = (r: Request) => !!requirementFor(nodes, asDecision(r));
+    const waiting = after.filter((r) => !inPlan(r));
     const next = clashes.findIndex((c, i) => i !== index && !answers[c.key]);
     const says = clash && saysClash(clash, requests);
     const note = clash && (answer ? noteAfter(clash, requests, after, answer) : noteForClash(clash, requests));
@@ -217,7 +222,7 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
                 <button type="submit" disabled={!meaning.trim()} className={MAIN}>Save the answer</button>
               </form>}
               {answer && next >= 0 && <button onClick={() => go(next)} className={MAIN}>Next clash</button>}
-              {answer && <button onClick={undo} className={QUIET}>Undo</button>}
+              {answer && !after.some((r) => clash.ids.includes(r.id) && inPlan(r)) && <button onClick={undo} className={QUIET}>Undo</button>}
               {!answer && clashes.length > 1 && <button onClick={() => go((index + 1) % clashes.length)} className="px-2 py-2 text-[15px] underline underline-offset-2 cursor-pointer">Skip for now</button>}
             </div>
           </div>
@@ -244,11 +249,11 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
                       <details className="mt-1 text-[15px]">
                         <summary className="cursor-pointer text-ink-3">Exact words, and fixes</summary>
                         <p className="mt-2 text-ink-2 break-words">"{r.quote}" <span className="text-ink-3">{r.source}</span></p>
-                        <div className="flex flex-wrap gap-2 mt-2 items-end">
+                        {inPlan(r) ? <button onClick={onOpenPlan} className="mt-2 underline underline-offset-4 decoration-line hover:decoration-ink cursor-pointer">This is in the plan. Change it there.</button> : <div className="flex flex-wrap gap-2 mt-2 items-end">
                           <label className="flex-1 min-w-32 text-sm text-ink-3">For<select value={r.to} onChange={(e) => alter(r.id, { to: e.target.value })} className={FIELD}><option value="">Nobody named</option>{found.people.filter((p) => p !== r.from).map((p) => <option key={p}>{p}</option>)}</select></label>
                           <label className="flex-1 min-w-36 text-sm text-ink-3">Day<input type="date" value={byId(requests, r.id).day ?? ''} onChange={(e) => { if (!e.target.value || isDay(e.target.value)) alter(r.id, { day: e.target.value || null }); }} className={FIELD} /></label>
                           <button onClick={() => remove(byId(requests, r.id))} className={QUIET}>Not a request</button>
-                        </div>
+                        </div>}
                       </details>
                     </li>
                   ))}

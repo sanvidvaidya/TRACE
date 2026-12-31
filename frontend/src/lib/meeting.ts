@@ -36,11 +36,16 @@ const CUE = new RegExp(String.raw`^(${CLOCK})(?:[.,]\d+)?\s*-->\s*(${CLOCK})`);
 const NAME = String.raw`\p{L}[\p{L}\p{M}\d.'’\- ]{0,40}?(?:\s*\([^()]{1,40}\))?`;
 const SAYS = new RegExp(String.raw`^(${NAME})\s*:\s+(\S.*)$`, 'u');
 /** "[Priya] 09:31:02" or "Priya Shah  0:05", with the words on the lines below. */
-const HEAD = new RegExp(String.raw`^\[?(${NAME})\]?\s+[[(]?(${CLOCK})[\])]?(?:\s*[ap]m)?$`, 'iu');
-const TIMED = new RegExp(String.raw`^[[(]?(${CLOCK})(?:[.,]\d+)?[\])]?\s+(\S.*)$`);
+const HEAD = new RegExp(String.raw`^\[?(${NAME})\]?\s+[[(]?(${CLOCK})(?:\s*([ap])m)?[\])]?$`, 'iu');
+const TIMED = new RegExp(String.raw`^[[(]?(${CLOCK})(?:[.,]\d+)?(?:\s*([ap])m)?[\])]?\s+(\S.*)$`, 'i');
 const NOT_A_NAME = /^(?:note|notes|action|actions|action items?|decisions?|to ?do|agenda|summary|date|time|title|topic|subject|attendees|participants|problem|why|owner|priority|given|when|then|and|but|https?|ac \d+)$/i;
 
-const seconds = (clock: string) => clock.split(':').reduce((sum, part) => sum * 60 + Number(part), 0);
+const seconds = (clock: string, half?: string) => {
+  const [first, ...rest] = clock.split(':').map(Number);
+  // With AM or PM the first number is an hour.
+  if (half) return ((first % 12) + (/p/i.test(half) ? 12 : 0)) * 3600 + rest[0] * 60 + (rest[1] ?? 0);
+  return rest.reduce((sum, part) => sum * 60 + part, first);
+};
 /** A name is a few words that each start with a capital, where the script has capitals. */
 const isName = (raw: string) => {
   const name = raw.replace(/\s*\(.*$/, '').trim();
@@ -58,6 +63,10 @@ function read(text: string): { turns: Turn[]; roles: Map<string, string>; named:
   let named = 0;
   let lines = 0;
   const cues = /-->/.test(text);
+  // Chats can show names in small letters. One counts when it comes back, or when every name is written that way.
+  const labels = text.split(/\r?\n/).flatMap((l) => SAYS.exec(TIMED.exec(l.trim())?.[3] ?? l.trim())?.[1] ?? []).filter((l) => !NOT_A_NAME.test(l));
+  const small = (l: string) => /^\p{Ll}[\p{Ll}\d.'’-]*$/u.test(l);
+  const isWho = (raw: string) => isName(raw) || (small(raw) && !NOT_A_NAME.test(raw) && (labels.every(small) || labels.filter((l) => l === raw).length > 1));
 
   const start = (raw: string, words: string) => {
     const m = /^(.*?)\s*\(([^()]*)\)$/.exec(raw.trim());
@@ -80,12 +89,12 @@ function read(text: string): { turns: Turn[]; roles: Map<string, string>; named:
     if (v) { start(v[1], line); continue; }
     if (!cues) {
       const h = HEAD.exec(line);
-      if (h && isName(h[1])) { at = end = seconds(h[2]); start(h[1], ''); continue; }
+      if (h && isWho(h[1])) { at = end = seconds(h[2], h[3]); start(h[1], ''); continue; }
       const t = TIMED.exec(line);
-      if (t && SAYS.test(t[2])) { at = end = seconds(t[1]); line = t[2]; }
+      if (t && SAYS.test(t[3])) { at = end = seconds(t[1], t[2]); line = t[3]; }
     }
     const s = SAYS.exec(line);
-    if (s && isName(s[1])) start(s[1], s[2]);
+    if (s && isWho(s[1])) start(s[1], s[2]);
     else if (cues && fresh) start(UNNAMED, line);
     else if (turns.length) turns[turns.length - 1].text += ` ${line}`;
   }
@@ -271,7 +280,7 @@ export function noteFor(d: Decision, everyone: string[]): string {
 
 /** The requirement a decision became, if it is still in the plan. */
 export const requirementFor = (nodes: TraceNode[], d: Decision) =>
-  nodes.find((n) => n.node_type === 'REQUIREMENT' && n.metadata?.meeting_line === d.line && !!n.raw_source_text && d.quote.includes(n.raw_source_text)); // Plans saved earlier hold a shorter quote.
+  nodes.find((n) => n.node_type === 'REQUIREMENT' && n.metadata?.meeting_line === d.line && [undefined, d.id].includes(n.metadata.meeting_id as number | undefined) && !!n.raw_source_text && d.quote.includes(n.raw_source_text)); // Plans saved earlier hold a shorter quote.
 
 export function toImport(decisions: Decision[], title: string): ImportResult {
   const nodes: TraceNode[] = decisions.map((d, i) => ({
@@ -282,7 +291,7 @@ export function toImport(decisions: Decision[], title: string): ImportResult {
     epistemic_status: 'SOURCE_FACT',
     validation_status: 'VALIDATED_BY_HUMAN',
     confidence: 1,
-    metadata: { auto_title: true, meeting_line: d.line, ...(d.settled ? { settled: d.settled } : {}) },
+    metadata: { auto_title: true, meeting_line: d.line, meeting_id: d.id, ...(d.settled ? { settled: d.settled } : {}) },
     acceptance_criteria: [],
     priority: /\bmust\b|\bshall\b/i.test(d.text) ? 'HIGH' : 'MEDIUM',
     owner: d.owner || null,

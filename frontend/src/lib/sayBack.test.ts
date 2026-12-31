@@ -20,4 +20,8 @@ describe('what was not mentioned', () => {
     expect(notMentioned('Launch to 10 customers', 'ten customers')).toEqual([]);
     expect(notMentioned('Launch to ten customers', 'We launch to all customers')).toEqual(['ten']);
   });
+  it.each([
+    ['Demo by Tuesday', 'ready by Friday', ['Tuesday']], ['Demo by Tuesday', 'ready on tuesday', []], ['Demo by 5pm', 'by 7pm', ['5']], ['Demo by 5pm', 'by 5 pm', []],
+    [ask.text, 'Tuesday 12 January', ['Tuesday 5 January']], [ask.text, '5th February', ['Tuesday 5 January']], [ask.text, 'Friday the 5th', ['Tuesday 5 January']], [ask.text, 'Demo on 5 Jan', []],
+  ])('a wrong day is not a match: %s / %s', (text, heard, out) => expect(notMentioned(text, heard)).toEqual(out));
 });

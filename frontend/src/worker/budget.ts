@@ -45,10 +45,11 @@ export class Budget {
     const who = [...new Uint8Array(hash).slice(0, 12)].map((b) => b.toString(16).padStart(2, '0')).join('');
 
     const used = day.visitors[who] || 0;
-    const over = used + cost > VISITOR_DAY ? 'visitor' : day.total + cost > SITE_DAY ? 'site' : null;
+    const over = cost > 0 && used + cost > VISITOR_DAY ? 'visitor' : cost > 0 && day.total + cost > SITE_DAY ? 'site' : null;
     if (!over) {
-      day.visitors[who] = used + cost;
-      day.total += cost;
+      // A cost below zero gives back what an answer did not use, perhaps just after midnight.
+      day.visitors[who] = Math.max(0, used + cost);
+      day.total = Math.max(0, day.total + cost);
       await this.state.storage.put('day', day);
     }
     return over;

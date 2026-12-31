@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { applied, asDecision, cleanRequests, clashesIn, dayFor, joinTalks, noteForClash, Request, week } from './clashes';
-import { parseTranscript, toImport } from './meeting';
+import { applied, asDecision, cleanRequests, clashesIn, dayFor, joinTalks, noteForClash, oneName, Request, week } from './clashes';
+import { parseTranscript, requirementFor, toImport } from './meeting';
 import { SAMPLE_TALKS, SAMPLE_REQUESTS } from './sampleClashes';
 
 const MON = '2027-01-04';
@@ -118,4 +118,34 @@ it('the made-up week matches its own transcripts and shows all three kinds', () 
   const r = cleanRequests(SAMPLE_REQUESTS, talks);
   expect(r.dropped).toBe(0);
   expect(clashesIn(r.requests, r.differs).map((c) => c.kind)).toEqual(['day', 'versions', 'unclear']);
+});
+
+describe('found by the audit', () => {
+  const talk = (text: string, label = 'Chat') => ({ label, said: '2027-01-04', turns: parseTranscript(text, 1).turns });
+  it.each([['the day after tomorrow', '2027-01-06'], ['the 10th of next month', '2027-02-10'], ['a week from Tuesday', null], ['two weeks after Friday', null], ['tomorrow', '2027-01-05']])('dates: %s', (words, day) => expect(dayFor(words, '2027-01-04')).toBe(day));
+  it('keeps two differences between the same requests apart', () => {
+    const r = (id: number): Request => ({ id, line: id, from: 'A', to: id === 1 ? 'B' : 'C', what: 'Launch', day: null, when: '', quote: 'q', source: 's', at: null, unclear: '' });
+    const versions = (a: string, b: string) => [{ id: 1, says: a }, { id: 2, says: b }];
+    const keys = clashesIn([r(1), r(2)], [{ about: 'who gets it', versions: versions('Ten', 'All') }, { about: 'the price', versions: versions('$5', '$9') }]).map((c) => c.key);
+    expect(new Set(keys).size).toBe(2);
+  });
+  it('treats Sam and Sam Lee as one person, unless there are two Sams', () => {
+    const who = (talks: ReturnType<typeof talk>[]) => oneName(talks).flatMap((t) => t.turns.map((x) => x.who));
+    expect(who([talk('Sam Lee: Yes, will do.'), talk('Sam: ok')])).toEqual(['Sam Lee', 'Sam Lee']);
+    expect(who([talk('Sam Lee: Yes.\nSam Wu: No.'), talk('Sam: ok')])).toEqual(['Sam Lee', 'Sam Wu', 'Sam']);
+  });
+  it('knows two decisions from one sentence apart', () => {
+    const d = (id: number, text: string) => ({ id, line: 0, at: null, who: 'A', quote: 'Alerts go out within 24 hours and only managers can switch them off', text, answers: [] });
+    const saved = toImport([d(1, 'Alerts must go out within 24 hours.')], 'x').nodes;
+    expect(requirementFor(saved, d(1, 'Alerts must go out within 24 hours.'))).toBeTruthy();
+    expect(requirementFor(saved, d(2, 'Only managers must switch alerts off.'))).toBeUndefined();
+    delete saved[0].metadata!.meeting_id; // Saved before this was stored.
+    expect(requirementFor(saved, d(2, 'x'))).toBeTruthy();
+  });
+  it('reads names in small letters, and times after lunch', () => {
+    expect(parseTranscript('anita: sam, demo by Tuesday\nsam: ok').people.map((p) => p.name)).toEqual(['anita', 'sam']);
+    expect(parseTranscript('Tom: I can.\npriya: we ship on Friday\nTom: Good.\npriya: yes').turns.map((t) => t.who)).toEqual(['Tom', 'priya', 'Tom', 'priya']);
+    expect(parseTranscript('Tom: The rule is\nremember: be kind\nAna: ok').people).toHaveLength(2);
+    expect(parseTranscript('Priya Shah 12:50 PM\nHi\nTom Reed 1:10 PM\nHello').turns.map((t) => t.at)).toEqual([0, 1200]);
+  });
 });

@@ -7,7 +7,7 @@ import { countsIn, fold, LANGUAGES } from './languages';
 import { alike, and, isText } from './meeting';
 
 export const MAX_CHARS = 6000;
-const MAX_LINES = 120;
+export const MAX_LINES = 120;
 export const areLines = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.length <= MAX_LINES && v.every(isText) && v.join('').length <= MAX_CHARS;
 
 const SHORT = /(?:^|\s)(?:mr|mrs|ms|dr|prof|st|no|nr|approx|e\.g|i\.e|etc|vs|tel|ext)\.\s*$/i;
@@ -32,10 +32,12 @@ export interface Check { lost: string[]; added: string[]; lostNot: boolean }
 /** Where the digits of other scripts start: Arabic, Persian and Urdu, Hindi and Marathi, Bengali, Punjabi, Gujarati, Tamil, Telugu, Thai, wide. */
 const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xbe6, 0xc66, 0xe50, 0xff10];
 const digits = (s: string) => s.replace(/\p{Nd}/gu, (c) => { const at = c.codePointAt(0)!; const zero = ZEROS.find((z) => at >= z && at < z + 10); return zero ? String(at - zero) : c; });
-/** 1,000 and 1.000 are the same number, and 9:30 is 9h30 in France, so only the digits count. */
-const NUMBER = /\d+(?:[.,:h：]\d+)*/g;
-const numbersIn = (s: string) => digits(s).match(NUMBER) ?? [];
-const bare = (n: string) => n.replace(/\D/g, '');
+const NUMBER = /\d+(?:[.,:]\d+)*/g;
+/** 9:30 is written 9h30 in French, 9点30分 in Chinese and so on. */
+const numbersIn = (s: string) => digits(s).replace(/(\d) ?(?:：|h|giờ|点|點|時|시) ?(\d\d)(?!\d)/g, '$1:$2').match(NUMBER) ?? [];
+/** 1,000 and 1.000 are the same number in two countries, and so are 5.00 and 5. But 1.5 is not 15. */
+const bare = (n: string) => (/^\d{1,2}(?:,\d\d)+,\d{3}$/.test(n) ? n.replace(/,/g, '') : n)
+  .replace(/(?<!^0)[.,](?=\d{3}(?!\d))/g, '').replace(/[,:]/g, '.').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 
 /** The start of a day or month name, which survives endings and short forms. Some languages change the name next to a day. */
 function stems(lang: string, kind: 'weekday' | 'month', index: number): string[] {
@@ -46,12 +48,16 @@ function stems(lang: string, kind: 'weekday' | 'month', index: number): string[]
     const at = all.findIndex((p) => p.type === kind);
     const name = fold(/^\d+$/.test(all[at].value) ? all[at].value + (all[at + 1]?.value ?? '') : all[at].value).replace(/^(?:วัน|ال)/, '');
     if (lang === 'zh' && kind === 'weekday') return name.slice(-1);
-    return lang === 'vi' || /\d/.test(name) ? name.trim() : name.slice(0, lang === 'th' ? 4 : 3);
+    // Swahili days start alike, and Vietnamese ones too.
+    return ['vi', 'sw'].includes(lang) || /\d/.test(name) ? name.trim() : name.slice(0, 4);
   });
 }
+const short = (name: string) => `${name.slice(0, 3)}(?:${name.slice(3)}|${name === 'september' ? 't|' : ''}${name === 'tuesday' ? 's|' : ''}${name === 'thursday' ? 'rs?|' : ''})`;
 const names = (said: string, lang: string, kind: 'weekday' | 'month', index: number) =>
   // "2月" must not be found inside "12月".
-  stems(lang, kind, index).some((n) => new RegExp(`(?<!\\d)${n}${/\d$/.test(n) ? '(?!\\d)' : ''}`, 'u').test(said));
+  lang === 'en' ? new RegExp(`\\b${short((kind === 'month' ? MONTHS : DAYS)[index])}\\b`).test(said)
+    // Not in the middle of a word: "mar" is in "llamar". Arabic and languages without spaces join words.
+    : stems(lang, kind, index).some((n) => new RegExp(`${lang === 'ar' || LANGUAGES[lang].joined ? '(?<!\\d)' : '(?<![\\p{L}\\p{M}\\d])'}${n}${/\d$/.test(n) ? '(?!\\d)' : ''}`, 'u').test(said));
 
 /** Finds numbers, days, months and "not" that are in one text and not in the other. Reads day names and "not" in English originals only. */
 export function checkPlain(source: string, plain: string, lang: string, all = source): Check {
@@ -64,8 +70,7 @@ export function checkPlain(source: string, plain: string, lang: string, all = so
   for (const m of digits(source).matchAll(NUMBER)) {
     const [n] = m;
     // Many countries write 6 pm as 18.
-    const [hour, ...rest] = n.split(/[:.h]/);
-    const late = /^\s*p\.?m\b/i.test(source.slice(m.index + n.length)) && Number(hour) < 12 ? [Number(hour) + 12, ...rest].join('') : bare(n);
+    const late = /^\s*p\.?m\b/i.test(source.slice(m.index + n.length)) && parseInt(n) < 12 ? bare(n.replace(/^\d+/, (h) => String(Number(h) + 12))) : bare(n);
     known.add(late);
     if (!has.has(bare(n)) && !has.has(late)) lost.push({ at: m.index, words: n });
   }
@@ -87,14 +92,14 @@ export function checkPlain(source: string, plain: string, lang: string, all = so
   return {
     lost: [...new Set(lost.sort((a, b) => a.at - b.at).map((l) => l.words))],
     added: [...new Set(numbersIn(plain).filter((n) => !known.has(bare(n))))],
-    lostNot: /\b(?:not|never|cannot|refrain|avoid|prohibited|forbidden)\b|n['’]t\b/i.test(source.replace(/\bnot (?:less|more|later|earlier|fewer) than\b/gi, '')) && !LANGUAGES[lang].not.test(fold(plain)),
+    lostNot: /\b(?:not|no(?!\.)|without|never|cannot|refrain|avoid|prohibited|forbidden)\b|n['’]t\b/i.test(source.replace(/\bnot? (?:less|more|later|earlier|fewer|sooner) than\b|\b(?:no|without) (?:extra |additional )?(?:charge|cost|fee)s?\b/gi, '')) && !LANGUAGES[lang].not.test(fold(plain)),
   };
 }
 
 export const warnings = (c: Check): string[] => [
   ...(c.lost.length ? [`The original says ${and(c.lost)}, and this line may not.`] : []),
   ...(c.added.length ? [`This line says ${and(c.added)}, and the original does not.`] : []),
-  ...(c.lostNot ? ['The original says not to do something, and this line may have lost that.'] : []),
+  ...(c.lostNot ? ['The original has a "not" or "no", and this line may have lost it.'] : []),
 ];
 
 export interface Point { kind: 'do' | 'know'; lines: number[]; plain: string; warn: string[] }

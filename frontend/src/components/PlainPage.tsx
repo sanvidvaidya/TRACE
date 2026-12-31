@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LANGUAGE_LIST, LANGUAGES } from '../lib/languages';
-import { areLines, cleanPlain, MAX_CHARS, Plain, Point, requestPhoto, requestPlain, sentences, shrink } from '../lib/plain';
+import { areLines, cleanPlain, MAX_CHARS, MAX_LINES, Plain, Point, requestPhoto, requestPlain, sentences, shrink } from '../lib/plain';
 import { SAMPLE_LETTER, SAMPLE_PLAIN } from '../lib/samplePlain';
 import { track } from '../lib/events';
 import { Camera, FileText, Volume2 } from 'lucide-react';
@@ -74,6 +74,8 @@ export const PlainPage: React.FC = () => {
   const top = useRef<HTMLDivElement>(null);
   /** An answer that arrives after the visitor started over belongs to nobody. */
   const run = useRef(0);
+  /** Answers already paid for, so going back to a language is instant and free. */
+  const seen = useRef(new Map<string, Plain>());
 
   const show = (r: Result) => { setResult(r); requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' })); };
   const openSample = (to: string) => {
@@ -83,11 +85,13 @@ export const PlainPage: React.FC = () => {
   };
   const read = async (to: string) => {
     const lines = sentences(text);
-    if (!areLines(lines)) return setProblem(`That is too long to read in one go. Paste up to about two pages (${MAX_CHARS.toLocaleString('en-GB')} letters).`);
+    if (!areLines(lines)) return setProblem(`That is too long to read in one go. Paste up to about two pages: ${MAX_CHARS.toLocaleString('en-GB')} letters and ${MAX_LINES} lines.`);
     const mine = ++run.current;
     setBusy(true); setProblem('');
     try {
-      const plain = await requestPlain(lines, to);
+      const key = `${to} ${text}`;
+      const plain = seen.current.get(key) ?? await requestPlain(lines, to);
+      seen.current.set(key, plain);
       if (mine !== run.current) return;
       show({ plain, lines, lang: to, sample: false });
       track('ai_review', 'finished');

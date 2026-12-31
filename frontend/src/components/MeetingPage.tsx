@@ -7,14 +7,11 @@ import {
 import { SAMPLE_ANSWER, SAMPLE_TRANSCRIPT } from '../lib/sampleMeeting';
 import { track } from '../lib/events';
 import { sayLink } from '../lib/sayBack';
-import { copy } from './CopyNote';
+import { copy, FIELD, MAIN, QUIET } from './CopyNote';
 import { KIND_SAYS, MeetingThreads, people } from './MeetingThreads';
 import { FileText, Minus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
-const QUIET = 'px-3.5 py-2 rounded-sm border border-rule hover:border-ink bg-sheet text-[15px] font-medium cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
-const MAIN = 'px-3.5 py-2 rounded-sm bg-ink hover:bg-ink-2 disabled:opacity-40 disabled:cursor-not-allowed text-sheet text-[15px] font-semibold cursor-pointer';
-const FIELD = 'w-full min-w-0 h-10 px-2.5 rounded-sm bg-sheet border border-rule focus:border-ink outline-none text-[15px]';
 const MAX_PEOPLE = 40;
 
 interface Props {
@@ -291,7 +288,7 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
               <h2 id="note" className="text-xl font-bold">Note to send</h2>
               {note ? <>
                 <pre className="mt-3 p-4 bg-sheet border border-rule font-sans text-[15px] leading-relaxed whitespace-pre-wrap">{note}</pre>
-                <button className={`${QUIET} mt-3`} onClick={() => navigator.clipboard.writeText(note).then(() => toast.success('Note copied'), () => toast.error('Your browser blocked copying. Select the text instead.'))}>Copy the note</button>
+                <button className={`${QUIET} mt-3`} onClick={() => copy(note, 'Note copied')}>Copy the note</button>
               </> : <p className="mt-3 text-[15px] text-ink-2">Everyone showed they understood this one, so there is nothing to send.</p>}
               {current && <div className="mt-6">
                 <h3 className="text-lg font-semibold">Ask somebody to say it back</h3>

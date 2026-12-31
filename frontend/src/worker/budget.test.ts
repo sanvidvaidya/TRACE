@@ -69,3 +69,31 @@ describe('the daily AI allowance', () => {
     expect(AI.run).not.toHaveBeenCalled();
   });
 });
+
+describe('giving back what was not used', () => {
+  const messages = { turns: [{ who: 'A', text: 'We ship on Friday.' }, { who: 'B', text: 'Good.' }] };
+  const read = async (response: unknown, usage?: unknown) => {
+    const costs: number[] = [];
+    const BUDGET = { idFromName: () => 1, get: () => ({ fetch: async (_u: string, i: RequestInit) => { costs.push(JSON.parse(i.body as string).cost); return Response.json({ over: null }); } }) };
+    const AI = { run: async () => ({ response, usage }) as any };
+    const res = await worker.fetch(new Request('https://trace.test/api/meeting', { method: 'POST', headers: { origin: 'https://trace.test' }, body: JSON.stringify(messages) }), { AI, BUDGET });
+    return { costs, body: await res.json() };
+  };
+  it('returns the difference, and nothing when the size is unknown', async () => {
+    const { costs } = await read('{"entries": []}', { prompt_tokens: 100, completion_tokens: 10 });
+    expect(costs).toHaveLength(2);
+    expect(costs[0] + costs[1]).toBe(Math.ceil(100 * 0.026668 + 10 * 0.204805));
+    expect((await read('{"entries": []}')).costs).toHaveLength(1);
+  });
+  it('never goes below zero', async () => {
+    const b = new Budget(fakeState());
+    await spend(b, 'v', 100); await spend(b, 'v', -500);
+    expect(await spend(b, 'v', VISITOR_DAY)).toBeNull();
+    expect(await spend(b, 'v', 1)).toBe('visitor');
+  });
+  it('does not call a whole answer with a stray comma cut off', async () => {
+    expect((await read('{"entries": [{"type": "decision", "id": 1},]}')).body).toEqual({ entries: [{ type: 'decision', id: 1 }] });
+    expect((await read('```json\n{"entries": [{"type": "decision", "id": 1},]}\n```')).body).toEqual({ entries: [{ type: 'decision', id: 1 }] });
+    expect((await read('{"entries": [{"type": "decision", "id": 1}, {"type": "de')).body).toEqual({ entries: [{ type: 'decision', id: 1 }], cut: true });
+  });
+});

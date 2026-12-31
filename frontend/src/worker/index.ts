@@ -13,7 +13,7 @@ import { GEMMA, LLAMA, mostItCanCost } from './budget';
 export { Budget } from './budget';
 
 export interface Env {
-  AI?: { run(model: string, input: unknown): Promise<{ response?: unknown; choices?: { message?: { content?: unknown } }[] }> };
+  AI?: { run(model: string, input: unknown): Promise<{ response?: unknown; choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } }> };
   EVENTS?: { writeDataPoint(point: { indexes: string[]; blobs: string[] }): void };
   BUDGET?: { idFromName(name: string): unknown; get(id: unknown): { fetch(url: string, init: RequestInit): Promise<Response> } };
   REVIEW_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
@@ -58,7 +58,7 @@ For each request give:
 - "what": the piece of work in two to four words, without the date. Use the same words for the same piece of work every time.
 - "when": the words that say the day, copied exactly, such as "by Tuesday". Empty if no day was said.
 - "unclear": one word copied from the quote, such as "smarter" or "better", only when the request does not say what finished looks like and nobody explained it later. Otherwise empty.
-If the same person asks for the same thing again, list it once. If they changed it later, list only the last version. A promise somebody makes about their own work, a question about progress, and small talk are not requests.
+If the same person asks for the same thing again, list it once. If they give it a different day later, list it again with the new day. A promise somebody makes about their own work, a question about progress, and small talk are not requests.
 Then, when two requests in your list tell people different facts about the same thing, such as who gets it, how many, or what is included, add one entry: {"type": "differs", "about": "what they differ on", "ids": [their ids], "says": [what each one says, at most four words]}. Different jobs are not a difference.
 Example lines: "1 Ana: Ben, send the price list to five shops by Monday." "2 Ana: Cy, tell all shops the price list comes Monday." "3 Dev: Ben, make the logo nicer."
 Example answer: {"entries": [{"type": "request", "id": 1, "line": 1, "quote": "send the price list to five shops by Monday", "to": "Ben", "what": "Price list", "when": "by Monday", "unclear": ""}, {"type": "request", "id": 2, "line": 2, "quote": "tell all shops the price list comes Monday", "to": "Cy", "what": "Price list", "when": "Monday", "unclear": ""}, {"type": "request", "id": 3, "line": 3, "quote": "make the logo nicer", "to": "Ben", "what": "Logo", "when": "", "unclear": "nicer"}, {"type": "differs", "about": "who gets the price list", "ids": [1, 2], "says": ["Five shops", "All shops"]}]}
@@ -93,17 +93,29 @@ async function readJson(request: Request, max = MAX_BODY): Promise<any> {
 
 const STILL_WORKS = ' The rule checks still work.';
 
-/** Counts a request against the limits. Returns the answer to give when there is no room for it. */
-async function refuse(env: Env, visitor: string, messages: unknown, max_tokens: number, note = '', model = LLAMA): Promise<Response | null> {
+/**
+ * Asks a model, within the limits. Gives a Response when there is no room for the question, and what the model said otherwise.
+ * The most it can cost is counted first, and what was not used is given back.
+ */
+async function ask(env: Env, visitor: string, model: typeof LLAMA, messages: unknown, max_tokens: number, note = '', counted = JSON.stringify(messages)): Promise<unknown> {
   if (env.REVIEW_LIMIT && !(await env.REVIEW_LIMIT.limit({ key: visitor })).success)
     return json({ error: 'That is a lot of reviews at once. Wait a minute and try again.' }, 429);
-  if (env.BUDGET) {
-    const cost = mostItCanCost(JSON.stringify(messages), max_tokens, model);
+  const count = async (cost: number) => {
+    if (!env.BUDGET) return null;
     const counter = env.BUDGET.get(env.BUDGET.idFromName('site'));
-    const { over } = (await (await counter.fetch('https://budget/', { method: 'POST', body: JSON.stringify({ visitor, cost }) })).json()) as { over: string | null };
-    if (over) return json({ error: `${over === 'visitor' ? "You have used your share of today's AI reviews." : "Today's AI reviews are used up."} They start again at midnight UTC.${note}` }, 429);
+    return ((await (await counter.fetch('https://budget/', { method: 'POST', body: JSON.stringify({ visitor, cost }) })).json()) as { over: string | null }).over;
+  };
+  const most = mostItCanCost(counted, max_tokens, model);
+  const over = await count(most);
+  if (over) return json({ error: `${over === 'visitor' ? "You have used your share of today's AI reviews." : "Today's AI reviews are used up."} They start again at midnight UTC.${note}` }, 429);
+  const out = await env.AI!.run(model.id, { messages, max_tokens, temperature: 0.1, ...(model === GEMMA && NO_THINKING) });
+  const { prompt_tokens, completion_tokens } = out.usage ?? {};
+  if (prompt_tokens && completion_tokens !== undefined) {
+    const real = Math.ceil(prompt_tokens * model.in + completion_tokens * model.out);
+    // The visitor has their answer either way, so a failed count must not take it from them.
+    if (real < most) await count(real - most).catch(() => null);
   }
-  return null;
+  return out.response ?? out.choices?.[0]?.message?.content;
 }
 
 function failed(e: unknown, note = ''): Response {
@@ -124,12 +136,11 @@ async function review(request: Request, env: Env, visitor: string): Promise<Resp
   ];
   // Room for one full entry per requirement: about its own length again, plus the other fields.
   const max_tokens = Math.min(4000, 200 + items.reduce((sum, i) => sum + 150 + Math.ceil(i.description.length / 3), 0));
-  const refused = await refuse(env, visitor, messages, max_tokens, STILL_WORKS);
-  if (refused) return refused;
   try {
     // Plain JSON on purpose: with a json_schema response_format this model returned an empty list every time.
-    const out = await env.AI.run(LLAMA.id, { messages, max_tokens, temperature: 0.1 });
-    const all = readAnswer(out.response, 'findings').list;
+    const answer = await ask(env, visitor, LLAMA, messages, max_tokens, STILL_WORKS);
+    if (answer instanceof Response) return answer;
+    const all = readAnswer(answer, 'findings').list;
     const findings = cleanFindings({ findings: all }, items);
     const answered = new Set([...findings.map((f) => f.id), ...all.filter((f) => f?.clear === true).map((f) => f.id)]);
     const unchecked = items.map((i) => i.id).filter((id) => !answered.has(id));
@@ -175,13 +186,12 @@ async function photo(request: Request, env: Env, visitor: string): Promise<Respo
   if (!env.AI) return json({ error: 'The AI is not switched on for this site.' }, 503);
   const picture = (await readJson(request, MAX_PHOTO_BODY))?.photo;
   if (typeof picture !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(picture)) return json({ error: 'Send one photo of normal size.' }, 400);
-  const max_tokens = 2500;
-  // A picture costs at most about 1,200 tokens, however large the file is.
-  const refused = await refuse(env, visitor, 'x'.repeat(3 * 1500), max_tokens, '', GEMMA);
-  if (refused) return refused;
+  const messages = [{ role: 'user', content: [{ type: 'image_url', image_url: { url: picture } }, { type: 'text', text: PHOTO }] }];
   try {
-    const out = await env.AI.run(GEMMA.id, { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: picture } }, { type: 'text', text: PHOTO }] }], max_tokens, temperature: 0, ...NO_THINKING });
-    const text = String(out.choices?.[0]?.message?.content ?? '').trim();
+    // A picture costs at most about 1,200 tokens, however large the file is.
+    const answer = await ask(env, visitor, GEMMA, messages, 2500, '', 'x'.repeat(3 * 1500));
+    if (answer instanceof Response) return answer;
+    const text = String(answer ?? '').trim();
     if (!text || text === 'NO TEXT') return json({ error: 'TRACE found no words in that photo. Try again closer up, in good light.' }, 422);
     return json({ text });
   } catch (e) {
@@ -192,11 +202,10 @@ async function photo(request: Request, env: Env, visitor: string): Promise<Respo
 /** `room` is the longest answer allowed. Few lines cannot need a long one, and the cost is counted before the answer exists. */
 async function entriesFrom(env: Env, visitor: string, system: string, content: string, lines: number, room = Math.min(4000, 400 + lines * 90), model = LLAMA): Promise<Response> {
   const messages = [{ role: 'system', content: system }, { role: 'user', content }];
-  const refused = await refuse(env, visitor, messages, room, '', model);
-  if (refused) return refused;
   try {
-    const out = await env.AI!.run(model.id, { messages, max_tokens: room, temperature: 0.1, ...(model === GEMMA && NO_THINKING) });
-    const { list, cut } = readAnswer(out.response ?? out.choices?.[0]?.message?.content, 'entries');
+    const answer = await ask(env, visitor, model, messages, room);
+    if (answer instanceof Response) return answer;
+    const { list, cut } = readAnswer(answer, 'entries');
     return json(cut ? { entries: list, cut } : { entries: list });
   } catch (e) {
     return failed(e);
@@ -216,7 +225,8 @@ function readAnswer(raw: unknown, key: 'findings' | 'entries'): { list: any[]; c
       // A long answer can be cut off partway. Keep the entries that are complete.
       v = [...raw.matchAll(/\{(?:[^{}"]|"(?:[^"\\]|\\.)*")*\}/g)].flatMap(([entry]) => { try { return [JSON.parse(entry)]; } catch { return []; } });
       if (!v.length) throw e;
-      cut = true;
+      // A stray comma also breaks the JSON, but then the end of the list is there.
+      cut = !/\]\s*\}?\s*(?:```)?\s*$/.test(raw);
     }
   }
   const list = Array.isArray(v) ? v : v?.[key];

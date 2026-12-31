@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot } from '../types/trace';
 import { SpatialMode } from './TraceHeader';
+import { MAIN, QUIET } from './CopyNote';
 import { Door, Doors } from './Doors';
 import { OpeningStory } from './OpeningStory';
 import { ReadyScene, SpreadScene, TuesdayScene } from './ScrollScenes';
@@ -31,8 +32,6 @@ interface Props extends PlanActions {
 
 const REPO = 'https://github.com/sanvidvaidya/TRACE';
 const file = (p: string) => `${REPO}/blob/main/${p}`;
-const QUIET = 'px-3.5 py-2 rounded-sm border border-rule hover:border-ink bg-sheet text-[15px] font-medium cursor-pointer';
-const MAIN = 'px-3.5 py-2 rounded-sm bg-ink hover:bg-ink-2 disabled:opacity-40 disabled:cursor-not-allowed text-sheet text-[15px] font-semibold cursor-pointer';
 
 /** A failure on its way through the map. */
 const SpreadArt = () => (

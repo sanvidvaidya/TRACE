@@ -51,6 +51,8 @@ export const dayName = (day: string, style: 'long' | 'short' = 'long') =>
 /** The date meant by words like "by Tuesday", counted from the day they were said. Null when they do not name one day. */
 export function dayFor(words: string, said: string): string | null {
   const text = words.toLowerCase();
+  if (/\bweeks? (?:from|after)\b/.test(text)) return null;
+  if (/\bday after tomorrow\b/.test(text)) return plus(said, 2);
   const exact = (month: number, day: number) => {
     for (const year of [0, 1]) {
       const d = `${Number(said.slice(0, 4)) + year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -67,7 +69,7 @@ export function dayFor(words: string, said: string): string | null {
   if (the) {
     const month = Number(said.slice(5, 7)) - 1;
     const here = exact(month, Number(the[1]));
-    return here?.slice(0, 7) === said.slice(0, 7) ? here : exact((month + 1) % 12, Number(the[1]));
+    return here?.slice(0, 7) === said.slice(0, 7) && !/\bnext month\b/.test(text) ? here : exact((month + 1) % 12, Number(the[1]));
   }
   const named = DAYS.filter((d) => new RegExp(`\\b${d}\\b`).test(text));
   if (named.length > 1) return null;
@@ -92,6 +94,16 @@ export function week(day: string, busy: string[]): string[] {
 }
 
 /* ---------------- checking the AI ---------------- */
+
+/** A call says "Sam Lee" and a chat says "Sam". That is one person, unless there is a second Sam. */
+export function oneName(talks: Talk[]): Talk[] {
+  const all = [...new Set(talks.flatMap((t) => t.turns.map((x) => x.who)))];
+  const full = (who: string) => {
+    const longer = all.filter((x) => alike(x).startsWith(`${alike(who)} `));
+    return /\s/.test(who.trim()) || longer.length !== 1 ? who : longer[0];
+  };
+  return talks.map((t) => ({ ...t, turns: t.turns.map((x) => ({ ...x, who: full(x.who) })) }));
+}
 
 /** Every line of every conversation, numbered from one end to the other. */
 export const joinTalks = (talks: Pick<Talk, 'turns'>[]) => talks.flatMap((t, talk) => t.turns.map((turn) => ({ ...turn, talk })));
@@ -182,7 +194,7 @@ export function clashesIn(requests: Request[], differs: Difference[]): Clash[] {
     .map((g): Clash => ({ kind: 'day', key: `day ${g.map((r) => r.id)} ${g[0].to} ${g[0].day}`, ids: g.map((r) => r.id), who: g[0].to, day: g[0].day! }));
   const alive = (id: number) => requests.some((r) => r.id === id);
   const versions = differs.filter((d) => d.versions.every((v) => alive(v.id)))
-    .map((d): Clash => ({ kind: 'versions', key: `versions ${d.versions.map((v) => v.id)}`, ids: d.versions.map((v) => v.id), ...d }));
+    .map((d): Clash => ({ kind: 'versions', key: `versions ${d.versions.map((v) => v.id)} ${d.about}`, ids: d.versions.map((v) => v.id), ...d }));
   const unclear = requests.filter((r) => r.unclear).map((r): Clash => ({ kind: 'unclear', key: `unclear ${r.id}`, ids: [r.id], word: r.unclear }));
   return [...full, ...versions, ...unclear];
 }
