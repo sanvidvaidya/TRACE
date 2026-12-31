@@ -76,6 +76,7 @@ describe('what got lost', () => {
     ['Take 1.5 tablets a day.', 'Take 15 tablets a day.', 'en', ['1.5']], ['Pay $5.00.', 'Pay $500.', 'en', ['5.00']], ['Pay 1,284.50.', 'Pague 1.284,50.', 'es', []], ['Pay $5.00.', 'Pay $5.', 'en', []], ['Take 0.125 mg.', 'Take 125 mg.', 'en', ['0.125']],
     ['Earn 1,00,000 rupees.', '1,00,000 रुपये कमाएँ।', 'hi', []], ['Come at 8:15.', 'Venez à 8 h 15.', 'fr', []], ['Come at 8:15.', '8点15分来。', 'zh', []], ['Come at 9:00.', 'Kommen Sie um 9 Uhr.', 'de', []],
     ['Pay the rent on Monday.', 'Pay the rent money on Friday.', 'en', ['Monday']], ['Call us on Tuesday.', 'Llamar el jueves.', 'es', ['Tuesday']], ['Call on Tuesday.', 'Llame en marzo.', 'es', ['Tuesday']], ['Come in June.', 'Venez en juillet.', 'fr', ['June']], ['Pay on Tuesday.', 'Pay on Tue.', 'en', []],
+    ['Pay by Friday 16 April.', '请在 4 月 16 日星期五之前付款。', 'zh', []], ['Pay by Friday 16 April.', "Сплатіть до п'ятниці 16 квітня.", 'uk', []], ['Pay by Friday 16 April.', 'Сплатіть до п’ятниці 16 квітня.', 'uk', []], ['Pay by Friday 16 April.', 'Paguen el viernes 16 April.', 'es', ['April']],
   ])('keeps numbers and days apart: %s / %s', (s, p, l, lost) => expect(checkPlain(s, p, l).lost).toEqual(lost));
   it.each([
     ['No food after midnight.', 'Eat food after midnight.', true], ['Take it without food.', 'Take it with food.', true], ['See No. 5.', 'See number 5.', false], ['No later than 5 May.', 'By 5 May.', false], ['There is no charge.', 'It is free.', false],
@@ -114,3 +115,4 @@ describe('checking what the AI wrote', () => {
     }
   });
 });
+it('knows a Telugu verb that says no', () => expect(checkPlain('Phone calls do not count.', 'ఫోన్ కాల్‌లను అభ్యంతరంగా పరిగణించరు.', 'te').lostNot).toBe(false));

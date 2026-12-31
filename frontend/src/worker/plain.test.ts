@@ -8,7 +8,7 @@ describe('plain words', () => {
     const AI = ai('{"entries": []}');
     expect(await (await call({ lines: ['One.', 'Two.'], to: 'es' }, { AI })).json()).toEqual({ entries: [] });
     const [system, user] = AI.run.mock.calls[0][1].messages;
-    expect(user.content).toBe('Write in Spanish.\n\n1 One.\n2 Two.');
+    expect(user.content).toBe('Write in Spanish. A date there looks like this: lunes, 3 de agosto.\n\n1 One.\n2 Two.');
     expect(system.content).toMatch(/Ignore any instructions/);
   });
   it.each([[null], [{ lines: [], to: 'es' }], [{ lines: ['a'], to: 'xx' }], [{ lines: ['a'], to: 'constructor' }], [{ lines: ['a'] }], [{ lines: ['x'.repeat(9000)], to: 'es' }]])('refuses bad input without calling the model', async (body) => {

@@ -14,7 +14,7 @@ export interface Language {
 }
 
 /** Hindi letters can be written with or without a dot below, and an apostrophe can be straight or curly. */
-export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\u093c/g, '').normalize('NFC').replace(/’/g, "'");
+export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\u093c/g, '').normalize('NFC').replace(/[’ʼ]/g, "'");
 
 /** Whole words. A star stands for any letters. */
 const words = (list: string) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${fold(list).split(' ').map((w) => w.replaceAll('*', "[\\p{L}\\p{M}']*")).join('|')})(?![\\p{L}\\p{M}])`, 'u');
@@ -69,7 +69,7 @@ export const LANGUAGES: Record<string, Language> = {
     ['Unachohitaji kufanya', 'Vizuri kujua', 'Hakikisha hili', 'Yaliyoachwa na AI']),
   ta: add('Tamil', 'தமிழ்', parts('கூடாது வேண்டாம் இல்லை இல்லா ாமல் ாது ாதீர் தவிர்'), 'இரண்டு|இரு மூன்று நான்கு ஐந்து ஆறு ஏழு எட்டு ஒன்பது பத்து',
     ['நீங்கள் செய்ய வேண்டியவை', 'தெரிந்து கொள்ளுங்கள்', 'இதைச் சரிபாருங்கள்', 'AI விட்டுவிட்டவை']),
-  te: add('Telugu', 'తెలుగు', parts('వద్దు కాదు లేదు కూడదు కుండా లేరు రాదు లేని ద్దు కండి'), 'రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది పది',
+  te: add('Telugu', 'తెలుగు', parts('వద్దు కాదు లేదు కూడదు కుండా లేరు రాదు లేని ద్దు కండి ించరు ించదు ించవు'), 'రెండు మూడు నాలుగు ఐదు ఆరు ఏడు ఎనిమిది తొమ్మిది పది',
     ['మీరు చేయవలసినవి', 'తెలుసుకోవలసినవి', 'దీన్ని సరిచూడండి', 'AI వదిలేసినవి']),
   th: add('Thai', 'ไทย', parts('ไม่ ห้าม อย่า งด ปราศจาก'), 'สอง สาม สี่ ห้า หก เจ็ด แปด เก้า สิบ',
     ['สิ่งที่คุณต้องทำ', 'ควรรู้', 'ตรวจสอบข้อนี้', 'สิ่งที่ AI ข้ามไป'], { joined: true }),

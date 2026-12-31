@@ -61,7 +61,7 @@ const names = (said: string, lang: string, kind: 'weekday' | 'month', index: num
 
 /** Finds numbers, days, months and "not" that are in one text and not in the other. Reads day names and "not" in English originals only. */
 export function checkPlain(source: string, plain: string, lang: string, all = source): Check {
-  const said = digits(fold(plain));
+  const said = digits(fold(plain)).replace(/(\d) (?=[月日])/g, '$1');
   const has = new Set([...numbersIn(plain).map(bare), ...countsIn(plain, lang)]);
   const lost: { at: number; words: string }[] = [];
   // English words can be numbers elsewhere: "due" is two in Italian, "on" is ten in Turkish.
