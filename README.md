@@ -56,7 +56,7 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 
 **Hard blocking rules.** A weighted average can hide one bad gap behind several good ones, so seven rules block launch whatever the score: requirement precision under 60%, data readiness under 60%, any requirement without a test recorded as passed, any unresolved conflict, a simulated outage that reaches a requirement, any failed test, or no requirements at all.
 
-**AI review (optional).** A second opinion from Llama 3.3 70B on Cloudflare Workers AI. Every finding must quote words that are really in the requirement, or it is dropped. It never changes the score.
+**AI review (optional).** A second opinion from Llama 3.3 70B on Cloudflare Workers AI. Every finding must quote words that are really in the requirement, or it is dropped. It never changes the score. Each visitor gets a share of the day's reviews, and the site stops before Cloudflare's free allowance runs out. To count this, a scrambled form of the visitor's IP address is kept until midnight UTC.
 
 **Analytics.** The site can count a fixed list of anonymous events, such as "a plan was imported". No plan text, cookies or IP addresses are stored. That counting is switched off right now. The full list is in [`events.ts`](frontend/src/lib/events.ts), and [docs/ANALYTICS.md](docs/ANALYTICS.md) shows how to read the numbers.
 

@@ -4,10 +4,14 @@
  */
 import { cleanFindings, isReviewItem, MAX_ITEMS } from '../lib/aiReview';
 import { isEvent } from '../lib/events';
+import { mostItCanCost } from './budget';
+
+export { Budget } from './budget';
 
 export interface Env {
   AI?: { run(model: string, input: unknown): Promise<{ response?: unknown }> };
   EVENTS?: { writeDataPoint(point: { indexes: string[]; blobs: string[] }): void };
+  BUDGET?: { idFromName(name: string): unknown; get(id: unknown): { fetch(url: string, init: RequestInit): Promise<Response> } };
   REVIEW_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   EVENT_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
 }
@@ -47,6 +51,12 @@ async function review(request: Request, env: Env, visitor: string): Promise<Resp
   ];
   // Room for one full entry per requirement: about its own length again, plus the other fields.
   const max_tokens = Math.min(4000, 200 + items.reduce((sum, i) => sum + 150 + Math.ceil(i.description.length / 3), 0));
+  if (env.BUDGET) {
+    const cost = mostItCanCost(JSON.stringify(messages), max_tokens);
+    const counter = env.BUDGET.get(env.BUDGET.idFromName('site'));
+    const { over } = (await (await counter.fetch('https://budget/', { method: 'POST', body: JSON.stringify({ visitor, cost }) })).json()) as { over: string | null };
+    if (over) return json({ error: `${over === 'visitor' ? "You have used your share of today's AI reviews." : "Today's AI reviews are used up."} They start again at midnight UTC. The rule checks still work.` }, 429);
+  }
   try {
     // Plain JSON on purpose: with a json_schema response_format this model returned an empty list every time.
     const out = await env.AI.run(MODEL, { messages, max_tokens, temperature: 0.1 });
@@ -109,7 +119,7 @@ export default {
     if (request.method !== 'POST') return json({ error: 'Use POST' }, 405);
     // Browsers always send Origin on a POST, so this keeps other sites from spending the AI allowance.
     if (request.headers.get('origin') !== url.origin) return json({ error: 'Not allowed' }, 403);
-    // Only used as a rate-limit key. It is never stored or logged.
+    // Only used to limit use. It is never logged, and the daily counter keeps it scrambled until midnight UTC.
     return handler(request, env, visitorKey(request.headers.get('cf-connecting-ip') || 'unknown'));
   },
 };

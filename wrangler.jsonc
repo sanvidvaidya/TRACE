@@ -12,6 +12,9 @@
   "previews": {},
   // Optional AI review. Uses the Workers AI daily allowance.
   "ai": { "binding": "AI" },
+  // Shares the daily allowance out: see frontend/src/worker/budget.ts.
+  "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "Budget" }] },
+  "exports": { "Budget": { "type": "durable-object", "storage": "sqlite" } },
   // Event counts are off until Analytics Engine is on for the account. See docs/ANALYTICS.md.
   "ratelimits": [
     { "name": "REVIEW_LIMIT", "namespace_id": "7101", "simple": { "limit": 5, "period": 60 } },
