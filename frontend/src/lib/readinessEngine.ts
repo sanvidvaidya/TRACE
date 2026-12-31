@@ -404,7 +404,6 @@ export function applyAuditFix(req: TraceNode, issue: AuditIssue, fix: AmbiguityF
   return next;
 }
 
-/** A person decided this wording is clear enough here. The check stays off for this requirement only. */
 /** Vague words still in the text that a person has accepted as clear. */
 export function acceptedWords(req: TraceNode): string[] {
   const accepted: string[] = req.metadata?.accepted_terms || [];
@@ -413,6 +412,7 @@ export function acceptedWords(req: TraceNode): string[] {
     .flatMap((p) => { const m = p.regex.exec(text); return m ? [m[1] ?? m[0]] : []; });
 }
 
+/** A person decided this wording is clear enough here. The check stays off for this requirement only. */
 export function acceptTerm(req: TraceNode, patternId: string): TraceNode {
   const accepted: string[] = req.metadata?.accepted_terms || [];
   return { ...req, metadata: { ...req.metadata, accepted_terms: [...new Set([...accepted, patternId])] } };
@@ -899,7 +899,8 @@ function linkedTests(tests: TraceNode[], edges: TraceEdge[]): Map<string, TraceN
 /**
  * Put rewritten requirements into the plan. A test result belongs to the words that were
  * tested, so when the wording or criteria change, linked results go back to "not run".
- * A test whose criterion is gone is drafted again from the new ones, or removed if none can be tested.
+ * A test drafted from a criterion that is now gone is drafted again, or removed if nothing can be tested.
+ * A test somebody worded themselves keeps its words.
  */
 export function replaceRequirements(nodes: TraceNode[], edges: TraceEdge[], updates: Record<string, TraceNode>): { nodes: TraceNode[]; edges: TraceEdge[]; reset: string[]; removed: string[] } {
   const testsOf = linkedTests(nodes.filter((n) => n.node_type === 'TEST_CASE'), edges);
@@ -913,7 +914,8 @@ export function replaceRequirements(nodes: TraceNode[], edges: TraceEdge[], upda
     const drafted = draftTestFor(req, new Set())?.test;
     for (const t of new Set(testsOf.get(old.id))) {
       const title = t.title === `Verify: ${old.title}` ? `Verify: ${req.title}` : t.title;
-      const current = !!t.then && (req.acceptance_criteria || []).some((c) => c.includes(t.then!));
+      const from = (n: TraceNode) => !!t.then && (n.acceptance_criteria || []).some((c) => c.includes(t.then!));
+      const current = from(req) || (!!t.then && !from(old));
       next.set(t.id, current ? { ...t, title, test_status: 'PENDING' } : drafted ? { ...drafted, id: t.id } : null);
       if (!current && !drafted) removed.push(t.id);
       else if (t.test_status && t.test_status !== 'PENDING') reset.push(t.id);

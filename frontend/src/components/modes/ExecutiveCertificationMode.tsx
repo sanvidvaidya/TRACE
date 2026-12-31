@@ -204,7 +204,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-ink">{h.score.toFixed(1)}</span>
-                  {prev && <span className={delta > 0 ? 'text-ok' : delta < 0 ? 'text-red' : 'text-ink-3'}>{delta > 0 ? '+' : ''}{delta}</span>}
+                  {prev && !prev.gap && <span className={delta > 0 ? 'text-ok' : delta < 0 ? 'text-red' : 'text-ink-3'}>{delta > 0 ? '+' : ''}{delta}</span>}
                   {i > 0 && <button onClick={() => onRestore(h)} className="p-1 text-ink-3 hover:text-ink cursor-pointer" title="Restore"><RotateCcw className="w-3.5 h-3.5" /></button>}
                 </div>
               </div>

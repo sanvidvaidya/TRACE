@@ -152,5 +152,8 @@ export async function drawPlan(content: PictureContent): Promise<HTMLCanvasEleme
 }
 
 /** Encodes at once. canvas.toBlob waits for the browser to be idle, which can take seconds. */
-export const toPng = (canvas: HTMLCanvasElement) =>
-  new Blob([Uint8Array.from(atob(canvas.toDataURL('image/png').split(',')[1]), (c) => c.charCodeAt(0))], { type: 'image/png' });
+export function toPng(canvas: HTMLCanvasElement): Blob {
+  const data = canvas.toDataURL('image/png').split(',')[1];
+  if (!data) throw new Error('The picture is too big for this browser.');
+  return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' });
+}

@@ -192,4 +192,6 @@ export interface VersionSnapshot {
   nodes: TraceNode[];
   edges: TraceEdge[];
   projectTitle?: string;
+  /** Set when edits made after this one were dropped to save room. */
+  gap?: boolean;
 }

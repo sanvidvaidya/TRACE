@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import { useScrollThrough } from '../lib/useScrollThrough';
 
 const HEARD = [
   ['Engineering heard', 'within a second'],
@@ -15,18 +16,7 @@ export const OpeningStory: React.FC<{ actions: React.ReactNode }> = ({ actions }
   const [step, setStep] = useState(0);
   const [box, setBox] = useState({ w: 0, x: 0 });
 
-  useEffect(() => {
-    const read = () => {
-      const r = outer.current!.getBoundingClientRect();
-      const room = r.height - window.innerHeight;
-      const at = room > 200 ? -r.top / room : 0;
-      setStep(at > 0.62 ? 2 : at > 0.22 ? 1 : 0);
-    };
-    read();
-    window.addEventListener('scroll', read, { passive: true });
-    window.addEventListener('resize', read);
-    return () => { window.removeEventListener('scroll', read); window.removeEventListener('resize', read); };
-  }, []);
+  useScrollThrough(outer, (at) => setStep(!at ? 0 : at > 0.62 ? 2 : at > 0.22 ? 1 : 0));
 
   useLayoutEffect(() => {
     const measure = () => {

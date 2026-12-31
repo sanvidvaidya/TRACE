@@ -72,6 +72,35 @@
 }
 @media (max-width: 639px) { .story-stage { padding-bottom: 76px; } }
 
+/* The map turns from lying down to facing you. --p is how far the page has scrolled through the scene. */
+.tilt { perspective: 1500px; pointer-events: none; --flat: min(1, var(--p, 1) / 0.34); --lie: calc(1 - var(--flat)); }
+.tilt > div { transform: rotateX(calc(var(--lie) * 56deg)) rotateZ(calc(var(--lie) * -24deg)) scale(calc(1 - var(--lie) * 0.24)); box-shadow: 0 calc(var(--lie) * 50px) calc(var(--lie) * 60px) rgb(22 33 58 / 0.16); }
+.tilt > div > div { overflow: hidden; }
+.tilt svg { width: 100%; min-width: 0 !important; height: auto; max-height: 56svh; }
+.tilt .node rect, .tilt .link { transition-duration: 0.5s; }
+@media (min-height: 640px) and (prefers-reduced-motion: no-preference) { .scene { height: 300svh; } }
+/* On a phone the map is too wide to read whole, so it slides along with the failure, from the systems back to the goals. */
+@media (max-width: 639px) { .scene { overflow-x: clip; } }
+@media (max-width: 639px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+  .tilt > div > div { max-height: 46svh; }
+  .tilt svg { width: 250%; max-width: none; max-height: none; transform: translateX(calc(-46% * (1 - clamp(0, (var(--p, 1) - 0.34) / 0.5, 1)))); }
+}
+.bar-only ul { display: none; }
+.bar-only .earned, .bar-only .earned + span { transition: flex-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* The opening, once per tab: the mark is drawn, its piece slips out, the name rises, then it all flies to the header. */
+.intro { background: var(--color-desk); animation: intro-out 0.45s 2s ease-in both; }
+.intro-logo { transform-origin: center; animation: intro-fly 0.75s 1.6s cubic-bezier(0.6, 0, 0.15, 1) backwards; }
+.intro path { animation: intro-draw 0.65s 0.1s cubic-bezier(0.65, 0, 0.2, 1) backwards; }
+.intro .piece { animation: intro-piece 0.6s 0.7s cubic-bezier(0.34, 1.4, 0.5, 1) backwards; }
+.intro-word { display: inline-flex; overflow: hidden; }
+.intro-word span { animation: intro-rise 0.5s calc(0.85s + var(--i) * 0.05s) cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+@keyframes intro-out { from { background: var(--color-desk); } to { background: transparent; } }
+@keyframes intro-fly { from { transform: var(--from); } }
+@keyframes intro-draw { from { clip-path: inset(0 100% 100% 0); } 50% { clip-path: inset(0 0 78% 0); } to { clip-path: inset(0); } }
+@keyframes intro-piece { from { transform: none; fill: var(--color-ink); } }
+@keyframes intro-rise { from { transform: translateY(110%); } }
+
 .node rect, .link { transition: fill 0.35s, stroke 0.35s, opacity 0.2s; }
 
 @media (prefers-reduced-motion: reduce) {

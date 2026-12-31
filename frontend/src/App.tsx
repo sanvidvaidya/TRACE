@@ -14,6 +14,7 @@ import { BlastRadiusMode } from './components/modes/BlastRadiusMode';
 import { ExecutiveCertificationMode, Tab } from './components/modes/ExecutiveCertificationMode';
 import { IngestModal } from './components/IngestModal';
 import { NodeInspectorSheet } from './components/NodeInspectorSheet';
+import { Intro } from './components/Intro';
 import { Toaster, toast } from 'sonner';
 
 const PHOENIX_TITLE = 'Project Phoenix: renewal-risk alerts';
@@ -244,6 +245,7 @@ export const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <Intro ready={readiness.is_ready} />
       <Toaster position="bottom-right" mobileOffset={{ bottom: 72 }} theme="light" richColors />
 
       <TraceHeader

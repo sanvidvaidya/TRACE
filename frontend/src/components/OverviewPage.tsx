@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot } from '../types/trace';
 import { SpatialMode } from './TraceHeader';
 import { OpeningStory } from './OpeningStory';
+import { ReadyScene, SpreadScene } from './ScrollScenes';
 import { TraceMark } from './TraceMark';
 import { MarkedPlan, PlanActions } from './MarkedPlan';
 import { PlanPicture } from './PlanPicture';
@@ -143,7 +144,11 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
         </div>
       </section>
 
-      {isSample && (
+      {story && <>
+        <SpreadScene action={<button onClick={() => onSelectMode('BLAST_RADIUS')} className={MAIN}>Break something yourself</button>} />
+        <ReadyScene action={<button onClick={() => onSelectMode('CERTIFICATION')} className={MAIN}>Try to launch the sample</button>} />
+      </>}
+      {isSample && !story && (
         <section aria-label="What to try next" className="grid md:grid-cols-2 gap-4">
           {([
             ['BLAST_RADIUS', 'Break something', 'Knock out the Risk Scoring Service and watch the failure spread across the map to the business outcome it puts at risk.'],

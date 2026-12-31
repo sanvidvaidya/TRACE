@@ -41,7 +41,7 @@ const isEdge = (v: any): v is TraceEdge =>
 export function writeProject(p: SavedProject): string {
   const first = firstVersion(p.history, p.title);
   const recent = p.history.slice(0, MAX_HISTORY);
-  const history = !first || recent.includes(first) ? recent : [...recent.slice(0, -1), first];
+  const history = !first || recent.includes(first) ? recent : [...recent.slice(0, -1), { ...first, gap: true }];
   return JSON.stringify({ trace_project: FORMAT, ...p, history });
 }
 
