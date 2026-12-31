@@ -63,12 +63,20 @@ function stem(lang: string, kind: 'weekday' | 'month', index: number): string {
 }
 
 /** Finds numbers, days, months and "not" that are in one text and not in the other. Reads day names and "not" in English originals only. */
-export function checkPlain(source: string, plain: string, lang: string): Check {
+export function checkPlain(source: string, plain: string, lang: string, all = source): Check {
   const said = fold(plain);
   const has = new Set([...numbersIn(plain).map(bare), ...countsIn(plain, lang)]);
   const lost: { at: number; words: string }[] = [];
-  const known = new Set(Object.keys(COUNTS).flatMap((l) => countsIn(source, l)));
-  for (const n of numbersIn(source)) { known.add(bare(n)); if (!has.has(bare(n))) lost.push({ at: digits(source).indexOf(n), words: n }); }
+  const known = new Set(Object.keys(COUNTS).flatMap((l) => countsIn(all, l)));
+  for (const n of numbersIn(all)) known.add(bare(n));
+  for (const m of digits(source).matchAll(/\d+(?:[.,:]\d+)*/g)) {
+    const [n] = m;
+    // Many countries write 6 pm as 18.
+    const [hour, ...rest] = n.split(/[:.]/);
+    const late = /^\s*p\.?m\b/i.test(source.slice(m.index + n.length)) && Number(hour) < 12 ? [Number(hour) + 12, ...rest].join('') : bare(n);
+    known.add(late);
+    if (!has.has(bare(n)) && !has.has(late)) lost.push({ at: m.index, words: n });
+  }
   for (const m of source.matchAll(/\b[a-z]+\b/gi)) {
     const word = m[0].toLowerCase();
     const count = COUNT.indexOf(word) + 1;
@@ -109,7 +117,7 @@ export function cleanPlain(entries: unknown, lines: string[], lang: string): Pla
       const used = [...new Set((Array.isArray(e.lines) ? e.lines : [e.lines ?? e.line]).map((n: unknown) => Number(n) - 1))].filter((i): i is number => lines[i as number] !== undefined);
       if (!used.length || !isText(e.plain)) { out.dropped++; continue; }
       const plain = e.plain.trim();
-      out.points.push({ kind: e.type, lines: used, plain, warn: warnings(checkPlain(used.map((i) => lines[i]).join(' '), plain, lang)) });
+      out.points.push({ kind: e.type, lines: used, plain, warn: warnings(checkPlain(used.map((i) => lines[i]).join(' '), plain, lang, lines.join('\n'))) });
     }
   }
   out.missed = lines.flatMap((_, i) => (out.points.some((p) => p.lines.includes(i)) ? [] : [i]));

@@ -77,7 +77,7 @@ export const ReadyScene: React.FC<{ action: React.ReactNode }> = ({ action }) =>
   );
 };
 
-/** The made-up week from the Meeting page, read by the same rules. */
+/** The made-up week from the Notes page, read by the same rules. */
 const theWeek = () => {
   const { requests, differs } = cleanRequests(SAMPLE_REQUESTS, SAMPLE_TALKS.map((t) => ({ ...t, turns: parseTranscript(t.text, 1).turns })));
   const clashes = clashesIn(requests, differs);

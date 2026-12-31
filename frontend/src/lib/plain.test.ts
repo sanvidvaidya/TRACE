@@ -38,6 +38,16 @@ describe('what got lost', () => {
     ['You must never open it.', 'इसे कभी न खोलें।', 'hi', false], ['Do not eat.', 'N’avalez rien.', 'fr', false], ['You cannot park here.', 'Hier ist Parken verboten.', 'de', false], ['Do not eat.', 'ห้ามกิน', 'th', false], ['Eat it all.', 'Eat.', 'en', false],
     ['Give not less than 3 months, no later than May.', 'Avise al menos 3 meses antes.', 'es', false], ['Do not give less than 3.', 'Dé 3.', 'es', true],
   ])('a lost "not": %s / %s', (source, plain, lang, lost) => expect(checkPlain(source, plain, lang).lostNot).toBe(lost));
+  it('knows 6 pm is 18, and 6 is not', () => {
+    for (const [s, p] of [['After 6 pm.', 'Após 18h.'], ['At 6:30 p.m.', 'Às 18:30.'], ['At 12 pm.', 'Às 12h.'], ['After 6 pm.', 'Após as 6 da tarde.']]) expect(checkPlain(s, p, 'pt')).toMatchObject({ lost: [], added: [] });
+    expect(checkPlain('At 6.', 'Às 18h.', 'pt')).toMatchObject({ lost: ['6'], added: ['18'] });
+    expect(checkPlain('At 6 am.', 'Às 18h.', 'pt').lost).toEqual(['6']);
+  });
+  it('allows a date from elsewhere in the text', () => {
+    const lines = ['The rate changes on 1 May.', 'You can leave before that date.'];
+    expect(cleanPlain([{ type: 'do', lines: [2], plain: 'You can leave before 1 May.' }, { type: 'know', lines: [1], plain: 'It changes on 1 May.' }], lines, 'en').points.flatMap((p) => p.warn)).toEqual([]);
+    expect(cleanPlain([{ type: 'do', lines: [2], plain: 'You can leave before 7 May.' }], lines, 'en').points[0].warn).toHaveLength(1);
+  });
   it('says it in words', () => {
     expect(warnings({ lost: ['9:30', 'Tuesday'], added: ['14'], lostNot: true })).toEqual(['The original says 9:30 and Tuesday, and this line may not.', 'This line says 14, and the original does not.', 'The original says not to do something, and this line may have lost that.']);
     expect(warnings({ lost: [], added: [], lostNot: false })).toEqual([]);

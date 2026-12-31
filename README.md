@@ -29,13 +29,15 @@ Every one of those numbers is checked by a test in [`frontend/src/lib/engine.tes
 
 **Then try your own plan.** Paste requirements, bullet lists or user stories with **Paste your own plan** and TRACE marks it up. **Import a file** also reads OpenAPI, Docker Compose, Kubernetes and Terraform files. You can edit any requirement in your own words. Your work is saved in your browser, and you can download it as a file and import it again.
 
-**Then try a meeting.** The Meeting page takes a transcript (Zoom's `.vtt`, an `.srt` file, or plain text with a name before each line), asks who was on the call, and shows who understood each decision and who heard something different. A made-up meeting opens with one press and uses no AI. Decisions you accept go into the plan, where they are checked like any other requirement. Recordings are not supported yet.
+**Then try a meeting.** The Notes page takes a transcript (Zoom's `.vtt`, an `.srt` file, or plain text with a name before each line), asks who was on the call, and shows who understood each decision and who heard something different. A made-up meeting opens with one press and uses no AI. Decisions you accept go into the plan, where they are checked like any other requirement. Recordings are not supported yet.
 
 **Then see who wants what.** On the same page, "Who wants what" takes several meetings, chats or emails and shows where requests collide: different people wanting different things from one person on one day, two versions of the same thing, and requests nobody explained. It writes the question to send back, and never picks a winner. A made-up week opens with one press and uses no AI.
 
 **Then chase what is loose.** The same page lists requests nobody answered and days that moved, with who may still have the old one. It shows what a person already has before you ask for one more thing. "Say it back" makes a link where somebody writes what they understood in their own words. "Who decided that?" searches the plan for a decision and shows the exact words behind it.
 
-Your plan stays in your browser unless you press **Review with AI**, which sends the requirement text to Cloudflare's AI service. A transcript stays there too, until you tick the consent box and press **Read this meeting** or **Find the clashes**, which sends the names and words to the same service.
+**Then try something that is not work.** "In plain words" takes any text, such as a hospital letter, a lease or your own notes, and says it simply in English, Hindi, Spanish, French, German, Italian, Portuguese or Thai. The original stays beside every line. A made-up letter opens in three languages without AI.
+
+Your plan stays in your browser unless you press **Review with AI**, which sends the requirement text to Cloudflare's AI service. A transcript stays there too, until you tick the consent box and press **Read this meeting**, **Find the clashes** or **Make it plain**, which sends the names and words to the same service.
 
 ---
 
@@ -70,6 +72,8 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 
 **Following up.** Silence, moved days, free days, say-it-back and the decision search use plain rules and no AI: [`followUps.ts`](frontend/src/lib/followUps.ts), [`sayBack.ts`](frontend/src/lib/sayBack.ts) and [`remember.ts`](frontend/src/lib/remember.ts). A say-it-back link holds its words after the `#`, which browsers do not send to a server. Anyone with the link can read them, and TRACE does not check who wrote them.
 
+**Plain words.** TRACE numbers the sentences, and the model says which ones each simple line stands for. So the original shown is exact, and a sentence nobody covered is listed. Plain rules in [`plain.ts`](frontend/src/lib/plain.ts) then compare numbers, days, months and "not". In 13 runs over six made-up texts, no sentence was skipped. The check caught the one change of meaning I found in a number: "dinner at 7" had become 19:00. The rules were adjusted after reading those runs, so expect more false alarms on new texts.
+
 **Analytics.** The site can count a fixed list of anonymous events, such as "a plan was imported". No plan text, cookies or IP addresses are stored. That counting is switched off right now. The full list is in [`events.ts`](frontend/src/lib/events.ts), and [docs/ANALYTICS.md](docs/ANALYTICS.md) shows how to read the numbers.
 
 **Drift checks in CI.** On each pull request and each push to main, a small Python script, [`trace_drift.py`](trace_drift.py), compares the changed files with an approved architecture profile. It fails the build when an important file changes without a change to its tests. It is not part of the website.
@@ -84,6 +88,7 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 - "Nobody answered" means the person said nothing afterwards in that conversation. They may have answered elsewhere, and speaking is not the same as agreeing.
 - Say it back points out missing days and numbers. It cannot judge whether two sentences mean the same thing.
 - The decision search matches words, not meaning, and only covers what was put in the plan.
+- Plain words can be wrong. The checks see numbers, dates and a missing "not", and cannot judge meaning. Days, months and "not" are only checked when the original is in English. Some translations read awkwardly.
 - It checks how a plan is written, not whether the idea makes sense. A silly but precise plan can still be Ready.
 - It does not run your tests. On the site you record test results by hand.
 - It does not watch live traffic.
