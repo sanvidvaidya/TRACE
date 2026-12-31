@@ -44,6 +44,15 @@
 .cut { color: var(--color-red); text-decoration: line-through; text-decoration-thickness: 1.5px; }
 .added { color: var(--color-ok); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 
+/* A plan that has just arrived: its own words first, then the marks and notes, one requirement at a time. */
+.marking .mark { animation-delay: var(--turn); }
+.marking .notes { animation: note 0.4s calc(var(--turn) + 0.3s) ease-out backwards; }
+@keyframes note { from { opacity: 0; transform: translateX(-10px); } }
+
+/* Points earned fill in from the left, check by check. */
+.earned { transform-origin: left; animation: earn 0.4s calc(var(--i) * 0.09s) cubic-bezier(0.3, 0, 0.2, 1) backwards; }
+@keyframes earn { from { transform: scaleX(0); } }
+
 /* The line that ties two contradicting requirements together. */
 .tie { stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 0.8s 0.8s ease-out backwards; }
 @keyframes draw { from { stroke-dashoffset: 1; } }

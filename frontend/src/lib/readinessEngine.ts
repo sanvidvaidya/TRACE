@@ -1064,6 +1064,17 @@ export function evaluateReadiness(
   };
 }
 
+/** Each check's share of the 100 points: what it earned and what is missing. Exact, not rounded. */
+export function scoreRows(readiness: ReadinessResult) {
+  return Object.entries(readiness.dimensions).map(([name, d]) => {
+    const passed = d.checks.filter((c) => c.passed).length;
+    const total = d.checks.length;
+    const frac = total ? passed / total : 0;
+    const weight = d.assessed ? d.weight / readiness.assessed_weight : 0;
+    return { name, d, passed, total, frac, weight, points: frac * weight * 100, missing: (1 - frac) * weight * 100 };
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* 5. Test drafting                                                    */
 /* ------------------------------------------------------------------ */

@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TraceNode, Contradiction, VersionSnapshot } from '../types/trace';
 import { auditRequirement, detectConflicts, applyAuditFix, fixReadsWell, acceptTerm, acceptedWords, AuditIssue } from '../lib/readinessEngine';
-import { findMarks, nextRequirementId, originals, wordDiff } from '../lib/markup';
+import { findMarks, nextRequirementId, noteText, originals, wordDiff } from '../lib/markup';
 import { AiFinding } from '../lib/aiReview';
 import { AiReview } from './AiReview';
 import { RequirementEditor } from './RequirementEditor';
@@ -23,6 +23,8 @@ interface Props extends PlanActions {
   projectTitle: string;
   /** Requirement to scroll to, when arriving from the to-do list. A new object each time. */
   focus: { id?: string };
+  /** True when this plan has just been pasted or imported, so its notes are written in one requirement at a time. */
+  arriving: boolean;
   /** Buttons for the top of the sheet. */
   actions: React.ReactNode;
 }
@@ -60,9 +62,12 @@ const Copy: React.FC<{ req: TraceNode; text: string; before?: string; active: st
   );
 };
 
+/** Seconds until the editor reaches this row. Rows further down share the last turn, so nobody waits long. */
+const turn = (row: number) => 0.7 + Math.min(row, 6) * 0.45;
+
 /** The plan as a page of copy with an editor's marks on it: problems in the margin, fixes one press away. */
 export const MarkedPlan: React.FC<Props> = ({
-  nodes, history, projectTitle, focus, actions, onUpdateRequirement, onAddRequirement, onDeleteRequirement, onDismissConflict, onResolveConflict, aiFindings, onAiFindings,
+  nodes, history, projectTitle, focus, arriving, actions, onUpdateRequirement, onAddRequirement, onDeleteRequirement, onDismissConflict, onResolveConflict, aiFindings, onAiFindings,
 }) => {
   const reqs = nodes.filter((n) => n.node_type === 'REQUIREMENT');
   const conflicts = detectConflicts(reqs);
@@ -71,8 +76,14 @@ export const MarkedPlan: React.FC<Props> = ({
   const [adding, setAdding] = useState<TraceNode | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [showChanges, setShowChanges] = useState(true);
+  const [marking, setMarking] = useState(arriving);
+  useEffect(() => {
+    if (!arriving) return;
+    const t = setTimeout(() => setMarking(false), 5000); // Later edits show at once.
+    return () => clearTimeout(t);
+  }, []);
   const body = useRef<HTMLDivElement>(null);
-  const [ties, setTies] = useState<Array<{ id: string; y1: number; y2: number }>>([]);
+  const [ties, setTies] = useState<Array<{ id: string; y1: number; y2: number; rows: number[] }>>([]);
 
   const changed = (r: TraceNode) => {
     const b = before.get(r.id);
@@ -89,7 +100,7 @@ export const MarkedPlan: React.FC<Props> = ({
     if (!el) return;
     const measure = () => {
       const y = (id: string) => (document.getElementById(`req-${id}`)?.offsetTop ?? 0) + 34;
-      setTies(pairs ? pairs.split(' ').map((p) => { const [id, a, b] = p.split('|'); return { id, y1: Math.min(y(a), y(b)), y2: Math.max(y(a), y(b)) }; }) : []);
+      setTies(pairs ? pairs.split(' ').map((p) => { const [id, a, b] = p.split('|'); return { id, y1: Math.min(y(a), y(b)), y2: Math.max(y(a), y(b)), rows: [a, b].map((x) => reqs.findIndex((r) => r.id === x)) }; }) : []);
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -131,15 +142,15 @@ export const MarkedPlan: React.FC<Props> = ({
         <div className="flex flex-wrap gap-2 shrink-0">{actions}</div>
       </div>
 
-      <div ref={body} className="relative">
+      <div ref={body} className={`relative ${marking ? 'marking' : ''}`}>
         <svg className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
           {ties.map((t, i) => {
             const x = 7 + (i % 3) * 5;
-            return <path key={t.id} className="tie" pathLength={1} d={`M${x + 11},${t.y1} H${x} V${t.y2} H${x + 11}`} fill="none" stroke="var(--color-red)" strokeWidth={2} />;
+            return <path key={t.id} className="tie" style={marking ? { animationDelay: `${turn(Math.max(...t.rows)) + 0.4}s` } : undefined} pathLength={1} d={`M${x + 11},${t.y1} H${x} V${t.y2} H${x + 11}`} fill="none" stroke="var(--color-red)" strokeWidth={2} />;
           })}
         </svg>
 
-        {reqs.map((r) => {
+        {reqs.map((r, row) => {
           const { issues } = auditRequirement(r);
           const starts = conflicts.filter((c) => c.req_1 === r.id);
           const ends = conflicts.filter((c) => c.req_2 === r.id);
@@ -149,7 +160,7 @@ export const MarkedPlan: React.FC<Props> = ({
           const words = acceptedWords(r);
           const clean = !issues.length && !starts.length && !ends.length;
           return (
-            <div key={r.id} id={`req-${r.id}`} className="scroll-mt-16 grid lg:grid-cols-[minmax(0,1fr)_360px] border-b border-rule last:border-b-0">
+            <div key={r.id} id={`req-${r.id}`} style={{ '--turn': `${turn(row)}s` } as React.CSSProperties} className="scroll-mt-16 grid lg:grid-cols-[minmax(0,1fr)_360px] border-b border-rule last:border-b-0">
               <div className="py-6 pr-5 pl-8 sm:pl-12 lg:pr-10 lg:sticky lg:top-14 lg:self-start">
                 {isEditing ? (
                   <RequirementEditor
@@ -183,7 +194,7 @@ export const MarkedPlan: React.FC<Props> = ({
                 )}
               </div>
 
-              <div className={`px-5 pl-8 sm:pl-12 lg:pl-6 pb-6 lg:py-6 space-y-5 text-[15px] lg:border-l border-red/25 ${clean || isEditing ? 'hidden lg:block' : ''}`}>
+              <div className={`notes px-5 pl-8 sm:pl-12 lg:pl-6 pb-6 lg:py-6 space-y-5 text-[15px] lg:border-l border-red/25 ${clean || isEditing ? 'hidden lg:block' : ''}`}>
                 {/* The editor holds its own copy, so a fix pressed here would be lost on Save. */}
                 {isEditing ? <p className="text-ink-3">Save or cancel to see the notes again.</p> : <>
                 {starts.map((c) => (
@@ -207,7 +218,7 @@ export const MarkedPlan: React.FC<Props> = ({
                   return (
                     <div key={k} onMouseEnter={() => issue.patternId && setActive(key)} onMouseLeave={() => setActive(null)} className="space-y-2">
                       <p>
-                        <strong className="text-red font-semibold">{issue.kind === 'PATTERN' ? `"${issue.match}": ${issue.reason.charAt(0).toLowerCase()}${issue.reason.slice(1)}.` : `${issue.reason}.`}</strong>{' '}
+                        <strong className="text-red font-semibold">{noteText(issue)}.</strong>{' '}
                         <span className="text-ink-2">{issue.fix}</span>
                       </p>
                       <div className="flex flex-wrap gap-1.5 text-sm">

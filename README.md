@@ -23,7 +23,7 @@ The site opens on a sample called **Project Phoenix**: a made-up plan to warn cu
 | 3 | Plan, in the margin | REQ-002 still says "real-time". Pick "Within 24 hours". The score moves to **88.3**. |
 | 4 | Impact | Pick Risk Scoring Service. The failure spreads in 3 hops to the business outcome, and the score drops by 20 points. |
 | 5 | Launch → Tests | Draft tests for REQ-002 and REQ-003. Nothing changes yet, because a test nobody ran proves nothing. Record both as passed: the score reaches **95.0** and the status turns **Ready**. |
-| 6 | Launch → Score breakdown | Every number above, row by row: items passed, rate, weight, points, and which item failed each check. |
+| 6 | Launch → Score breakdown | The score as one bar, with gaps where points are missing. Press a check, or open "See every number behind the score", for each number row by row: items passed, rate, weight, points, and which item failed each check. |
 
 Every one of those numbers is checked by a test in [`frontend/src/lib/engine.test.ts`](frontend/src/lib/engine.test.ts).
 

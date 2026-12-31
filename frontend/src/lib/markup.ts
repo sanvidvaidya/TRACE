@@ -1,6 +1,10 @@
 /** What the marked-up plan draws: which words to highlight, and what has changed since the plan was loaded. */
 import { TraceNode, VersionSnapshot } from '../types/trace';
-import { AMBIGUITY_PATTERNS, detectConflicts, wording } from './readinessEngine';
+import { AMBIGUITY_PATTERNS, AuditIssue, detectConflicts, wording } from './readinessEngine';
+
+/** One problem in the editor's words. */
+export const noteText = (issue: AuditIssue) =>
+  issue.kind === 'PATTERN' ? `"${issue.match}": ${issue.reason.charAt(0).toLowerCase()}${issue.reason.slice(1)}` : issue.reason;
 
 export interface Mark {
   start: number;

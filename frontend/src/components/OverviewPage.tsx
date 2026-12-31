@@ -4,6 +4,8 @@ import { SpatialMode } from './TraceHeader';
 import { OpeningStory } from './OpeningStory';
 import { TraceMark } from './TraceMark';
 import { MarkedPlan, PlanActions } from './MarkedPlan';
+import { PlanPicture } from './PlanPicture';
+import { firstVersion } from '../lib/markup';
 import { nextFixes, NextFix } from '../lib/readinessEngine';
 import { ArrowRight, CheckCircle2, ExternalLink } from 'lucide-react';
 
@@ -43,6 +45,10 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
   // Only for someone new to the page. Decided once, so the page never jumps while they are working on the plan.
   const [firstVisit] = useState(history.length <= 1 && !focus.id);
   const story = firstVisit && isSample;
+  // A different plan gets a fresh page, so nothing half-edited carries over from the last one.
+  const loaded = firstVersion(history, projectTitle)?.id;
+  const [atStart] = useState(loaded);
+  const [picturing, setPicturing] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [plan, setPlan] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -96,12 +102,14 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
           </form>
         )}
 
-        <MarkedPlan nodes={nodes} history={history} projectTitle={projectTitle} focus={focus} {...planActions}
+        <MarkedPlan key={loaded} arriving={loaded !== atStart} nodes={nodes} history={history} projectTitle={projectTitle} focus={focus} {...planActions}
           actions={<>
             <button onClick={openPaste} className={MAIN}>Paste your own plan</button>
             <button onClick={onOpenIngest} className={QUIET}>Import a file</button>
             <button onClick={onDownload} className={QUIET}>Download</button>
+            <button onClick={() => setPicturing(true)} className={QUIET}>Get a picture</button>
           </>} />
+        {picturing && <PlanPicture nodes={nodes} readiness={readiness} title={projectTitle} onClose={() => setPicturing(false)} />}
       </div>
 
       <section aria-labelledby="todo" className="grid lg:grid-cols-[1fr_1.6fr] gap-x-12 gap-y-5">

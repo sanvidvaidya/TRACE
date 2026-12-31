@@ -1,28 +1,29 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { ScoreBar } from './ScoreBar';
 import { ReadinessResult } from '../types/trace';
-import { BLOCKER_RULES } from '../lib/readinessEngine';
+import { BLOCKER_RULES, scoreRows } from '../lib/readinessEngine';
 import { Check, X, ChevronDown, ChevronRight, Lock, Unlock } from 'lucide-react';
 
 /** Shows exactly how the score is calculated, row by row, and why it can be blocked. */
 export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id: string) => void }> = ({ readiness }) => {
   const [open, setOpen] = useState<Record<string, boolean>>({});
-  const rows = Object.entries(readiness.dimensions).map(([name, d]) => {
-    const passed = d.checks.filter((c) => c.passed).length;
-    const total = d.checks.length;
-    const frac = total ? passed / total : 0;
-    const weight = d.assessed ? d.weight / readiness.assessed_weight : 0;
-    return { name, d, passed, total, frac, weight, points: frac * weight * 100 };
-  });
+  const sums = useRef<HTMLDetailsElement>(null);
+  const rows = scoreRows(readiness);
+  const show = (name: string) => {
+    setOpen({ [name]: true });
+    sums.current!.open = true;
+    requestAnimationFrame(() => document.getElementById(`check-${name}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  };
   const sum = rows.reduce((a, r) => a + r.points, 0);
   const failedRules = new Set(readiness.blocker_details.map((b) => b.id));
 
   return (
     <div className="space-y-6">
-      <div className="rounded-sm border border-rule bg-sheet overflow-hidden">
-        <div className="px-4 py-3 border-b border-rule flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-[15px] font-bold text-ink">How the score is calculated</h3>
-          <span className="text-sm text-ink-3">Score = sum of (passed ÷ checked) × weight × 100</span>
-        </div>
+      <ScoreBar readiness={readiness} onPick={show} />
+
+      <details ref={sums} className="rounded-sm border border-rule bg-sheet overflow-hidden">
+        <summary className="px-4 py-3 text-[15px] font-bold text-ink cursor-pointer hover:bg-well">See every number behind the score</summary>
+        <p className="px-4 pb-3 text-sm text-ink-3">Score = sum of (passed ÷ checked) × weight × 100</p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-[13px] text-ink-3 bg-well">
@@ -39,7 +40,7 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
                 const isOpen = !!open[r.name];
                 return (
                   <React.Fragment key={r.name}>
-                    <tr
+                    <tr id={`check-${r.name}`}
                       className="border-t border-rule hover:bg-well cursor-pointer"
                       onClick={() => setOpen((o) => ({ ...o, [r.name]: !o[r.name] }))}
                     >
@@ -89,7 +90,7 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
         <p className="px-4 py-2.5 text-[13px] text-ink-3 border-t border-rule">
           Rates are kept as exact fractions until the end and rounded once, so 2 of 3 counts as 66.67%, not 67%. Checks with nothing to check are left out. Click any row to see each item and why it passed or failed.
         </p>
-      </div>
+      </details>
 
       <div className="rounded-sm border border-rule bg-sheet">
         <div className="px-4 py-3 border-b border-rule">
