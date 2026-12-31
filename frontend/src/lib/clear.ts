@@ -1,5 +1,5 @@
 /** Before you send: words that two careful readers can take in two ways. Plain rules for English, no AI. */
-import { dayFor, dayName, DAYS, isDay, MONTHS, plus } from './clashes';
+import { dayFor, dayName, DAYS, isDay, MONTHS } from './clashes';
 
 export interface Unclear { at: number; words: string; why: string; /** Clear words to use instead, when the rules know them. */ could: string[] }
 interface Rule { re: RegExp; why: string; could?: (m: RegExpMatchArray, today: string) => string[] | null; ok?: (m: RegExpMatchArray, text: string) => boolean }

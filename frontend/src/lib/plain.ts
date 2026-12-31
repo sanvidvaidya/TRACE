@@ -3,7 +3,7 @@
  * compare the two. So the original is always the real one, and a skipped sentence cannot go unnoticed.
  */
 import { COUNT, DAYS, MONTHS } from './clashes';
-import { countsIn, fold, LANGUAGES } from './languages';
+import { countsIn, fold, LANGUAGES, strays } from './languages';
 import { alike, and, isText } from './meeting';
 import { NAMES } from './names';
 
@@ -28,7 +28,7 @@ export function sentences(text: string): string[] {
 
 export const ENGLISH = /\b(?:the|and|your?|is|are|will|with|this)\b/i;
 
-export interface Check { lost: string[]; added: string[]; lostNot: boolean }
+export interface Check { lost: string[]; added: string[]; lostNot: boolean; strays: string[] }
 
 /** Where the digits of other scripts start: Arabic, Persian and Urdu, Hindi and Marathi, Bengali, Punjabi, Gujarati, Tamil, Telugu, Thai, wide. */
 const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xbe6, 0xc66, 0xe50, 0xff10];
@@ -106,6 +106,7 @@ export function checkPlain(source: string, plain: string, lang: string, all = so
     lost: [...new Set(lost.sort((a, b) => a.at - b.at).map((l) => l.words))],
     added: [...new Set(numbersIn(plain).filter((n) => !known.has(bare(n))))],
     lostNot: /\b(?:not|no(?!\.)|without|never|cannot|refrain|avoid|prohibited|forbidden)\b|n['’]t\b/i.test(source.replace(/\bnot? (?:less|more|later|earlier|fewer|sooner) than\b|\b(?:no|without) (?:extra |additional )?(?:charge|cost|fee)s?\b/gi, '')) && !LANGUAGES[lang].not.test(fold(plain)),
+    strays: strays(plain, lang, all),
   };
 }
 
@@ -113,7 +114,15 @@ export const warnings = (c: Check): string[] => [
   ...(c.lost.length ? [`The original says ${and(c.lost)}, and this line may not.`] : []),
   ...(c.added.length ? [`This line says ${and(c.added)}, and the original does not.`] : []),
   ...(c.lostNot ? ['The original has a "not" or "no", and this line may have lost it.'] : []),
+  ...(c.strays.length ? [`${and(c.strays.map((w) => `"${w}"`))} ${c.strays.length > 1 ? 'were' : 'was'} not put into this language.`] : []),
 ];
+
+/** The day and month names a text uses, in another language. An AI often leaves these in English. */
+export function namesFor(lines: string[], lang: string): string {
+  if (!NAMES[lang]) return '';
+  const list = [...DAYS.map((d, i) => [d, NAMES[lang][0].split(' ')[i]]), ...MONTHS.map((m, i) => [m, NAMES[lang][1].split(' ')[i]])];
+  return list.map(([en, own]) => [`${en[0].toUpperCase()}${en.slice(1)}`, own.split('|')[0]]).filter(([en]) => lines.some((l) => new RegExp(`\\b${en}\\b`).test(l))).map((x) => x.join(' = ')).join(', ');
+}
 
 export interface Point { kind: 'do' | 'know'; lines: number[]; plain: string; warn: string[] }
 export interface Plain { points: Point[]; words: { word: string; means: string }[]; missed: number[]; dropped: number }

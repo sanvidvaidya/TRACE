@@ -24,7 +24,7 @@ const UNITS: [string, RegExp][] = [
 ];
 const unitOf = (word = '') => UNITS.find(([, re]) => re.test(word.toLowerCase()))?.[0] ?? '';
 const names = (list: string[]) => list.map((n) => `${n[0].toUpperCase()}${n.slice(1, 3)}(?:${n.slice(3)}${n === 'september' ? '|t' : n === 'tuesday' ? '|s' : n === 'thursday' ? '|rs?' : ''})?`).join('|');
-const FACT = new RegExp(String.raw`\b(\d{1,2})(?:[:.](\d\d))?\s*([ap])\.?m\b|\b(\d{1,2}):(\d\d)\b|(?:([$€£₹])\s?)?(?<![\w.,])(\d+(?:[.,]\d+)*|(?:${COUNT.slice(1).join('|')})\b)(?=(?:[\s-]?(%|[a-zµ]+))?)|\b(twice)\b|\b(${names(DAYS)})\b|\b(${names(MONTHS)})\b`, 'gi');
+const FACT = new RegExp(String.raw`\b(\d{1,2})(?:[:.](\d\d))?\s*([ap])\.?m\b|\b(\d{1,2}):(\d\d)\b|(?:([$€£₹])\s?)?(?<![\w.,])(\d+(?:[.,]\d+)*|(?:${COUNT.slice(1).join('|')})\b)(?=(?:[\s-]?(%|[a-zµ]+))?)|\b(twice|once(?= (?:a|an|per|every|daily)\b)|(?<!\b(?:twice|times|once|the|a|your|our) )(?:daily|every day))\b|\b(${names(DAYS)})\b|\b(${names(MONTHS)})\b`, 'gi');
 
 function facts(text: string): Fact[] {
   return [...text.matchAll(FACT)].flatMap((m): Fact[] => {
@@ -32,7 +32,7 @@ function facts(text: string): Fact[] {
     const at = m.index;
     if (h) return [{ kind: 'time', value: `${(Number(h) % 12) + (/p/i.test(half) ? 12 : 0)}:${min ?? '00'}`, words: all, at }];
     if (h24) return [{ kind: 'time', value: `${Number(h24)}:${min24}`, words: all, at }];
-    if (twice) return [{ kind: 'number', value: '2', unit: 'time', words: all, at }];
+    if (twice) return [{ kind: 'number', value: /^t/i.test(twice) ? '2' : '1', unit: 'time', words: all, at }];
     if (n) {
       const unit = unitOf(money ?? word);
       const count = COUNT.indexOf(n.toLowerCase()) + 1;
@@ -65,6 +65,7 @@ const SMALL: [RegExp, RegExp?][] = [
   [/\bat least\b|\bno (?:less|fewer) than\b|\bminimum\b/i, /\bor more\b|\bmore than\b|\bover\b/i],
   [/\bup to\b|\bat most\b|\bno more than\b|\bmaximum\b/i, /\bor less\b|\bless than\b|\bunder\b|\bwithin\b/i],
   [new RegExp(String.raw`\b(?:about|around|roughly|approximately|nearly|almost)${N}`, 'i'), /\bor so\b|\bish\b/i],
+  [/\bor (?:sooner|earlier|later|more|less)\b/i, /\b(?:at least|at most|up to|minimum|maximum|no (?:more|less|later|earlier) than|sooner|earlier|within|before|over|under)\b/i],
   [/\bonly\b/i, /\b(?:just|except|solely|nothing but)\b/i],
   [/\b(?:if|unless)\b/i, /\b(?:when|whenever|in case|should you|except)\b/i],
 ];

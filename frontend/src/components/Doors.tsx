@@ -1,7 +1,7 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
 
-export type Door = 'plan' | 'week' | 'heard' | 'plain';
+export type Door = 'plan' | 'week' | 'heard' | 'plain' | 'follow' | 'write';
 
 const DOORS: { door: Door; title: string; text: string; action: string; example: React.ReactNode }[] = [
   { door: 'plan', title: 'A plan', text: 'See which words two teams would read differently, before anyone builds.', action: 'Check a plan',
@@ -10,14 +10,18 @@ const DOORS: { door: Door; title: string; text: string; action: string; example:
     example: <>Ana heard <span className="mark">Monday</span>. Ben heard <span className="mark">Friday</span>.</> },
   { door: 'plain', title: 'A letter that is hard to read', text: 'Take a photo. Get it in plain words, in your language.', action: 'Explain a letter',
     example: <><del className="cut">Kindly refrain from eating</del> <ins className="added">Do not eat</ins></> },
+  { door: 'follow', title: 'A message people passed on', text: 'See at which step a number, a day or a "not" changed.', action: 'Follow a message',
+    example: <>Twice a day <ins className="added">became</ins> <span className="mark">daily</span></> },
+  { door: 'write', title: 'A message to send', text: 'Catch what people could misread, then send it in their language.', action: 'Check a message',
+    example: <><span className="mark">Next Friday</span>: the 8th or the 15th?</> },
 ];
 
-/** What TRACE is for, in one screen: three things to bring, each with one line of what comes back. */
+/** What TRACE is for, in one screen: five things to bring, each with one line of what comes back. */
 export const Doors: React.FC<{ onOpen: (door: Door) => void }> = ({ onOpen }) => (
   <section aria-labelledby="purpose" className="pt-9 sm:pt-14">
     <h1 id="purpose" className="text-[36px] sm:text-6xl font-bold leading-[1.04] max-w-[17ch]">Find out what people really understood</h1>
     <p className="text-[17px] sm:text-xl leading-relaxed text-ink-2 mt-4 max-w-[56ch]">The same words can mean different things to different people. TRACE shows you where, and helps you fix it. What do you have?</p>
-    <div className="grid md:grid-cols-3 gap-3 sm:gap-4 mt-7 sm:mt-9">
+    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-7 sm:mt-9">
       {DOORS.map((d) => (
         <button key={d.door} onClick={() => onOpen(d.door)} className="group text-left bg-sheet border border-rule hover:border-ink p-5 sm:p-6 flex flex-col cursor-pointer">
           <span className="text-xl sm:text-2xl font-bold leading-tight">{d.title}</span>

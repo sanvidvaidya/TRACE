@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { areLines, checkPlain, cleanPlain, MAX_CHARS, sentences, warnings } from './plain';
+import { areLines, checkPlain, cleanPlain, MAX_CHARS, namesFor, sentences, warnings } from './plain';
 import { countsIn, LANGUAGES } from './languages';
 import { DAYS, MONTHS } from './clashes';
 import { NAMES } from './names';
@@ -60,7 +60,7 @@ describe('what got lost', () => {
     ['pa', 'ਮੰਗਲਵਾਰ, 14 ਮਈ ਨੂੰ 9:30 ਤੋਂ ਪਹਿਲਾਂ ਨਾ ਖਾਓ।'], ['ru', 'Не ешьте до 9:30 во вторник, 14 мая.'], ['es', 'No coma antes de las 9:30 del martes 14 de mayo.'], ['sw', 'Usile kabla ya saa 9:30 siku ya Jumanne, 14 Mei.'], ['ta', 'செவ்வாய்க்கிழமை, மே 14 அன்று 9:30க்கு முன் சாப்பிட வேண்டாம்.'],
     ['te', 'మంగళవారం, మే 14న 9:30కి ముందు తినవద్దు.'], ['th', 'ห้ามกินก่อน 9:30 วันอังคารที่ 14 พฤษภาคม'], ['tr', '14 Mayıs Salı günü 9:30’dan önce yemeyin.'], ['uk', 'Не їжте до 9:30 у вівторок, 14 травня.'], ['ur', 'منگل، 14 مئی کو 9:30 سے پہلے نہ کھائیں۔'], ['vi', 'Đừng ăn trước 9:30 thứ Ba, ngày 14 tháng 5.'],
   ])('raises no false alarm in %s: %s', (lang, plain) => {
-    expect(checkPlain('Do not eat before 9:30 on Tuesday 14 May.', plain, lang)).toEqual({ lost: [], added: [], lostNot: false });
+    expect(checkPlain('Do not eat before 9:30 on Tuesday 14 May.', plain, lang)).toEqual({ lost: [], added: [], lostNot: false, strays: [] });
     // The same line cannot pass for another day, month or time.
     expect(checkPlain('Do not eat before 7:15 on Friday 14 October.', plain, lang).lost).toEqual(['7:15', 'Friday', 'October']);
   });
@@ -70,6 +70,11 @@ describe('what got lost', () => {
     DAYS.forEach((d, i) => days[i].forEach((n) => expect([n, DAYS.filter((x) => !checkPlain(`Come on ${x[0].toUpperCase()}${x.slice(1)}.`, `9 ${n} 9`, lang).lost.length)]).toEqual([n, [d]])));
     MONTHS.forEach((d, i) => months[i].forEach((n) => expect([n, MONTHS.filter((x) => !checkPlain(`Come on 9 ${x[0].toUpperCase()}${x.slice(1)}.`, `9 ${n} 9`, lang).lost.length)]).toEqual([n, [d]])));
   });
+  it.each([
+    ['ನಿಮ್ಮ ಫಲಿತಾಂಶಗಳು 5 ಮಾರ್ಚ್ ರೊಳಗೆ ಸಿದ್ಧ estarán.', 'kn', ['estarán']], ['A vérvételen 您 204-es szobában lesz.', 'hu', ['您']], ['मुझे blood टेस्ट', 'hi', ['blood']], ['Mr. Haddad, 5 mg ଗୋଟି', 'or', []],
+    ['名前はタロウです。', 'ja', []], ['See a@b.org and www.b.org', 'hi', ['See', 'and']], ['Vaš test', 'sr', ['Vaš', 'test']], ['Take the test.', 'en', []],
+  ])('finds words from another alphabet: %s', (line, lang, found) => expect(checkPlain('Mr. Haddad, your blood test. Take 5 mg by 5 March.', line, lang).strays).toEqual(found));
+  it('gives the AI the day and month names it needs, and no others', () => { expect(namesFor(['Come on Friday 5 March. You may.'], 'hr')).toBe('Friday = petak, March = ožujka'); expect(namesFor(['Come on Friday.'], 'es')).toBe(''); });
   it('knows every language in full', () => {
     for (const [lang, l] of Object.entries(LANGUAGES)) {
       expect([lang, l.counts.length, l.say.filter(Boolean).length]).toEqual([lang, 9, 4]);
@@ -90,8 +95,8 @@ describe('what got lost', () => {
     ['No food after midnight.', 'Eat food after midnight.', true], ['Take it without food.', 'Take it with food.', true], ['See No. 5.', 'See number 5.', false], ['No later than 5 May.', 'By 5 May.', false], ['There is no charge.', 'It is free.', false],
   ])('a lost "no": %s / %s', (s, p, lost) => expect(checkPlain(s, p, 'en').lostNot).toBe(lost));
   it('says it in words', () => {
-    expect(warnings({ lost: ['9:30', 'Tuesday'], added: ['14'], lostNot: true })).toEqual(['The original says 9:30 and Tuesday, and this line may not.', 'This line says 14, and the original does not.', 'The original has a "not" or "no", and this line may have lost it.']);
-    expect(warnings({ lost: [], added: [], lostNot: false })).toEqual([]);
+    expect(warnings({ lost: ['9:30', 'Tuesday'], added: ['14'], lostNot: true, strays: [] })).toEqual(['The original says 9:30 and Tuesday, and this line may not.', 'This line says 14, and the original does not.', 'The original has a "not" or "no", and this line may have lost it.']);
+    expect(warnings({ lost: [], added: [], lostNot: false, strays: [] })).toEqual([]);
   });
 });
 

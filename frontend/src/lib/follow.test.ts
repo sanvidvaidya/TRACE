@@ -10,12 +10,14 @@ describe('one retelling', () => {
     ['The demo must work by Tuesday 5 January at 3 pm.', 'The demo must work by Tue 5 January at 15:00.'],
     ['The drug may help some patients sleep.', 'The drug could help some patients sleep.'],
     ['Pay at least $50 within 30 days.', 'Pay a minimum of $50 within 30 days.'],
+    ['Take it twice a day.', 'Take it twice daily.'], ['Take it once a day.', 'Take it every day.'], ['Read the daily report.', 'Read the report.'], ['Wait 5 days or more.', 'Wait at least 5 days.'],
     ['Come back if the pain gets worse.', 'Come back when the pain gets worse.'],
   ])('is the same: %s / %s', (a, b) => expect(step(a, b)).toEqual({ changed: [], gone: [], added: [] }));
   it.each([
     ['Take 5 mg twice a day.', 'Take 50 mg twice a day.', /5.*50/],
     ['Take 5 mg twice a day.', 'Take 5 ml twice a day.', /5 mg.*5 ml/],
     ['Take the tablets for 3 weeks.', 'Take the tablets for 3 days.', /3 weeks.*3 days/],
+    ['Take 5 mg twice a day.', 'Take 5 mg daily.', /"twice" became "daily"/], ['Come in 2 weeks, or sooner if it bleeds.', 'Come in 2 weeks if it bleeds.', /or sooner/],
     ['Take one tablet twice a day.', 'Take one tablet three times a day.', /twice/],
     ['Do not stop the blood thinner.', 'Stop the blood thinner.', /"not"/],
     ['Stop the blood thinner.', 'Do not stop the blood thinner.', /"not"/],

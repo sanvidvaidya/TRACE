@@ -8,7 +8,7 @@ import { areTalks, talksForModel, tooLong } from '../lib/clashes';
 import { bytes, forModel, isTurn, MAX_BYTES } from '../lib/meeting';
 import { isLanguage, LANGUAGES } from '../lib/languages';
 import { NAMES } from '../lib/names';
-import { areLines } from '../lib/plain';
+import { areLines, namesFor } from '../lib/plain';
 import { GEMMA, LLAMA, mostItCanCost } from './budget';
 
 export { Budget } from './budget';
@@ -191,9 +191,10 @@ async function rewrite(request: Request, env: Env, visitor: string, how: string)
   const body = await readJson(request);
   if (!areLines(body?.lines) || !isLanguage(body.to)) return json({ error: 'Send a text of up to about two pages, and a language TRACE knows.' }, 400);
   const lines = (body.lines as string[]).map((l) => l.replace(/\s+/g, ' '));
+  const names = namesFor(lines, body.to);
   // Some scripts take several times the room of English.
   const room = Math.min(8000, 600 + lines.length * 60 + lines.join('').length * 1.5);
-  return entriesFrom(env, visitor, how, `Write in ${LANGUAGES[body.to].name}. A date there looks like this: ${DATE_IN(body.to)}.\n\n${lines.map((l, i) => `${i + 1} ${l}`).join('\n')}`, lines.length, Math.ceil(room), GEMMA);
+  return entriesFrom(env, visitor, how, `Write in ${LANGUAGES[body.to].name}. A date there looks like this: ${DATE_IN(body.to)}.${names && ` Names to use: ${names}.`}\n\n${lines.map((l, i) => `${i + 1} ${l}`).join('\n')}`, lines.length, Math.ceil(room), ['ga', 'cy', 'gd'].includes(body.to) ? LLAMA : GEMMA);
 }
 
 async function photo(request: Request, env: Env, visitor: string): Promise<Response> {

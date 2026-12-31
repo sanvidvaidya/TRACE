@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LANGUAGE_LIST, LANGUAGES } from '../lib/languages';
-import { areLines, cleanPlain, MAX_CHARS, MAX_LINES, Plain, Point, requestPhoto, requestPlain, sentences, shrink } from '../lib/plain';
+import { areLines, cleanPlain, MAX_CHARS, MAX_LINES, Plain, Point, checkPlain, ENGLISH, requestPhoto, requestPlain, sentences, shrink } from '../lib/plain';
 import { SAMPLE_LETTER, SAMPLE_PLAIN } from '../lib/samplePlain';
+import { calendarFile, datesIn, LetterDate, longDate } from '../lib/letterDates';
 import { track } from '../lib/events';
-import { Camera, FileText, Volume2 } from 'lucide-react';
+import { CalendarPlus, Camera, FileText, Volume2 } from 'lucide-react';
 import { copy, FIELD, MAIN, QUIET } from './CopyNote';
 
 interface Result { plain: Plain; lines: string[]; lang: string; sample: boolean }
@@ -12,7 +13,7 @@ interface Result { plain: Plain; lines: string[]; lang: string; sample: boolean 
 const Heading: React.FC<{ id?: string; lang: string; which: 0 | 1 | 3; big?: boolean }> = ({ id, lang, which, big }) => (
   <h2 id={id} className={big ? 'text-3xl sm:text-4xl font-bold' : 'text-2xl font-bold'}>
     <span lang={lang} dir="auto" className="block">{LANGUAGES[lang].say[which]}</span>
-    {lang !== 'en' && <span className="block text-[15px] font-medium text-ink-3">{LANGUAGES.en.say[which]}</span>}
+    {!lang.startsWith('en') && <span className="block text-[15px] font-medium text-ink-3">{LANGUAGES.en.say[which]}</span>}
   </h2>
 );
 
@@ -42,7 +43,7 @@ const Listen: React.FC<{ text: string; lang: string }> = ({ text, lang }) => {
   useEffect(() => {
     const speech = window.speechSynthesis;
     if (!speech) return;
-    const find = () => setVoice(speech.getVoices().find((v) => v.localService && v.lang.toLowerCase().split(/[-_]/)[0] === lang) ?? null);
+    const find = () => { const own = speech.getVoices().filter((v) => v.localService && v.lang.toLowerCase().split(/[-_]/)[0] === lang.split('-')[0]); setVoice(own.find((v) => v.lang.replace('_', '-') === lang) ?? own[0] ?? null); };
     find();
     speech.addEventListener?.('voiceschanged', find);
     return () => { speech.removeEventListener?.('voiceschanged', find); speech.cancel(); setOn(false); };
@@ -58,6 +59,50 @@ const Listen: React.FC<{ text: string; lang: string }> = ({ text, lang }) => {
     speechSynthesis.speak(u);
   };
   return <button onClick={press} className={`${QUIET} inline-flex items-center gap-1.5`}><Volume2 className="w-4 h-4" />{on ? 'Stop' : 'Listen'}</button>;
+};
+
+const save = (d: LetterDate, title: string) => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([calendarFile(d, title, `${d.day}-${d.line}-${Date.now()}`)], { type: 'text/calendar' }));
+  link.download = `${d.day}.ics`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+
+/** The exact dates, read by rules from the original and not from what the AI wrote. */
+const Dates: React.FC<{ lines: string[] }> = ({ lines }) => {
+  const dates = datesIn(lines, new Date().toLocaleDateString('en-CA'));
+  if (!dates.length) return null;
+  return (
+    <section aria-labelledby="dates" className="max-w-3xl">
+      <h2 id="dates" className="text-2xl font-bold">Dates to remember</h2>
+      <ul className="mt-3 border-t border-rule">{dates.map((d, i) => (
+        <li key={i} className="py-3 border-b border-rule flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-64"><p className="font-semibold">{longDate(d.day)}{d.time && `, ${d.time}`}</p><p className="text-[15px] text-ink-2 break-words">{lines[d.line]}</p>{d.odd && <p className="mt-2 px-3 py-2 bg-marker/40 text-[15px]">{d.odd}</p>}</div>
+          <button onClick={() => save(d, lines[d.line])} className={`${QUIET} inline-flex items-center gap-1.5`}><CalendarPlus className="w-4 h-4" />Add to calendar</button>
+        </li>
+      ))}</ul>
+    </section>
+  );
+};
+
+/** The reader says it back. Rules look for what they left out; nothing is sent. */
+const SayBack: React.FC<{ points: Point[]; lang: string }> = ({ points, lang }) => {
+  const [mine, setMine] = useState('');
+  const [checked, setChecked] = useState('');
+  const left = checked ? points.flatMap((p) => { const c = checkPlain(p.plain, checked, lang); return c.lost.length || c.lostNot ? [{ p, lost: [...c.lost, ...(c.lostNot ? ['the "not"'] : [])] }] : []; }) : [];
+  return (
+    <section aria-labelledby="back" className="max-w-3xl">
+      <h2 id="back" className="text-2xl font-bold">Did you get it right?</h2>
+      <form className="mt-2 space-y-3" onSubmit={(e) => { e.preventDefault(); setChecked(mine.trim()); }}>
+        <label htmlFor="mine" className="block text-[17px] text-ink-2">Without looking up, write what you have to do, and when. This stays on your device.</label>
+        <textarea id="mine" rows={3} lang={lang} dir="auto" value={mine} onChange={(e) => { setMine(e.target.value); setChecked(''); }} className="w-full p-4 bg-sheet border border-rule focus:border-ink outline-none font-copy text-xl leading-relaxed resize-y" />
+        <button type="submit" disabled={!mine.trim()} className={QUIET}>Compare it with the letter</button>
+      </form>
+      <div role="status">{checked && (left.length ? <><p className="mt-4 font-semibold">Look at {left.length === 1 ? 'this line' : 'these lines'} again:</p><ul className="mt-2 space-y-2">{left.map(({ p, lost }, i) => <li key={i} className="bg-sheet border-2 border-warn p-4"><p lang={lang} dir="auto" className="font-copy text-xl break-words">{p.plain}</p><p className="text-[15px] text-ink-2 mt-1">You did not mention: {lost.join(', ')}.</p></li>)}</ul></>
+        : <p className="mt-4 text-[17px]">You mentioned every number{ENGLISH.test(points.map((p) => p.plain).join(' ')) && ', day and "not"'}. TRACE cannot judge the meaning, so read the lines once more.</p>)}</div>
+    </section>
+  );
 };
 
 /** Any text in plain words, in a language of choice, with the original beside every line. */
@@ -169,11 +214,13 @@ export const PlainPage: React.FC = () => {
             <p className="text-[15px] mt-1">No simple line covers these. Read them yourself.</p>
             <ul className="mt-3 space-y-2 list-disc pl-5">{plain.missed.map((i) => <li key={i} className="break-words">{lines[i]}</li>)}</ul>
           </section>}
+          <Dates lines={lines} />
           {plain.words.length > 0 && <section aria-labelledby="words" className="max-w-3xl">
             <h2 id="words" className="text-2xl font-bold">Hard words</h2>
             <dl className="mt-3 border-t border-rule">{plain.words.map((w) => <div key={w.word} className="py-3 border-b border-rule sm:flex gap-6"><dt className="font-semibold sm:w-48 shrink-0 break-words">{w.word}</dt><dd lang={result.lang} dir="auto" className="m-0 text-ink-2 break-words">{w.means}</dd></div>)}</dl>
           </section>}
         </div>
+        {part('do').length > 0 && <SayBack key={`${result.lang}${lines[0]}`} points={part('do')} lang={result.lang} />}
         <div className="flex flex-wrap gap-2">
           <button onClick={() => copy(all, 'Simple version copied')} className={QUIET}>Copy the simple version</button>
           <Listen text={all} lang={result.lang} />
