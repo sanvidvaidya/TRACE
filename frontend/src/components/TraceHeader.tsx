@@ -1,4 +1,5 @@
 import React from 'react';
+import { TraceMark } from './TraceMark';
 import { Network, FileText, Zap, ClipboardCheck, RotateCcw } from 'lucide-react';
 
 export type SpatialMode = 'LANDING' | 'CANVAS' | 'BLAST_RADIUS' | 'CERTIFICATION';
@@ -22,9 +23,8 @@ export const NAV_ITEMS: Array<{ id: SpatialMode; label: string; icon: React.Elem
 
 export const TraceHeader: React.FC<TraceHeaderProps> = ({ activeMode, onSelectMode, isReady, left, hasSimulatedFailures, onResetFailures }) => (
   <header className="fixed top-0 inset-x-0 z-50 h-14 bg-desk border-b border-rule px-4 sm:px-6 lg:px-8 flex items-center gap-4 sm:gap-8">
-    <button onClick={() => onSelectMode('LANDING')} aria-label="TRACE, go to the plan" className="relative shrink-0 font-copy font-semibold text-xl tracking-[0.02em] cursor-pointer pb-0.5">
-      TRACE
-      <svg viewBox="0 0 64 6" className="absolute left-0 -bottom-0.5 w-full h-1.5" aria-hidden="true"><path d="M1 4 Q9 1 16 3.5 T32 3.5 T48 3.5 T63 2.5" fill="none" stroke="var(--color-red)" strokeWidth="2" strokeLinecap="round" /></svg>
+    <button onClick={() => onSelectMode('LANDING')} aria-label="TRACE, go to the plan" title={isReady ? 'Gap closed: this plan is ready' : 'Gap open: this plan still has problems'} className="shrink-0 inline-flex items-center gap-2 font-bold text-xl tracking-[-0.01em] cursor-pointer">
+      <TraceMark closed={isReady} className="h-6 w-auto overflow-visible" />TRACE
     </button>
 
     {/* A tab bar at the bottom on phones. */}

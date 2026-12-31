@@ -1,6 +1,6 @@
 /** What the marked-up plan draws: which words to highlight, and what has changed since the plan was loaded. */
 import { TraceNode, VersionSnapshot } from '../types/trace';
-import { AMBIGUITY_PATTERNS } from './readinessEngine';
+import { AMBIGUITY_PATTERNS, detectConflicts } from './readinessEngine';
 
 export interface Mark {
   start: number;
@@ -75,13 +75,35 @@ function readable(parts: Change[]): Change[] {
 
 const STARTS_FRESH = /^(?:Imported (?!.* into the current project$)|Loaded |Reset )/;
 
-/** The requirements as they were when this plan was loaded, or in the oldest version still kept. Newest entry first. */
-export function originals(history: VersionSnapshot[], title: string): Map<string, TraceNode> {
+/** This plan as it was loaded, or the oldest version still kept. Newest entry first. */
+export function firstVersion(history: VersionSnapshot[], title: string): VersionSnapshot | undefined {
   let first: VersionSnapshot | undefined;
   for (const h of history) {
     if (h.projectTitle && h.projectTitle !== title) break;
     first = h;
     if (STARTS_FRESH.test(h.title)) break;
   }
-  return new Map((first?.nodes || []).filter((n) => n.node_type === 'REQUIREMENT').map((n) => [n.id, n]));
+  return first;
+}
+
+export function originals(history: VersionSnapshot[], title: string): Map<string, TraceNode> {
+  return new Map((firstVersion(history, title)?.nodes || []).filter((n) => n.node_type === 'REQUIREMENT').map((n) => [n.id, n]));
+}
+
+/** What a person did to get here, counted from the change log. Leaves out anything that did not happen. */
+export function whatChanged(history: VersionSnapshot[], title: string, nodes: TraceNode[], score: number): string[] {
+  const first = firstVersion(history, title);
+  if (!first) return [];
+  const before = originals(history, title);
+  const reqs = nodes.filter((n) => n.node_type === 'REQUIREMENT');
+  const passed = (list: TraceNode[]) => list.filter((n) => n.node_type === 'TEST_CASE' && n.test_status === 'PASSED').length;
+  const count = (n: number, one: string, many: string) => (n > 0 ? [`${n} ${n === 1 ? one : many}`] : []);
+  const same = (a: TraceNode, b: TraceNode) => a.description === b.description && a.owner === b.owner && (a.acceptance_criteria || []).join('\n') === (b.acceptance_criteria || []).join('\n');
+  return [
+    ...count(detectConflicts([...before.values()]).length - detectConflicts(reqs).length, 'contradiction settled', 'contradictions settled'),
+    ...count(reqs.filter((r) => before.has(r.id) && !same(r, before.get(r.id)!)).length, 'requirement changed', 'requirements changed'),
+    ...count(reqs.filter((r) => !before.has(r.id)).length, 'requirement added', 'requirements added'),
+    ...count(passed(nodes) - passed(first.nodes), 'more test recorded as passed', 'more tests recorded as passed'),
+    ...(first.score !== score ? [`Score from ${first.score.toFixed(1)} to ${score.toFixed(1)}`] : []),
+  ];
 }

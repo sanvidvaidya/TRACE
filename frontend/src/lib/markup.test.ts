@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { findMarks, originals, wordDiff } from './markup';
-import { acceptTerm, applyAuditFix, auditRequirement } from './readinessEngine';
+import { findMarks, originals, whatChanged, wordDiff } from './markup';
+import { resolveConflict, detectConflicts, acceptTerm, applyAuditFix, auditRequirement } from './readinessEngine';
 import { INITIAL_NODES } from '../data/phoenixData';
 import { importSource } from './parsers';
 import { VersionSnapshot } from '../types/trace';
@@ -56,5 +56,20 @@ describe('originals', () => {
   it('starts again after a reset, but not after adding a file to the plan', () => {
     expect(originals([snap('x', 'c'), snap('Reset to the Project Phoenix sample', 'b'), snap('y', 'a')], 'P').get('REQ-001')!.description).toBe('b');
     expect(originals([snap('Imported "Q" into the current project', 'c'), snap('Imported "P"', 'a')], 'P').get('REQ-001')!.description).toBe('a');
+  });
+});
+
+describe('whatChanged', () => {
+  const start: VersionSnapshot = { id: '0', title: 'Loaded Project Phoenix sample', projectTitle: 'P', timestamp: '', nodesCount: 1, score: 81.7, nodes: INITIAL_NODES, edges: [] };
+  it('says nothing when nothing happened', () => expect(whatChanged([start], 'P', INITIAL_NODES, 81.7)).toEqual([]));
+  it('counts only what a person really did', () => {
+    const reqs = INITIAL_NODES.filter((n) => n.node_type === 'REQUIREMENT');
+    const r = resolveConflict(reqs, detectConflicts(reqs)[0], 0) as any;
+    const fixed = r.updates || r;
+    const nodes = INITIAL_NODES.map((n) => (fixed[n.id] as typeof n) || n);
+    const said = whatChanged([start], 'P', nodes, 88.3);
+    expect(said).toContain('1 contradiction settled');
+    expect(said).toContain('Score from 81.7 to 88.3');
+    expect(said.join()).not.toMatch(/test|added/);
   });
 });

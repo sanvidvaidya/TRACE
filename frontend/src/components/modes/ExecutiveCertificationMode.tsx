@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { TraceMark } from '../TraceMark';
+import { whatChanged } from '../../lib/markup';
 import { isPlaceholderCriterion } from '../../lib/readinessEngine';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot } from '../../types/trace';
 import { ScoreBreakdown } from '../ScoreBreakdown';
@@ -27,6 +29,13 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
   nodes, edges, readiness, projectTitle, onUpdateTestStatus, onDraftTest, onSelectMode, history, onRestore, initialTab = 'SCORE',
 }) => {
   const [tab, setTab] = useState<Tab>(initialTab);
+  // Starts open, so the piece is seen sliding home.
+  const [closed, setClosed] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setClosed(readiness.is_ready), readiness.is_ready ? 500 : 0);
+    return () => clearTimeout(t);
+  }, [readiness.is_ready]);
+  const did = readiness.is_ready ? whatChanged(history, projectTitle, nodes, readiness.total_score) : [];
   const reqs = nodes.filter((n) => n.node_type === 'REQUIREMENT');
   const tests = nodes.filter((n) => n.node_type === 'TEST_CASE');
   const tested = new Set<string>();
@@ -60,10 +69,11 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
 
   return (
     <div className="max-w-5xl mx-auto pb-16 pt-8 space-y-6">
-      <h1 className="text-3xl sm:text-4xl font-bold leading-tight">Can this ship? Here is the working.</h1>
+      <h1 className="text-3xl sm:text-4xl font-bold leading-tight">{readiness.is_ready ? 'The gap is closed. This plan can ship.' : 'Can this ship? Here is the working.'}</h1>
 
       {/* Verdict */}
       <div className={`p-5 rounded-sm border flex flex-col sm:flex-row sm:items-center gap-5 ${readiness.is_ready ? 'bg-ok-wash border-ok' : 'bg-red-wash border-red'}`}>
+        <TraceMark closed={closed} className={`shrink-0 w-auto overflow-visible mr-2 transition-[height] duration-500 ${readiness.is_ready ? 'h-28' : 'h-14'}`} />
         <div className="shrink-0">
           <div className="text-[13px] text-ink-3">Weighted score</div>
           <div className="text-4xl font-bold text-ink">{readiness.total_score.toFixed(1)}</div>
@@ -80,6 +90,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
               {readiness.blocker_details.map((b) => <li key={b.id}>{b.message}</li>)}
             </ul>
           )}
+          {did.length > 0 && <p className="text-[15px] font-medium">{did.join('. ')}.</p>}
           {readiness.not_assessed.length > 0 && <p className="text-sm text-ink-3">Not assessed: {readiness.not_assessed.join(', ')}. Your project has none of these, so the score says nothing about them.</p>}
         </div>
         {!readiness.is_ready && (

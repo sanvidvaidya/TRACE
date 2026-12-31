@@ -48,6 +48,21 @@
 .tie { stroke-dasharray: 1; stroke-dashoffset: 0; animation: draw 0.8s 0.8s ease-out backwards; }
 @keyframes draw { from { stroke-dashoffset: 1; } }
 
+/* The logo's missing piece. */
+.piece { transform: translateX(15px); fill: var(--color-red); transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), fill 0.25s 0.35s; }
+.piece[data-closed='true'] { transform: none; fill: var(--color-ok); }
+
+/* The opening: three beats while the picture holds still. */
+.story-stage { display: flex; flex-direction: column; justify-content: center; gap: clamp(16px, 2.6svh, 30px); padding: 28px 0; }
+.beat { transition: opacity 0.35s, visibility 0.35s; }
+.beat[data-on='false'] { opacity: 0; visibility: hidden; }
+.story-line { animation-duration: 0.9s; animation-delay: 0.25s; transition: stroke 0.35s; }
+@media (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+  .story { height: 230svh; }
+  .story-stage { position: sticky; top: 56px; min-height: calc(100svh - 56px); }
+}
+@media (max-width: 639px) { .story-stage { padding-bottom: 76px; } }
+
 .node rect, .link { transition: fill 0.35s, stroke 0.35s, opacity 0.2s; }
 
 @media (prefers-reduced-motion: reduce) {

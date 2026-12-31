@@ -78,8 +78,10 @@ export const App: React.FC = () => {
   const wasReady = useRef(readiness.is_ready);
   useEffect(() => {
     if (readiness.is_ready && !wasReady.current) track('reached_ready', projectTitle === PHOENIX_TITLE ? 'sample' : 'own');
+    // The verdict sits at the top of the Launch page, above the test that has just been recorded.
+    if (readiness.is_ready && !wasReady.current && activeMode === 'CERTIFICATION') window.scrollTo({ top: 0, behavior: 'smooth' });
     wasReady.current = readiness.is_ready;
-  }, [readiness.is_ready, projectTitle]);
+  }, [readiness.is_ready, projectTitle, activeMode]);
 
   const goTo = (mode: SpatialMode) => {
     setFocus({});

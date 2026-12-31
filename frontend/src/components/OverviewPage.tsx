@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot } from '../types/trace';
 import { SpatialMode } from './TraceHeader';
+import { OpeningStory } from './OpeningStory';
+import { TraceMark } from './TraceMark';
 import { MarkedPlan, PlanActions } from './MarkedPlan';
 import { nextFixes, NextFix } from '../lib/readinessEngine';
 import { ArrowRight, CheckCircle2, ExternalLink } from 'lucide-react';
@@ -27,7 +29,20 @@ const file = (p: string) => `${REPO}/blob/main/${p}`;
 const QUIET = 'px-3.5 py-2 rounded-sm border border-rule hover:border-ink bg-sheet text-[15px] font-medium cursor-pointer';
 const MAIN = 'px-3.5 py-2 rounded-sm bg-ink hover:bg-ink-2 disabled:opacity-40 disabled:cursor-not-allowed text-sheet text-[15px] font-semibold cursor-pointer';
 
+/** A failure on its way through the map. */
+const SpreadArt = () => (
+  <svg viewBox="0 0 220 80" className="h-20 w-auto mb-5" aria-hidden="true" fill="var(--color-sheet)" stroke="var(--color-rule-strong)" strokeWidth="1.5">
+    <path d="M40 63H76M122 63H158" fill="none" stroke="var(--color-line)" />
+    <path d="M40 17H76M122 17H158M99 28V52" fill="none" stroke="var(--color-red)" strokeWidth="2" />
+    <rect x="1" y="6" width="40" height="22" /><rect x="1" y="52" width="40" height="22" /><rect x="158" y="52" width="46" height="22" />
+    <g stroke="var(--color-red)" strokeWidth="2"><rect x="76" y="52" width="46" height="22" fill="var(--color-red-wash)" /><rect x="158" y="6" width="46" height="22" fill="var(--color-red-wash)" /><rect x="1" y="6" width="40" height="22" fill="var(--color-red-wash)" /><rect x="76" y="6" width="46" height="22" fill="var(--color-red)" /></g>
+  </svg>
+);
+
 export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, history, focus, onSelectMode, onOpenIngest, onPastePlan, onFix, onDownload, isSample, isSaved, ...planActions }) => {
+  // Only for someone new to the page. Decided once, so the page never jumps while they are working on the plan.
+  const [firstVisit] = useState(history.length <= 1 && !focus.id);
+  const story = firstVisit && isSample;
   const [pasting, setPasting] = useState(false);
   const [plan, setPlan] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
@@ -51,15 +66,20 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
   };
 
   return (
-    <div className="max-w-6xl mx-auto pb-20 pt-9 sm:pt-12 space-y-14">
+    <div className={`max-w-6xl mx-auto pb-20 space-y-14 ${story ? '' : 'pt-9 sm:pt-12'}`}>
+      {story && <OpeningStory actions={<>
+        <button onClick={() => document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className={MAIN}>See a plan marked up</button>
+        <button onClick={openPaste} className={QUIET}>Paste your own</button>
+      </>} />}
       <div className="space-y-8">
-        <div className="grid lg:grid-cols-[1.25fr_1fr] gap-x-12 gap-y-4 items-end">
-          <h1 className="text-[34px] sm:text-5xl font-bold leading-[1.06]">Find the gaps in a product plan before anyone writes code</h1>
-          <p className="text-[17px] leading-relaxed text-ink-2">
-            TRACE reads a plan the way a careful editor would. It marks what is vague, what contradicts and what nobody can test.
-            {isSample ? ' Try it on the made-up plan below, or paste your own.' : ''}
-          </p>
-        </div>
+        {story ? (
+          <div className="max-w-2xl">
+            <h2 className="text-3xl sm:text-4xl font-bold leading-tight">Now try it on a whole plan</h2>
+            <p className="text-[17px] leading-relaxed text-ink-2 mt-2">This one is made up, and everything on it works. Press a fix in the margin, or paste a plan of your own.</p>
+          </div>
+        ) : (
+          <h1 className="text-3xl sm:text-4xl font-bold leading-tight">The plan, marked up</h1>
+        )}
 
         {pasting && (
           <form onSubmit={(e) => { e.preventDefault(); check(); }} className="bg-sheet border border-ink p-5 sm:p-8 space-y-3">
@@ -122,6 +142,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
             ['CERTIFICATION', 'Try to launch', 'See why a plan with a decent score can still be blocked. Draft the missing tests, then record their results.'],
           ] as Array<[SpatialMode, string, string]>).map(([mode, title, text]) => (
             <button key={mode} onClick={() => onSelectMode(mode)} className="group text-left p-6 bg-sheet border border-rule hover:border-ink cursor-pointer">
+              {mode === 'BLAST_RADIUS' ? <SpreadArt /> : <TraceMark closed={false} className="h-20 w-auto mb-5 overflow-visible" />}
               <span className="flex items-center justify-between text-xl font-semibold">{title}<ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" /></span>
               <span className="block text-[15px] text-ink-2 leading-relaxed mt-1.5">{text}</span>
             </button>
