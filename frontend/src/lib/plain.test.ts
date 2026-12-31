@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { areLines, checkPlain, cleanPlain, LANGUAGES, MAX_CHARS, sentences, warnings } from './plain';
+import { areLines, checkPlain, cleanPlain, MAX_CHARS, sentences, warnings } from './plain';
+import { countsIn, LANGUAGES } from './languages';
 import { SAMPLE_LETTER, SAMPLE_PLAIN } from './samplePlain';
 
 describe('splitting a text', () => {
@@ -47,6 +48,29 @@ describe('what got lost', () => {
     const lines = ['The rate changes on 1 May.', 'You can leave before that date.'];
     expect(cleanPlain([{ type: 'do', lines: [2], plain: 'You can leave before 1 May.' }, { type: 'know', lines: [1], plain: 'It changes on 1 May.' }], lines, 'en').points.flatMap((p) => p.warn)).toEqual([]);
     expect(cleanPlain([{ type: 'do', lines: [2], plain: 'You can leave before 7 May.' }], lines, 'en').points[0].warn).toHaveLength(1);
+  });
+  // One faithful line in each language: a weekday, a month, a time and a "not" must all be found.
+  it.each([
+    ['ar', 'لا تأكل قبل الساعة 9:30 يوم الثلاثاء 14 مايو.'], ['ar', 'لا تأكل قبل الساعة ٩:٣٠ يوم الثلاثاء ١٤ مايو.'], ['bn', 'মঙ্গলবার, ১৪ মে ৯:৩০-এর আগে খাবেন না।'], ['zh', '5月14日星期二9:30之前不要吃东西。'], ['zh', '5月14日周二9:30之前请勿进食。'],
+    ['nl', 'Eet niet voor 9.30 uur op dinsdag 14 mei.'], ['fil', 'Huwag kumain bago mag-9:30 sa Martes, Mayo 14.'], ['fr', 'Ne mangez pas avant 9h30 le mardi 14 mai.'], ['de', 'Essen Sie am Dienstag, 14. Mai, vor 9:30 Uhr nichts.'],
+    ['gu', 'મંગળવાર, 14 મેના રોજ 9:30 પહેલાં ખાશો નહીં.'], ['hi', 'मंगलवार, 14 मई को 9:30 से पहले न खाएँ।'], ['id', 'Jangan makan sebelum pukul 9.30 pada hari Selasa, 14 Mei.'], ['it', 'Non mangi prima delle 9:30 di martedì 14 maggio.'],
+    ['ja', '5月14日火曜日の9:30より前に食べないでください。'], ['ko', '5월 14일 화요일 9:30 전에 드시지 마세요.'], ['mr', 'मंगळवार, 14 मे रोजी 9:30 पूर्वी खाऊ नका.'], ['pl', 'Nie jedz przed 9:30 we wtorek 14 maja.'], ['pt', 'Não coma antes das 9h30 na terça-feira, 14 de maio.'],
+    ['pa', 'ਮੰਗਲਵਾਰ, 14 ਮਈ ਨੂੰ 9:30 ਤੋਂ ਪਹਿਲਾਂ ਨਾ ਖਾਓ।'], ['ru', 'Не ешьте до 9:30 во вторник, 14 мая.'], ['es', 'No coma antes de las 9:30 del martes 14 de mayo.'], ['sw', 'Usile kabla ya saa 9:30 siku ya Jumanne, 14 Mei.'], ['ta', 'செவ்வாய்க்கிழமை, மே 14 அன்று 9:30க்கு முன் சாப்பிட வேண்டாம்.'],
+    ['te', 'మంగళవారం, మే 14న 9:30కి ముందు తినవద్దు.'], ['th', 'ห้ามกินก่อน 9:30 วันอังคารที่ 14 พฤษภาคม'], ['tr', '14 Mayıs Salı günü 9:30’dan önce yemeyin.'], ['uk', 'Не їжте до 9:30 у вівторок, 14 травня.'], ['ur', 'منگل، 14 مئی کو 9:30 سے پہلے نہ کھائیں۔'], ['vi', 'Đừng ăn trước 9:30 thứ Ba, ngày 14 tháng 5.'],
+  ])('raises no false alarm in %s: %s', (lang, plain) => {
+    expect(checkPlain('Do not eat before 9:30 on Tuesday 14 May.', plain, lang)).toEqual({ lost: [], added: [], lostNot: false });
+    // The same line cannot pass for another day, month or time.
+    expect(checkPlain('Do not eat before 7:15 on Friday 14 October.', plain, lang).lost).toEqual(['7:15', 'Friday', 'October']);
+  });
+  it('knows every language in full', () => {
+    for (const [lang, l] of Object.entries(LANGUAGES)) {
+      expect([lang, l.counts.length, l.say.filter(Boolean).length]).toEqual([lang, 9, 4]);
+      l.counts.forEach((ways, i) => expect([lang, countsIn(ways.split('|')[0], lang)]).toEqual([lang, expect.arrayContaining([String(i + 2)])]));
+    }
+  });
+  it('does not take English words for numbers in other languages', () => {
+    // "due" is two in Italian and "on" is ten in Turkish.
+    expect(checkPlain('The payment is due on Monday.', 'Pay in 2 days and 10 hours, on Monday.', 'en').added).toEqual(['2', '10']);
   });
   it('says it in words', () => {
     expect(warnings({ lost: ['9:30', 'Tuesday'], added: ['14'], lostNot: true })).toEqual(['The original says 9:30 and Tuesday, and this line may not.', 'This line says 14, and the original does not.', 'The original says not to do something, and this line may have lost that.']);

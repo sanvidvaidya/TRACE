@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import worker, { Env } from './index';
 
 const call = (body: unknown, env: Env) => worker.fetch(new Request('https://trace.test/api/plain', { method: 'POST', headers: { origin: 'https://trace.test' }, body: JSON.stringify(body) }), env);
-const ai = (response: unknown) => ({ run: vi.fn(async (_m: string, _i: any) => ({ response })) });
+const ai = (content: unknown) => ({ run: vi.fn(async (_m: string, _i: any) => ({ choices: [{ message: { content } }] })) });
 describe('plain words', () => {
   it('numbers the lines and names the language', async () => {
     const AI = ai('{"entries": []}');

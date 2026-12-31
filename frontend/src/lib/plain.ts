@@ -3,30 +3,9 @@
  * compare the two. So the original is always the real one, and a skipped sentence cannot go unnoticed.
  */
 import { COUNT, DAYS, MONTHS } from './clashes';
+import { countsIn, fold, LANGUAGES } from './languages';
 import { alike, and, isText } from './meeting';
 
-/** The languages the model's makers support. */
-export const LANGUAGES: Record<string, { name: string; own: string; not: RegExp }> = {
-  en: { name: 'English', own: 'English', not: /\b(?:not|no|never|none|nothing|cannot|without|avoid|stop|unable|forbidden)\b|n['’]t\b/i },
-  hi: { name: 'Hindi', own: 'हिन्दी', not: /नहीं|(?:^|\s)न(?:\s|$)|(?:^|\s)ना(?:\s|$)|मत|बिना|मना|वर्जित/ },
-  es: { name: 'Spanish', own: 'Español', not: /(?:^|[^\p{L}])(?:no|nunca|nada|ning\p{L}*|sin|ni|evit\p{L}*|prohibid\p{L}*)(?![\p{L}])/iu },
-  fr: { name: 'French', own: 'Français', not: /(?:^|[^\p{L}])(?:ne|n['’]\p{L}+|pas|jamais|rien|aucun\p{L}*|sans|évite\p{L}*|interdit\p{L}*)(?![\p{L}])/iu },
-  de: { name: 'German', own: 'Deutsch', not: /\b(?:nicht|kein\p{L}*|nie|niemals|nichts|ohne|verboten|vermeide\p{L}*)\b/iu },
-  it: { name: 'Italian', own: 'Italiano', not: /(?:^|[^\p{L}])(?:non|mai|niente|nessun\p{L}*|senza|evit\p{L}*|vietat\p{L}*)(?![\p{L}])/iu },
-  pt: { name: 'Portuguese', own: 'Português', not: /(?:^|[^\p{L}])(?:não|nunca|nada|nenhum\p{L}*|sem|nem|evit\p{L}*|proibid\p{L}*)(?![\p{L}])/iu },
-  th: { name: 'Thai', own: 'ไทย', not: /ไม่|ห้าม|อย่า|งด|ปราศจาก/ },
-};
-/** Two to ten in each language. */
-const COUNTS: Record<string, string[]> = Object.fromEntries(Object.entries({
-  en: COUNT.slice(1).join(' '), hi: 'दो तीन चार पांच|पाँच छह|छः|छ सात आठ नौ दस', es: 'dos tres cuatro cinco seis siete ocho nueve diez', fr: 'deux trois quatre cinq six sept huit neuf dix',
-  de: 'zwei drei vier fünf sechs sieben acht neun zehn', it: 'due tre quattro cinque sei sette otto nove dieci', pt: 'dois|duas três quatro cinco seis sete oito nove dez', th: 'สอง สาม สี่ ห้า หก เจ็ด แปด เก้า สิบ',
-}).map(([lang, words]) => [lang, words.split(' ')]));
-/** Numbers written as words. Thai puts no spaces between words, so there a part of the text is enough. */
-const countsIn = (text: string, lang: string) => {
-  const words = new Set(text.toLowerCase().split(/[^\p{L}\p{M}]+/u));
-  return COUNTS[lang].flatMap((ways, i) => (ways.split('|').some((w) => (lang === 'th' ? text.includes(w) : words.has(w))) ? [String(i + 2)] : []));
-};
-export const isLanguage = (v: unknown): v is string => typeof v === 'string' && Object.hasOwn(LANGUAGES, v);
 export const MAX_CHARS = 6000;
 const MAX_LINES = 120;
 export const areLines = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.length <= MAX_LINES && v.every(isText) && v.join('').length <= MAX_CHARS;
@@ -46,33 +25,46 @@ export function sentences(text: string): string[] {
 
 /* ---------------- comparing ---------------- */
 
+const ENGLISH = /\b(?:the|and|your?|is|are|will|with|this)\b/i;
+
 export interface Check { lost: string[]; added: string[]; lostNot: boolean }
 
-/** 1,000 and 1.000 are the same number written in two countries, so only the digits count. Hindi and Thai digits become 0 to 9. */
-/** Hindi letters can be written with or without a dot below. */
-const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\u093c/g, '').normalize('NFC');
-const digits = (s: string) => s.replace(/[०-९๐-๙]/g, (c) => String((c.codePointAt(0)! - (c < '๐' ? 0x966 : 0xe50)) % 10));
-const numbersIn = (s: string) => (digits(s).match(/\d+(?:[.,:]\d+)*/g) ?? []);
+/** Where the digits of other scripts start: Arabic, Persian and Urdu, Hindi and Marathi, Bengali, Punjabi, Gujarati, Tamil, Telugu, Thai, wide. */
+const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xbe6, 0xc66, 0xe50, 0xff10];
+const digits = (s: string) => s.replace(/\p{Nd}/gu, (c) => { const at = c.codePointAt(0)!; const zero = ZEROS.find((z) => at >= z && at < z + 10); return zero ? String(at - zero) : c; });
+/** 1,000 and 1.000 are the same number, and 9:30 is 9h30 in France, so only the digits count. */
+const NUMBER = /\d+(?:[.,:h：]\d+)*/g;
+const numbersIn = (s: string) => digits(s).match(NUMBER) ?? [];
 const bare = (n: string) => n.replace(/\D/g, '');
 
-/** The first letters of a day or month in a language, which survive endings and short forms. */
-function stem(lang: string, kind: 'weekday' | 'month', index: number): string {
-  const day = kind === 'month' ? new Date(Date.UTC(2027, index, 15)) : new Date(Date.UTC(2027, 0, 3 + index));
-  const name = day.toLocaleDateString(lang, { [kind]: 'long', timeZone: 'UTC' });
-  return fold(name).replace(/^วัน/, '').slice(0, lang === 'th' ? 4 : 3);
+/** The start of a day or month name, which survives endings and short forms. Some languages change the name next to a day. */
+function stems(lang: string, kind: 'weekday' | 'month', index: number): string[] {
+  const date = kind === 'month' ? new Date(Date.UTC(2027, index, 15)) : new Date(Date.UTC(2027, 0, 3 + index));
+  return [{}, { day: 'numeric' as const, month: 'long' as const }].map((more) => {
+    const all = new Intl.DateTimeFormat(lang, { [kind]: 'long', timeZone: 'UTC', ...more }).formatToParts(date);
+    // Chinese, Japanese, Korean and Vietnamese number their months: the unit is part of the name.
+    const at = all.findIndex((p) => p.type === kind);
+    const name = fold(/^\d+$/.test(all[at].value) ? all[at].value + (all[at + 1]?.value ?? '') : all[at].value).replace(/^(?:วัน|ال)/, '');
+    if (lang === 'zh' && kind === 'weekday') return name.slice(-1);
+    return lang === 'vi' || /\d/.test(name) ? name.trim() : name.slice(0, lang === 'th' ? 4 : 3);
+  });
 }
+const names = (said: string, lang: string, kind: 'weekday' | 'month', index: number) =>
+  // "2月" must not be found inside "12月".
+  stems(lang, kind, index).some((n) => new RegExp(`(?<!\\d)${n}${/\d$/.test(n) ? '(?!\\d)' : ''}`, 'u').test(said));
 
 /** Finds numbers, days, months and "not" that are in one text and not in the other. Reads day names and "not" in English originals only. */
 export function checkPlain(source: string, plain: string, lang: string, all = source): Check {
-  const said = fold(plain);
+  const said = digits(fold(plain));
   const has = new Set([...numbersIn(plain).map(bare), ...countsIn(plain, lang)]);
   const lost: { at: number; words: string }[] = [];
-  const known = new Set(Object.keys(COUNTS).flatMap((l) => countsIn(all, l)));
+  // English words can be numbers elsewhere: "due" is two in Italian, "on" is ten in Turkish.
+  const known = new Set((ENGLISH.test(all) ? ['en'] : Object.keys(LANGUAGES)).flatMap((l) => countsIn(all, l)));
   for (const n of numbersIn(all)) known.add(bare(n));
-  for (const m of digits(source).matchAll(/\d+(?:[.,:]\d+)*/g)) {
+  for (const m of digits(source).matchAll(NUMBER)) {
     const [n] = m;
     // Many countries write 6 pm as 18.
-    const [hour, ...rest] = n.split(/[:.]/);
+    const [hour, ...rest] = n.split(/[:.h]/);
     const late = /^\s*p\.?m\b/i.test(source.slice(m.index + n.length)) && Number(hour) < 12 ? [Number(hour) + 12, ...rest].join('') : bare(n);
     known.add(late);
     if (!has.has(bare(n)) && !has.has(late)) lost.push({ at: m.index, words: n });
@@ -88,12 +80,14 @@ export function checkPlain(source: string, plain: string, lang: string, all = so
     const day = DAYS.indexOf(word);
     // "May" at the start of a sentence asks for something: "May I".
     const month = word === 'may' && !/\d/.test(source.slice(Math.max(0, m.index - 4), m.index + 7)) ? -1 : MONTHS.indexOf(word);
-    if ((day >= 0 && !said.includes(stem(lang, 'weekday', day))) || (month >= 0 && !said.includes(stem(lang, 'month', month)))) lost.push({ at: m.index, words: m[0] });
+    // Some languages write May as the fifth month.
+    if (month >= 0) known.add(String(month + 1));
+    if ((day >= 0 && !names(said, lang, 'weekday', day)) || (month >= 0 && !names(said, lang, 'month', month))) lost.push({ at: m.index, words: m[0] });
   }
   return {
     lost: [...new Set(lost.sort((a, b) => a.at - b.at).map((l) => l.words))],
     added: [...new Set(numbersIn(plain).filter((n) => !known.has(bare(n))))],
-    lostNot: /\b(?:not|never|cannot|refrain|avoid|prohibited|forbidden)\b|n['’]t\b/i.test(source.replace(/\bnot (?:less|more|later|earlier|fewer) than\b/gi, '')) && !LANGUAGES[lang].not.test(plain),
+    lostNot: /\b(?:not|never|cannot|refrain|avoid|prohibited|forbidden)\b|n['’]t\b/i.test(source.replace(/\bnot (?:less|more|later|earlier|fewer) than\b/gi, '')) && !LANGUAGES[lang].not.test(fold(plain)),
   };
 }
 
@@ -124,15 +118,36 @@ export function cleanPlain(entries: unknown, lines: string[], lang: string): Pla
   return out;
 }
 
-export async function requestPlain(lines: string[], to: string): Promise<Plain> {
+async function ask(path: string, send: unknown): Promise<any> {
   let res: Response;
   try {
-    res = await fetch('/api/plain', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lines, to }) });
+    res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(send) });
   } catch {
     throw new Error('Could not reach the AI. Check your connection and try again.');
   }
   const body = await res.json().catch(() => null);
-  if (!res.ok || !Array.isArray(body?.entries)) throw new Error(body?.error || 'The AI is not available right now.');
+  if (!res.ok || !body) throw new Error(body?.error || 'The AI is not available right now.');
+  return body;
+}
+
+/** The words in a photo, as the AI reads them. */
+export const requestPhoto = async (photo: string): Promise<string> => (await ask('/api/photo', { photo })).text;
+
+/** Makes a photo small enough to send. Drawing it again also drops the place and time a phone stores in it. */
+export async function shrink(file: File): Promise<string> {
+  const picture = await createImageBitmap(file).catch(() => { throw new Error('TRACE cannot open that picture. Try a JPG or PNG, or take a screenshot of it.'); });
+  const scale = Math.min(1, 1800 / Math.max(picture.width, picture.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(picture.width * scale); canvas.height = Math.round(picture.height * scale);
+  const pen = canvas.getContext('2d')!;
+  pen.fillStyle = '#fff';
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+export async function requestPlain(lines: string[], to: string): Promise<Plain> {
+  const body = await ask('/api/plain', { lines, to });
   const plain = cleanPlain(body.entries, lines, to);
   if (!plain.points.length) throw new Error('The AI gave no usable answer. Try again in a minute.');
   return plain;

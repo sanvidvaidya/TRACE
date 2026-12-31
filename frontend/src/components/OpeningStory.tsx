@@ -45,10 +45,9 @@ export const OpeningStory: React.FC<{ actions: React.ReactNode }> = ({ actions }
       <div className="story-stage">
         <div className="grid">
           {says.map((t, i) => {
-            const Tag = i === 0 ? 'h1' : 'h2';
             return (
               <div key={t} className="beat [grid-area:1/1]" data-on={step === i}>
-                <Tag className="text-[34px] sm:text-6xl font-bold leading-[1.04] max-w-[15ch] sm:max-w-none sm:whitespace-pre-line">{t}</Tag>
+                <h2 className="text-[34px] sm:text-6xl font-bold leading-[1.04] max-w-[15ch] sm:max-w-none sm:whitespace-pre-line">{t}</h2>
                 <p className="text-[16px] sm:text-[17px] leading-relaxed text-ink-2 mt-3 sm:mt-4 max-w-[60ch]">{more[i]}</p>
               </div>
             );

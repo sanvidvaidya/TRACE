@@ -5,9 +5,13 @@
 export const SITE_DAY = 9000;
 export const VISITOR_DAY = 3000;
 
-/** The most a review can cost, at the model's listed price for tokens in and out. */
-export const mostItCanCost = (input: string, maxTokens: number) =>
-  Math.ceil((new TextEncoder().encode(input).length / 3) * 0.026668 + maxTokens * 0.204805);
+/** The models, with their listed price for one token in and one token out. */
+export const LLAMA = { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', in: 0.026668, out: 0.204805 };
+export const GEMMA = { id: '@cf/google/gemma-4-26b-a4b-it', in: 0.009091, out: 0.027273 };
+
+/** The most a review can cost. */
+export const mostItCanCost = (input: string, maxTokens: number, model = LLAMA) =>
+  Math.ceil((new TextEncoder().encode(input).length / 3) * model.in + maxTokens * model.out);
 
 interface Storage {
   get(key: string): Promise<unknown>;

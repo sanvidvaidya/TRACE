@@ -292,7 +292,7 @@ export const App: React.FC = () => {
             projectTitle={projectTitle}
             onSelectMode={goTo}
             onOpenIngest={openIngest}
-            onOpenWeek={() => { setMeetingView('wants'); setOpenWeek(openWeek + 1); goTo('MEETING'); }}
+            onOpenNotes={(door) => { setMeetingView(door === 'week' ? 'wants' : door); if (door === 'week') setOpenWeek(openWeek + 1); goTo('MEETING'); }}
             onPastePlan={handlePastePlan}
             onFix={handleFix}
             onDownload={handleDownload}
