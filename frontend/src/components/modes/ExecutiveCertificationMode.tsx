@@ -60,51 +60,48 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
 
   return (
     <div className="max-w-5xl mx-auto pb-16 pt-8 space-y-6">
-      <div className="space-y-2">
-        <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400">Launch</div>
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Can this ship? Here is the working.</h1>
-      </div>
+      <h1 className="text-3xl sm:text-4xl font-bold leading-tight">Can this ship? Here is the working.</h1>
 
       {/* Verdict */}
-      <div className={`p-5 rounded-[4px] border flex flex-col sm:flex-row sm:items-center gap-5 ${readiness.is_ready ? 'bg-emerald-950/20 border-emerald-500/40' : 'bg-rose-950/20 border-rose-500/40'}`}>
+      <div className={`p-5 rounded-sm border flex flex-col sm:flex-row sm:items-center gap-5 ${readiness.is_ready ? 'bg-ok-wash border-ok' : 'bg-red-wash border-red'}`}>
         <div className="shrink-0">
-          <div className="text-[10px] font-mono uppercase text-slate-400">Weighted score</div>
-          <div className="text-4xl font-extrabold text-white font-mono">{readiness.total_score.toFixed(1)}</div>
+          <div className="text-[13px] text-ink-3">Weighted score</div>
+          <div className="text-4xl font-bold text-ink">{readiness.total_score.toFixed(1)}</div>
         </div>
         <div className="flex-1 space-y-1.5">
-          <div className={`inline-flex items-center gap-1.5 text-sm font-bold ${readiness.is_ready ? 'text-emerald-300' : 'text-rose-300'}`}>
+          <div className={`inline-flex items-center gap-1.5 text-[15px] font-bold ${readiness.is_ready ? 'text-ok' : 'text-red'}`}>
             {readiness.is_ready ? <CheckCircle2 className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
             {readiness.is_ready ? 'Ready to launch' : 'Blocked'}
           </div>
           {readiness.is_ready ? (
-            <p className="text-xs text-slate-300">Every blocking rule passes, and every requirement has a test recorded as passed.{notRun > 0 && ` ${notRun} of ${tests.length} test${tests.length === 1 ? ' has' : 's have'} no result recorded yet.`}</p>
+            <p className="text-sm text-ink-2">Every blocking rule passes, and every requirement has a test recorded as passed.{notRun > 0 && ` ${notRun} of ${tests.length} test${tests.length === 1 ? ' has' : 's have'} no result recorded yet.`}</p>
           ) : (
-            <ul className="text-xs text-slate-300 space-y-0.5">
-              {readiness.blocker_details.map((b) => <li key={b.id}>• {b.message}</li>)}
+            <ul className="text-[15px] text-ink-2 space-y-0.5">
+              {readiness.blocker_details.map((b) => <li key={b.id}>{b.message}</li>)}
             </ul>
           )}
-          {readiness.not_assessed.length > 0 && <p className="text-xs text-slate-400">Not assessed: {readiness.not_assessed.join(', ')}. Your project has none of these, so the score says nothing about them.</p>}
+          {readiness.not_assessed.length > 0 && <p className="text-sm text-ink-3">Not assessed: {readiness.not_assessed.join(', ')}. Your project has none of these, so the score says nothing about them.</p>}
         </div>
         {!readiness.is_ready && (
           <div className="flex flex-col gap-1.5 shrink-0">
             {readiness.blocker_details.some((b) => b.id === 'tests' || b.id === 'failed-tests') && (
-              <button onClick={() => setTab('TESTS')} className="px-3 py-1.5 rounded-[3px] bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold cursor-pointer">Go to tests</button>
+              <button onClick={() => setTab('TESTS')} className="px-3 py-1.5 rounded-sm bg-ink hover:bg-ink-2 text-sheet text-sm font-bold cursor-pointer">Go to tests</button>
             )}
             {readiness.blocker_details.some((b) => b.id === 'conflicts' || b.id === 'precision' || b.id === 'scope') && (
-              <button onClick={() => onSelectMode('AMBIGUITY')} className="px-3 py-1.5 rounded-[3px] bg-slate-900 border border-slate-700 hover:border-sky-400/60 text-slate-200 text-xs font-semibold cursor-pointer">Fix requirements</button>
+              <button onClick={() => onSelectMode('LANDING')} className="px-3 py-1.5 rounded-sm bg-sheet border border-rule hover:border-ink text-ink text-sm font-semibold cursor-pointer">Fix requirements</button>
             )}
           </div>
         )}
       </div>
 
-      <div className="flex border border-slate-800 bg-slate-900 text-xs font-mono overflow-x-auto no-scrollbar">
+      <div className="flex border border-rule bg-sheet text-sm overflow-x-auto no-scrollbar">
         {([
           ['SCORE', 'Score breakdown'],
           ['TESTS', `Tests (${readiness.dimensions['Testability Coverage'].checks.filter((c) => c.passed).length}/${reqs.length} passed)`],
           ['MEMO', 'One-page memo'],
           ['HISTORY', `Change log (${history.length})`],
         ] as Array<[Tab, string]>).map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)} className={`px-4 py-2 border-r last:border-r-0 border-slate-800 whitespace-nowrap cursor-pointer ${tab === id ? 'bg-sky-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white'}`}>
+          <button key={id} onClick={() => setTab(id)} className={`px-4 py-2 border-r last:border-r-0 border-rule whitespace-nowrap cursor-pointer ${tab === id ? 'bg-ink text-sheet font-bold' : 'text-ink-3 hover:text-ink'}`}>
             {label}
           </button>
         ))}
@@ -115,20 +112,20 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
       {tab === 'TESTS' && (
         <div className="space-y-5">
           {untested.length > 0 && (
-            <div className="p-4 rounded-[4px] bg-[#070b16] border border-amber-500/40 space-y-3">
+            <div className="p-4 rounded-sm bg-sheet border border-warn space-y-3">
               <div>
-                <h3 className="text-sm font-bold text-white">Requirements with no test</h3>
-                <p className="text-[11px] text-slate-400">TRACE drafts a Given / When / Then test from the requirement's first usable acceptance criterion. If there is none, fix the requirement on the Clarify tab first.</p>
+                <h3 className="text-[15px] font-bold text-ink">Requirements with no test</h3>
+                <p className="text-[13px] text-ink-3">TRACE drafts a Given / When / Then test from the requirement's first usable acceptance criterion. If there is none, fix the requirement on the Plan page first.</p>
               </div>
               {untested.map((r) => {
                 const canDraft = (r.acceptance_criteria || []).some((c) => !isPlaceholderCriterion(c));
                 return (
-                  <div key={r.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-[3px] bg-slate-900 border border-slate-800 text-xs">
-                    <div><span className="font-mono text-slate-500 mr-2">{r.id}</span><span className="text-white">{r.title}</span></div>
+                  <div key={r.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-sm bg-sheet border border-rule text-sm">
+                    <div><span className=" text-ink-3 mr-2">{r.id}</span><span className="text-ink">{r.title}</span></div>
                     {canDraft ? (
-                      <button onClick={() => onDraftTest(r.id)} className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-[3px] bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold cursor-pointer"><Plus className="w-3.5 h-3.5" />Draft test</button>
+                      <button onClick={() => onDraftTest(r.id)} className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-sm bg-ink hover:bg-ink-2 text-sheet font-bold cursor-pointer"><Plus className="w-3.5 h-3.5" />Draft test</button>
                     ) : (
-                      <button onClick={() => onSelectMode('AMBIGUITY')} className="shrink-0 px-3 py-1.5 rounded-[3px] bg-slate-950 border border-slate-700 text-slate-300 cursor-pointer">No usable criteria yet. Clarify first</button>
+                      <button onClick={() => onSelectMode('LANDING')} className="shrink-0 px-3 py-1.5 rounded-sm bg-sheet border border-rule text-ink-2 cursor-pointer">No usable criteria yet. Fix it first</button>
                     )}
                   </div>
                 );
@@ -136,30 +133,30 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
             </div>
           )}
 
-          <div className="p-4 rounded-[4px] bg-[#070b16] border border-slate-800 space-y-3">
+          <div className="p-4 rounded-sm bg-sheet border border-rule space-y-3">
             <div>
-              <h3 className="text-sm font-bold text-white flex items-center gap-1.5"><FlaskConical className="w-4 h-4 text-sky-400" />Test cases</h3>
-              <p className="text-[11px] text-slate-400">TRACE does not run your tests. Record the result your team got, so the memo reports it honestly. Launch stays blocked until every requirement has a test that passed.</p>
+              <h3 className="text-[15px] font-bold text-ink flex items-center gap-1.5"><FlaskConical className="w-4 h-4 text-ink" />Test cases</h3>
+              <p className="text-[13px] text-ink-3">TRACE does not run your tests. Record the result your team got, so the memo reports it honestly. Launch stays blocked until every requirement has a test that passed.</p>
             </div>
             {tests.map((t) => (
-              <div key={t.id} className="p-3 rounded-[3px] bg-slate-900 border border-slate-800 text-xs space-y-2">
+              <div key={t.id} className="p-3 rounded-sm bg-sheet border border-rule text-sm space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div><span className="font-mono text-slate-500 mr-2">{t.id}</span><strong className="text-white">{t.title}</strong><span className="text-slate-500"> → {t.requirement_id}</span></div>
+                  <div><span className=" text-ink-3 mr-2">{t.id}</span><strong className="text-ink">{t.title}</strong><span className="text-ink-3"> for {t.requirement_id}</span></div>
                   <div className="flex items-center gap-1">
                     {(['PASSED', 'FAILED', 'PENDING'] as const).map((s) => (
                       <button key={s} onClick={() => onUpdateTestStatus(t.id, s)}
-                        className={`px-2 py-0.5 rounded-[2px] border font-mono text-[10px] cursor-pointer ${(t.test_status || 'PENDING') === s
-                          ? s === 'PASSED' ? 'bg-emerald-500 text-slate-950 border-emerald-400' : s === 'FAILED' ? 'bg-rose-500 text-slate-950 border-rose-400' : 'bg-slate-700 text-white border-slate-600'
-                          : 'border-slate-700 text-slate-400 hover:text-white'}`}>
+                        className={`px-2 py-0.5 rounded-sm border text-[13px] cursor-pointer ${(t.test_status || 'PENDING') === s
+                          ? s === 'PASSED' ? 'bg-ok text-sheet border-ok' : s === 'FAILED' ? 'bg-red text-sheet border-red' : 'bg-ink text-sheet border-ink'
+                          : 'border-rule text-ink-3 hover:text-ink'}`}>
                         {s === 'PASSED' ? <Check className="w-3 h-3 inline" /> : s === 'FAILED' ? <X className="w-3 h-3 inline" /> : null} {s === 'PENDING' ? 'Not run' : s === 'PASSED' ? 'Passed' : 'Failed'}
                       </button>
                     ))}
                   </div>
                 </div>
-                <div className="grid sm:grid-cols-3 gap-2 text-[11px]">
-                  <div><span className="text-slate-500 font-mono">GIVEN </span><span className="text-slate-300">{t.given}</span></div>
-                  <div><span className="text-slate-500 font-mono">WHEN </span><span className="text-slate-300">{t.when}</span></div>
-                  <div><span className="text-slate-500 font-mono">THEN </span><span className="text-slate-300">{t.then}</span></div>
+                <div className="grid sm:grid-cols-3 gap-2 text-[13px]">
+                  <div><span className="text-ink-3">Given </span><span className="text-ink-2">{t.given}</span></div>
+                  <div><span className="text-ink-3">When </span><span className="text-ink-2">{t.when}</span></div>
+                  <div><span className="text-ink-3">Then </span><span className="text-ink-2">{t.then}</span></div>
                 </div>
               </div>
             ))}
@@ -168,32 +165,32 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
       )}
 
       {tab === 'MEMO' && (
-        <div className="p-4 rounded-[4px] bg-[#070b16] border border-slate-800 space-y-3">
+        <div className="p-4 rounded-sm bg-sheet border border-rule space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[11px] text-slate-400">Written from the current graph. Every line changes when the project changes.</p>
-            <button onClick={() => { downloadFile(fileName(projectTitle, 'txt'), memo, 'text/plain'); track('memo_taken', 'downloaded'); }} className="ml-auto shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-slate-900 border border-slate-700 text-slate-200 text-xs cursor-pointer"><Download className="w-3.5 h-3.5" />Download</button>
-            <button onClick={() => { navigator.clipboard.writeText(memo).then(() => { toast.success('Memo copied'); track('memo_taken', 'copied'); }, () => toast.error('Your browser blocked copying. Use Download instead.')); }} className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] bg-slate-900 border border-slate-700 text-slate-200 text-xs cursor-pointer"><Copy className="w-3.5 h-3.5" />Copy</button>
+            <p className="text-[13px] text-ink-3">Written from the current graph. Every line changes when the project changes.</p>
+            <button onClick={() => { downloadFile(fileName(projectTitle, 'txt'), memo, 'text/plain'); track('memo_taken', 'downloaded'); }} className="ml-auto shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-sheet border border-rule text-ink text-sm cursor-pointer"><Download className="w-3.5 h-3.5" />Download</button>
+            <button onClick={() => { navigator.clipboard.writeText(memo).then(() => { toast.success('Memo copied'); track('memo_taken', 'copied'); }, () => toast.error('Your browser blocked copying. Use Download instead.')); }} className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-sheet border border-rule text-ink text-sm cursor-pointer"><Copy className="w-3.5 h-3.5" />Copy</button>
           </div>
-          <pre className="p-4 rounded-[3px] bg-slate-950 border border-slate-800 font-mono text-xs text-slate-300 whitespace-pre-wrap leading-relaxed">{memo}</pre>
+          <pre className="p-5 sm:p-8 bg-sheet border border-rule font-copy text-base text-ink whitespace-pre-wrap leading-relaxed">{memo}</pre>
         </div>
       )}
 
       {tab === 'HISTORY' && (
-        <div className="p-4 rounded-[4px] bg-[#070b16] border border-slate-800 space-y-2">
-          <p className="text-[11px] text-slate-400 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Every change you make is logged with the score it produced. Restore any point to compare. After a reload, the latest {MAX_HISTORY} are kept.</p>
+        <div className="p-4 rounded-sm bg-sheet border border-rule space-y-2">
+          <p className="text-[13px] text-ink-3 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Every change you make is logged with the score it produced. Restore any point to compare. After a reload, the latest {MAX_HISTORY} are kept.</p>
           {history.map((h, i) => {
             const prev = history[i + 1];
             const delta = prev ? Math.round((h.score - prev.score) * 10) / 10 : 0;
             return (
-              <div key={h.id} className="p-3 rounded-[3px] bg-slate-900 border border-slate-800 flex items-center justify-between gap-3 text-xs">
+              <div key={h.id} className="p-3 rounded-sm bg-sheet border border-rule flex items-center justify-between gap-3 text-sm">
                 <div>
-                  <div className="text-white">{h.title}</div>
-                  <div className="text-[10px] font-mono text-slate-500">{h.timestamp} · {h.nodesCount} items</div>
+                  <div className="text-ink">{h.title}</div>
+                  <div className="text-[13px] text-ink-3">{h.timestamp}, {h.nodesCount} items</div>
                 </div>
-                <div className="flex items-center gap-3 font-mono">
-                  <span className="text-white">{h.score.toFixed(1)}</span>
-                  {prev && <span className={delta > 0 ? 'text-emerald-400' : delta < 0 ? 'text-rose-400' : 'text-slate-500'}>{delta > 0 ? '+' : ''}{delta}</span>}
-                  {i > 0 && <button onClick={() => onRestore(h)} className="p-1 text-slate-400 hover:text-white cursor-pointer" title="Restore"><RotateCcw className="w-3.5 h-3.5" /></button>}
+                <div className="flex items-center gap-3">
+                  <span className="text-ink">{h.score.toFixed(1)}</span>
+                  {prev && <span className={delta > 0 ? 'text-ok' : delta < 0 ? 'text-red' : 'text-ink-3'}>{delta > 0 ? '+' : ''}{delta}</span>}
+                  {i > 0 && <button onClick={() => onRestore(h)} className="p-1 text-ink-3 hover:text-ink cursor-pointer" title="Restore"><RotateCcw className="w-3.5 h-3.5" /></button>}
                 </div>
               </div>
             );

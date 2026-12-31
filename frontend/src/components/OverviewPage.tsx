@@ -1,14 +1,17 @@
 import React, { useState } from 'react';
-import { TraceNode, TraceEdge, ReadinessResult } from '../types/trace';
+import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot } from '../types/trace';
 import { SpatialMode } from './TraceHeader';
-import { auditRequirement, detectConflicts, nextFixes, NextFix } from '../lib/readinessEngine';
-import { ArrowRight, Lock, CheckCircle2, Wand2, Zap, ClipboardCheck, UploadCloud, ExternalLink, Download } from 'lucide-react';
+import { MarkedPlan, PlanActions } from './MarkedPlan';
+import { nextFixes, NextFix } from '../lib/readinessEngine';
+import { ArrowRight, CheckCircle2, ExternalLink } from 'lucide-react';
 
-interface Props {
+interface Props extends PlanActions {
   nodes: TraceNode[];
   edges: TraceEdge[];
   readiness: ReadinessResult;
   projectTitle: string;
+  history: VersionSnapshot[];
+  focus: { id?: string };
   onSelectMode: (m: SpatialMode) => void;
   onOpenIngest: () => void;
   onPastePlan: (text: string) => string | null;
@@ -21,155 +24,140 @@ interface Props {
 
 const REPO = 'https://github.com/sanvidvaidya/TRACE';
 const file = (p: string) => `${REPO}/blob/main/${p}`;
+const QUIET = 'px-3.5 py-2 rounded-sm border border-rule hover:border-ink bg-sheet text-[15px] font-medium cursor-pointer';
+const MAIN = 'px-3.5 py-2 rounded-sm bg-ink hover:bg-ink-2 disabled:opacity-40 disabled:cursor-not-allowed text-sheet text-[15px] font-semibold cursor-pointer';
 
-export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, projectTitle, onSelectMode, onOpenIngest, onPastePlan, onFix, onDownload, isSample, isSaved }) => {
+export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, history, focus, onSelectMode, onOpenIngest, onPastePlan, onFix, onDownload, isSample, isSaved, ...planActions }) => {
+  const [pasting, setPasting] = useState(false);
   const [plan, setPlan] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const fixes = nextFixes(nodes, readiness);
+  const blocking = fixes.filter((f) => f.blocks);
+  const rest = fixes.filter((f) => !f.blocks);
+  const listed = showAll ? fixes : blocking.length ? blocking : rest.slice(0, 3);
+
+  const openPaste = () => {
+    setPasting(true);
+    requestAnimationFrame(() => document.getElementById('plan')?.focus());
+  };
   const check = () => {
     const error = onPastePlan(plan);
     setProblem(error);
-    if (!error) {
-      setPlan('');
-      requestAnimationFrame(() => document.getElementById('verdict')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-    }
+    if (error) return;
+    setPlan('');
+    setPasting(false);
+    requestAnimationFrame(() => document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
-  const reqs = nodes.filter((n) => n.node_type === 'REQUIREMENT');
-  const vague = reqs.filter((r) => auditRequirement(r).isAmbiguous).length;
-  const conflicts = detectConflicts(reqs).length;
-  const count = (t: string) => nodes.filter((n) => n.node_type === t).length;
-
-  const steps = [
-    { icon: Wand2, mode: 'AMBIGUITY' as SpatialMode, title: 'Fix a vague requirement', body: 'REQ-002 says "real-time" and asks for fully automatic outreach, while REQ-003 says a person must approve. Pick a fix and watch the score move.' },
-    { icon: Zap, mode: 'BLAST_RADIUS' as SpatialMode, title: 'Break something', body: 'Knock out the Risk Scoring Service and follow the failure hop by hop, up to the business outcome it puts at risk.' },
-    { icon: ClipboardCheck, mode: 'CERTIFICATION' as SpatialMode, title: 'Try to launch', body: 'See exactly how the score is calculated, and why a decent score can still be blocked. Draft the missing tests, then record their results to unblock it.' },
-  ];
 
   return (
-    <div className="max-w-5xl mx-auto pb-20 pt-10 space-y-14">
-      {/* Hero */}
-      <section className="space-y-5">
-        <div className="text-[11px] font-mono uppercase tracking-wider text-sky-400">Working prototype · runs in your browser</div>
-        <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-[1.1] max-w-3xl">
-          Find the gaps in a product plan before anyone writes code.
-        </h1>
-        <p className="text-base text-slate-300 leading-relaxed max-w-2xl">
-          Paste your requirements. TRACE flags the vague, conflicting and untested ones, shows what breaks if one piece fails, and tells you whether you are ready and why.
-        </p>
-        <form onSubmit={(e) => { e.preventDefault(); check(); }} className="max-w-3xl space-y-2">
-          <label htmlFor="plan" className="text-sm font-semibold text-white">Your plan</label>
-          <textarea id="plan" rows={5} value={plan} onChange={(e) => { setPlan(e.target.value); setProblem(null); }} aria-describedby="plan-note"
-            placeholder={'- The checkout must show a receipt within 3 seconds\n- Order history should load quickly for every user\n- Refunds over $500 must be manually approved'}
-            className="w-full p-3 rounded-[4px] bg-slate-950 border border-slate-700 focus:border-sky-500 outline-none text-sm text-slate-100 placeholder:text-slate-500 resize-y" />
-          {problem && <p role="alert" className="text-xs text-amber-300">{problem}</p>}
-          <p id="plan-note" className="text-xs text-slate-400">One requirement per line. It is read in your browser, not uploaded.</p>
-        </form>
-        <div className="flex flex-wrap gap-2.5">
-          <button onClick={check} disabled={!plan.trim()} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[3px] bg-sky-500 hover:bg-sky-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 text-sm font-bold cursor-pointer">
-            Check my plan <ArrowRight className="w-4 h-4" />
-          </button>
-          <button onClick={onOpenIngest} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[3px] bg-slate-900 border border-slate-700 hover:border-slate-500 text-slate-200 text-sm font-semibold cursor-pointer">
-            <UploadCloud className="w-4 h-4" /> Import a file or try a sample
-          </button>
+    <div className="max-w-6xl mx-auto pb-20 pt-9 sm:pt-12 space-y-14">
+      <div className="space-y-8">
+        <div className="grid lg:grid-cols-[1.25fr_1fr] gap-x-12 gap-y-4 items-end">
+          <h1 className="text-[34px] sm:text-5xl font-bold leading-[1.06]">Find the gaps in a product plan before anyone writes code</h1>
+          <p className="text-[17px] leading-relaxed text-ink-2">
+            TRACE reads a plan the way a careful editor would. It marks what is vague, what contradicts and what nobody can test.
+            {isSample ? ' Try it on the made-up plan below, or paste your own.' : ''}
+          </p>
         </div>
-      </section>
 
-      {/* Live status */}
-      <section id="verdict" className="scroll-mt-20 grid md:grid-cols-[1.1fr_1fr] gap-4">
-        <button onClick={() => onSelectMode('CERTIFICATION')} className={`text-left p-5 rounded-[4px] border cursor-pointer ${readiness.is_ready ? 'bg-emerald-950/20 border-emerald-500/40' : 'bg-rose-950/20 border-rose-500/40'}`}>
-          <div className="text-[10px] font-mono uppercase text-slate-400">Loaded now: {projectTitle}</div>
-          <div className="flex items-end gap-4 mt-2">
-            <div className="text-5xl font-extrabold font-mono text-white">{readiness.total_score.toFixed(1)}</div>
-            <div className={`mb-1.5 inline-flex items-center gap-1.5 text-sm font-bold ${readiness.is_ready ? 'text-emerald-300' : 'text-rose-300'}`}>
-              {readiness.is_ready ? <CheckCircle2 className="w-4 h-4" /> : <Lock className="w-4 h-4" />}{readiness.is_ready ? 'Ready' : 'Blocked'}
+        {pasting && (
+          <form onSubmit={(e) => { e.preventDefault(); check(); }} className="bg-sheet border border-ink p-5 sm:p-8 space-y-3">
+            <label htmlFor="plan" className="block text-lg font-semibold">Paste your plan</label>
+            <textarea id="plan" rows={8} value={plan} onChange={(e) => { setPlan(e.target.value); setProblem(null); }} aria-describedby="plan-note"
+              placeholder={'- The checkout must show a receipt within 3 seconds\n- Order history should load quickly for every user\n- Refunds over $500 must be manually approved'}
+              className="w-full p-4 bg-well border border-rule focus:border-ink outline-none font-copy text-[17px] leading-relaxed placeholder:text-ink-3 resize-y" />
+            {problem && <p role="alert" className="text-[15px] text-red">{problem}</p>}
+            <p id="plan-note" className="text-sm text-ink-3">One requirement per line. It is read in your browser, not uploaded. It replaces the plan below, which stays in the change log on the Launch page.</p>
+            <div className="flex gap-2">
+              <button type="submit" disabled={!plan.trim()} className={MAIN}>Mark it up</button>
+              <button type="button" onClick={() => setPasting(false)} className={QUIET}>Cancel</button>
             </div>
-          </div>
-          <ul className="mt-3 space-y-1 text-xs text-slate-300">
-            {readiness.is_ready ? <li>Every blocking rule passes.</li> : readiness.blocker_details.map((b) => <li key={b.id}>• {b.message}</li>)}
+          </form>
+        )}
+
+        <MarkedPlan nodes={nodes} history={history} projectTitle={projectTitle} focus={focus} {...planActions}
+          actions={<>
+            <button onClick={openPaste} className={MAIN}>Paste your own plan</button>
+            <button onClick={onOpenIngest} className={QUIET}>Import a file</button>
+            <button onClick={onDownload} className={QUIET}>Download</button>
+          </>} />
+      </div>
+
+      <section aria-labelledby="todo" className="grid lg:grid-cols-[1fr_1.6fr] gap-x-12 gap-y-5">
+        <div className="space-y-3">
+          <h2 id="todo" className="text-3xl font-bold leading-tight">
+            {readiness.is_ready ? 'This plan is ready to launch' : !blocking.length ? `Blocked: ${readiness.blocker_details[0]?.message}` : `${blocking.length} thing${blocking.length === 1 ? ' stands' : 's stand'} between this plan and launch`}
+          </h2>
+          <p className="text-[15px] text-ink-2 leading-relaxed">
+            {readiness.is_ready ? 'Every blocking rule passes, and every requirement has a test recorded as passed.' : 'Settle these in any order. The list is worked out again after every change.'}{' '}
+            <button onClick={() => onSelectMode('CERTIFICATION')} className="underline underline-offset-4 decoration-line hover:decoration-ink cursor-pointer">See how it is scored</button>
+          </p>
+          <p className="text-sm text-ink-3">{isSaved ? 'Your work is saved in this browser only. Download it to keep a copy or share it.' : 'TRACE cannot save your work in this tab. Download it before you close the page.'}</p>
+        </div>
+        <div>
+          <ul className="border-t border-rule-strong">
+            {listed.map((f) => (
+              <li key={f.id} className="border-b border-rule">
+                <button onClick={() => onFix(f)} className="group w-full text-left py-3.5 flex items-start gap-3.5 cursor-pointer">
+                  <span aria-hidden="true" className={`mt-1 w-4 h-4 shrink-0 border-2 rounded-[2px] ${f.blocks ? 'border-red' : 'border-ink-3'}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold group-hover:underline underline-offset-4">{f.title}</span>
+                    <span className="block text-[15px] text-ink-2 mt-0.5">{f.why}</span>
+                  </span>
+                  {!f.blocks && <span className="shrink-0 text-sm text-ink-3 mt-0.5">adds {f.points} points</span>}
+                </button>
+              </li>
+            ))}
+            {!fixes.length && <li className="py-3.5 inline-flex items-center gap-2 text-ok"><CheckCircle2 className="w-5 h-5" />Nothing left to fix.</li>}
           </ul>
-          <div className="mt-3 text-[11px] text-sky-400 font-mono">See the working →</div>
-        </button>
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            ['Requirements', reqs.length], ['Need clarifying', vague], ['Conflicts', conflicts],
-            ['Components', count('SYSTEM_COMPONENT')], ['Data sources', count('DATA_SOURCE')], ['Links', edges.length],
-          ].map(([label, value]) => (
-            <div key={label as string} className="p-3 rounded-[4px] bg-[#070b16] border border-slate-800">
-              <div className="text-2xl font-mono font-bold text-white">{value}</div>
-              <div className="text-[10px] uppercase font-mono text-slate-500 leading-tight">{label}</div>
-            </div>
-          ))}
-          <p className="col-span-3 text-[11px] text-slate-500">Every number on this page is calculated from the loaded graph. Change the project and they change.</p>
+          {fixes.length > listed.length && <button onClick={() => setShowAll(true)} className="mt-3 text-[15px] underline underline-offset-4 decoration-line hover:decoration-ink cursor-pointer">Show {fixes.length - listed.length} more that would raise the score</button>}
         </div>
       </section>
 
-      {/* What to fix first */}
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-bold text-white">{fixes.length ? 'Fix these first' : 'Nothing left to fix'}</h2>
-          <button onClick={onDownload} className="inline-flex items-center gap-1.5 text-xs text-sky-400 hover:text-sky-300 cursor-pointer"><Download className="w-3.5 h-3.5" />Download this project</button>
-        </div>
-        {fixes.slice(0, 3).map((f) => (
-          <button key={f.id} onClick={() => onFix(f)} className="w-full text-left p-4 rounded-[4px] bg-[#070b16] border border-slate-800 hover:border-sky-400/50 flex items-center justify-between gap-4 cursor-pointer">
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-white">{f.title}</span>
-              <span className="block text-xs text-slate-400 mt-0.5">{f.why}</span>
-            </span>
-            <span className={`shrink-0 text-xs ${f.blocks ? 'text-rose-300' : 'text-slate-400'}`}>{f.blocks ? 'Blocks launch' : `+${f.points} points`}</span>
-          </button>
-        ))}
-        <p className="text-xs text-slate-400">
-          {fixes.length > 3 && `${fixes.length - 3} more after these. `}
-          {isSaved ? 'Your work is saved in this browser only. Download it to keep a copy or share it.' : 'TRACE cannot save your work in this tab. Download it before you close the page.'}
-        </p>
-      </section>
-
-      {/* Walkthrough */}
-      {isSample && <section className="space-y-4">
-        <h2 className="text-lg font-bold text-white">Three things to try (about three minutes)</h2>
-        <div className="grid md:grid-cols-3 gap-3">
-          {steps.map((s, i) => (
-            <button key={s.title} onClick={() => onSelectMode(s.mode)} className="text-left p-4 rounded-[4px] bg-[#070b16] border border-slate-800 hover:border-sky-400/50 cursor-pointer space-y-2">
-              <div className="flex items-center gap-2 text-sky-400"><span className="font-mono text-xs text-slate-500">{i + 1}</span><s.icon className="w-4 h-4" /></div>
-              <div className="text-sm font-bold text-white">{s.title}</div>
-              <p className="text-xs text-slate-400 leading-relaxed">{s.body}</p>
+      {isSample && (
+        <section aria-label="What to try next" className="grid md:grid-cols-2 gap-4">
+          {([
+            ['BLAST_RADIUS', 'Break something', 'Knock out the Risk Scoring Service and watch the failure spread across the map to the business outcome it puts at risk.'],
+            ['CERTIFICATION', 'Try to launch', 'See why a plan with a decent score can still be blocked. Draft the missing tests, then record their results.'],
+          ] as Array<[SpatialMode, string, string]>).map(([mode, title, text]) => (
+            <button key={mode} onClick={() => onSelectMode(mode)} className="group text-left p-6 bg-sheet border border-rule hover:border-ink cursor-pointer">
+              <span className="flex items-center justify-between text-xl font-semibold">{title}<ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" /></span>
+              <span className="block text-[15px] text-ink-2 leading-relaxed mt-1.5">{text}</span>
             </button>
           ))}
-        </div>
-        <p className="text-xs text-slate-400">
-          The sample is Project Phoenix: a made-up plan to warn customer success managers when an account looks likely to cancel. It has 3 requirements, 2 components, 3 data sources and 1 test, and it hides three real problems.
-        </p>
-      </section>}
+        </section>
+      )}
 
       {/* Honesty */}
       <section className="grid md:grid-cols-2 gap-4">
-        <div className="p-5 rounded-[4px] bg-[#070b16] border border-slate-800 space-y-3">
-          <h2 className="text-base font-bold text-white">What it really does</h2>
-          <ul className="text-xs text-slate-300 space-y-2 leading-relaxed">
-            <li>• Reads plain-English requirements, OpenAPI, Docker Compose, Kubernetes and Terraform files into one typed graph, in the browser.</li>
-            <li>• Flags vague wording, missing acceptance criteria, missing owners and contradicting requirements, using fixed rules you can read. An optional AI review gives a second opinion.</li>
-            <li>• Traces failures through the graph with a breadth-first search that respects which way each link points.</li>
-            <li>• Scores readiness across 8 weighted checks and applies 7 hard blocking rules, showing every item that passed or failed.</li>
-            <li>• In the repo, a Python check runs in CI and fails the build when a mapped file changes without its tests.</li>
+        <div className="p-5 rounded-sm bg-sheet border border-rule space-y-3">
+          <h2 className="text-xl font-semibold text-ink">What it really does</h2>
+          <ul className="text-[15px] text-ink-2 space-y-2 leading-relaxed list-disc pl-5 marker:text-line">
+            <li>Reads plain-English requirements, OpenAPI, Docker Compose, Kubernetes and Terraform files into one typed graph, in the browser.</li>
+            <li>Flags vague wording, missing acceptance criteria, missing owners and contradicting requirements, using fixed rules you can read. An optional AI review gives a second opinion.</li>
+            <li>Traces failures through the graph with a breadth-first search that respects which way each link points.</li>
+            <li>Scores readiness across 8 weighted checks and applies 7 hard blocking rules, showing every item that passed or failed.</li>
+            <li>In the repo, a Python check runs in CI and fails the build when a mapped file changes without its tests.</li>
           </ul>
         </div>
-        <div className="p-5 rounded-[4px] bg-[#070b16] border border-slate-800 space-y-3">
-          <h2 className="text-base font-bold text-white">What it does not do (yet)</h2>
-          <ul className="text-xs text-slate-300 space-y-2 leading-relaxed">
-            <li>• The rules are keyword patterns, so they can miss vague phrasing. The AI review can catch more, but it can be wrong, so it never changes the score.</li>
-            <li>• It does not store your plan. It can count anonymous events such as "a plan was imported", with no plan text, cookies or IP addresses. That counting is switched off right now.</li>
-            <li>• It checks how a plan is written, not whether the idea makes sense. A silly but precise plan with recorded passes can still be Ready.</li>
-            <li>• It does not run your tests or watch live traffic. Test results are recorded by hand.</li>
-            <li>• The weights are my judgement, not an industry standard. They are written down with a reason for each, so you can disagree with them.</li>
-            <li>• Links between requirements and infrastructure are guessed from matching names, shown dashed, and need a person to confirm them.</li>
+        <div className="p-5 rounded-sm bg-sheet border border-rule space-y-3">
+          <h2 className="text-xl font-semibold text-ink">What it does not do (yet)</h2>
+          <ul className="text-[15px] text-ink-2 space-y-2 leading-relaxed list-disc pl-5 marker:text-line">
+            <li>The rules are keyword patterns, so they can miss vague phrasing. The AI review can catch more, but it can be wrong, so it never changes the score.</li>
+            <li>It does not store your plan. It can count anonymous events such as "a plan was imported", with no plan text, cookies or IP addresses. That counting is switched off right now.</li>
+            <li>It checks how a plan is written, not whether the idea makes sense. A silly but precise plan with recorded passes can still be Ready.</li>
+            <li>It does not run your tests or watch live traffic. Test results are recorded by hand.</li>
+            <li>The weights are my judgement, not an industry standard. They are written down with a reason for each, so you can disagree with them.</li>
+            <li>Links between requirements and infrastructure are guessed from matching names, shown dashed, and need a person to confirm them.</li>
           </ul>
         </div>
       </section>
 
       {/* Author note */}
-      <section className="p-5 rounded-[4px] bg-slate-900/60 border border-slate-800 space-y-2 max-w-3xl">
-        <h2 className="text-base font-bold text-white">Why I built this</h2>
-        <p className="text-sm text-slate-300 leading-relaxed">
+      <section className="p-5 rounded-sm bg-well border border-rule space-y-2 max-w-3xl">
+        <h2 className="text-xl font-semibold text-ink">Why I built this</h2>
+        <p className="text-[15px] text-ink-2 leading-relaxed">
           I'm Sanvid. I work in product marketing and I'm moving into product management. On launches I kept seeing the same thing: a plan that looked fine in a review,
           then a slip because one requirement meant two different things to two teams, or because nobody knew a feature depended on a data feed that wasn't ready.
           TRACE is my attempt to make those gaps visible early. I built it with AI coding tools. My part was deciding what it should check, how it should score,
@@ -179,8 +167,8 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
 
       {/* Verify */}
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-white">Check it yourself</h2>
-        <p className="text-xs text-slate-400">Each claim on this page points to the code behind it.</p>
+        <h2 className="text-xl font-semibold text-ink">Check it yourself</h2>
+        <p className="text-sm text-ink-3">Each claim on this page points to the code behind it.</p>
         <div className="grid sm:grid-cols-2 gap-2">
           {[
             ['Scoring, blockers, vague-wording rules and outage search', 'frontend/src/lib/readinessEngine.ts'],
@@ -190,13 +178,13 @@ export const OverviewPage: React.FC<Props> = ({ nodes, edges, readiness, project
             ['Drift check that compares changed files with the approved profile', 'trace_drift.py'],
             ['CI job that blocks architecture drift', '.github/workflows/trace-drift-check.yml'],
           ].map(([label, path]) => (
-            <a key={path} href={file(path)} target="_blank" rel="noreferrer" className="p-3 rounded-[3px] bg-[#070b16] border border-slate-800 hover:border-slate-600 text-xs flex items-start justify-between gap-2">
-              <span><span className="text-slate-200">{label}</span><br /><code className="text-[11px] text-slate-500">{path}</code></span>
-              <ExternalLink className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+            <a key={path} href={file(path)} target="_blank" rel="noreferrer" className="p-3 rounded-sm bg-sheet border border-rule hover:border-ink-3 text-sm flex items-start justify-between gap-2">
+              <span><span className="text-ink">{label}</span><br /><span className="text-sm text-ink-3 break-all">{path}</span></span>
+              <ExternalLink className="w-3.5 h-3.5 text-ink-3 shrink-0 mt-0.5" />
             </a>
           ))}
         </div>
-        <a href={`${REPO}/actions`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs text-sky-400 hover:text-sky-300">See the latest CI runs <ExternalLink className="w-3 h-3" /></a>
+        <a href={`${REPO}/actions`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-ink hover:text-ink">See the latest CI runs <ExternalLink className="w-3 h-3" /></a>
       </section>
     </div>
   );

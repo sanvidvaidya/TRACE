@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot, Contradiction } from './types/trace';
 import { INITIAL_NODES, INITIAL_EDGES } from './data/phoenixData';
-import { evaluateReadiness, resolveConflict, dismissConflict, draftTestFor, replaceRequirements, NextFix } from './lib/readinessEngine';
+import { evaluateReadiness, resolveConflict, dismissConflict, draftTestFor, replaceRequirements, nextFixes, NextFix } from './lib/readinessEngine';
 import { ImportResult, importSource, mergeImport } from './lib/parsers';
 import { KEY, loadProject, saveProject, writeProject, downloadFile, fileName } from './lib/project';
 import { AiFinding } from './lib/aiReview';
@@ -9,7 +9,6 @@ import { track } from './lib/events';
 import { TraceHeader, SpatialMode } from './components/TraceHeader';
 import { OverviewPage } from './components/OverviewPage';
 import { SystemsCanvasMode } from './components/modes/SystemsCanvasMode';
-import { AmbiguityRadarMode } from './components/modes/AmbiguityRadarMode';
 import { BlastRadiusMode } from './components/modes/BlastRadiusMode';
 import { ExecutiveCertificationMode, Tab } from './components/modes/ExecutiveCertificationMode';
 import { IngestModal } from './components/IngestModal';
@@ -89,7 +88,8 @@ export const App: React.FC = () => {
   };
 
   const handleFix = (f: NextFix) => {
-    goTo(f.where === 'CLARIFY' ? 'AMBIGUITY' : f.where === 'TESTS' ? 'CERTIFICATION' : 'CANVAS');
+    // Already on the plan: keep the scroll position and glide to the note.
+    if (!(f.where === 'CLARIFY' && activeMode === 'LANDING')) goTo(f.where === 'CLARIFY' ? 'LANDING' : f.where === 'TESTS' ? 'CERTIFICATION' : 'CANVAS');
     setFocus({ id: f.nodeId, tab: f.where === 'TESTS' ? 'TESTS' : undefined });
     if (f.where === 'MAP') setSelectedNode(nodes.find((n) => n.id === f.nodeId) || null);
   };
@@ -110,7 +110,8 @@ export const App: React.FC = () => {
     ]);
     if (selectedNode) setSelectedNode(nextNodes.find((n) => n.id === selectedNode.id) || null);
     const delta = Math.round((after.total_score - before) * 10) / 10;
-    const status = after.is_ready ? 'Ready to launch' : `${after.blocker_details.length} blocker${after.blocker_details.length === 1 ? '' : 's'} left`;
+    const left = nextFixes(nextNodes, after).filter((f) => f.blocks).length;
+    const status = after.is_ready ? 'Ready to launch' : left ? `${left} to fix before launch` : 'Blocked';
     toast.success(label, {
       // A different project's score is not a "before" worth comparing with.
       description: title !== projectTitle ? `Score ${after.total_score}. ${status}.` : `Score ${before} → ${after.total_score} (${delta >= 0 ? '+' : ''}${delta}). ${status}.`,
@@ -152,7 +153,7 @@ export const App: React.FC = () => {
     if (!req) return;
     const draft = draftTestFor(req, new Set(nodes.map((n) => n.id)));
     if (!draft) {
-      toast.error(`${reqId} has no acceptance criteria to draft a test from. Fix it on the Clarify tab first.`);
+      toast.error(`${reqId} has no acceptance criteria to draft a test from. Fix it on the Plan page first.`);
       return;
     }
     track('fix_applied', 'test_drafted');
@@ -235,21 +236,19 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#091124] text-slate-100 flex flex-col font-sans selection:bg-sky-500/20 selection:text-sky-200">
-      <Toaster position="bottom-right" mobileOffset={{ bottom: 72 }} theme="dark" richColors />
+    <div className="min-h-screen flex flex-col">
+      <Toaster position="bottom-right" mobileOffset={{ bottom: 72 }} theme="light" richColors />
 
       <TraceHeader
         activeMode={activeMode}
         onSelectMode={goTo}
-        readiness={readiness}
-        nodeCount={nodes.length}
-        edgeCount={edges.length}
-        onOpenIngest={openIngest}
+        isReady={readiness.is_ready}
+        left={nextFixes(nodes, readiness).filter((f) => f.blocks).length}
         hasSimulatedFailures={simulatedFailures.size > 0}
         onResetFailures={handleResetFailures}
       />
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-14 pb-14 sm:pb-0">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-14 pb-16 sm:pb-0">
         {activeMode === 'LANDING' && (
           <OverviewPage
             nodes={nodes}
@@ -263,6 +262,15 @@ export const App: React.FC = () => {
             onDownload={handleDownload}
             isSample={projectTitle === PHOENIX_TITLE}
             isSaved={isSaved}
+            history={history}
+            focus={focus}
+            onUpdateRequirement={handleUpdateRequirement}
+            onResolveConflict={handleResolveConflict}
+            onAddRequirement={handleAddRequirement}
+            onDeleteRequirement={handleDeleteRequirement}
+            onDismissConflict={handleDismissConflict}
+            aiFindings={aiFindings}
+            onAiFindings={setAiFindings}
           />
         )}
 
@@ -274,21 +282,6 @@ export const App: React.FC = () => {
             onSelectNode={setSelectedNode}
             projectTitle={projectTitle}
             simulatedFailures={simulatedFailures}
-          />
-        )}
-
-        {activeMode === 'AMBIGUITY' && (
-          <AmbiguityRadarMode
-            nodes={nodes}
-            onSelectNode={setSelectedNode}
-            onUpdateRequirement={handleUpdateRequirement}
-            onResolveConflict={handleResolveConflict}
-            onAddRequirement={handleAddRequirement}
-            onDeleteRequirement={handleDeleteRequirement}
-            onDismissConflict={handleDismissConflict}
-            aiFindings={aiFindings}
-            onAiFindings={setAiFindings}
-            focusId={focus.id}
           />
         )}
 

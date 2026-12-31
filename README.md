@@ -18,16 +18,16 @@ The site opens on a sample called **Project Phoenix**: a made-up plan to warn cu
 
 | Step | Where | What you should see |
 | --- | --- | --- |
-| 1 | Header | Score **81.7**, status **Blocked**. Two reasons: only 1 of 3 requirements has a test that passed, and REQ-002 conflicts with REQ-003. |
-| 2 | Clarify | REQ-002 asks for fully automatic outreach. REQ-003 says a person must approve first. Pick "Human-in-the-loop" and both are rewritten. The conflict blocker goes away. |
-| 3 | Clarify | REQ-002 still says "real-time". Pick "Within 24 hours". The score moves to **88.3**. |
+| 1 | Plan | The sample is already marked up: "real-time" is highlighted, and a red line joins REQ-002 to REQ-003. The Launch page shows score **81.7**, status **Blocked**. Two reasons: only 1 of 3 requirements has a test that passed, and REQ-002 conflicts with REQ-003. |
+| 2 | Plan, in the margin | REQ-002 asks for fully automatic outreach. REQ-003 says a person must approve first. Pick "Human-in-the-loop" and both are rewritten. Your changes show as struck-out and underlined words, and the conflict blocker goes away. |
+| 3 | Plan, in the margin | REQ-002 still says "real-time". Pick "Within 24 hours". The score moves to **88.3**. |
 | 4 | Impact | Pick Risk Scoring Service. The failure spreads in 3 hops to the business outcome, and the score drops by 20 points. |
 | 5 | Launch → Tests | Draft tests for REQ-002 and REQ-003. Nothing changes yet, because a test nobody ran proves nothing. Record both as passed: the score reaches **95.0** and the status turns **Ready**. |
 | 6 | Launch → Score breakdown | Every number above, row by row: items passed, rate, weight, points, and which item failed each check. |
 
 Every one of those numbers is checked by a test in [`frontend/src/lib/engine.test.ts`](frontend/src/lib/engine.test.ts).
 
-**Then try your own plan.** Paste requirements, bullet lists or user stories into the box on the first page and TRACE shows what to fix first. **Import** also reads OpenAPI, Docker Compose, Kubernetes and Terraform files. You can edit any requirement in your own words. Your work is saved in your browser, and you can download it as a file and import it again.
+**Then try your own plan.** Paste requirements, bullet lists or user stories with **Paste your own plan** and TRACE marks it up. **Import a file** also reads OpenAPI, Docker Compose, Kubernetes and Terraform files. You can edit any requirement in your own words. Your work is saved in your browser, and you can download it as a file and import it again.
 
 Your plan stays in your browser unless you press **Review with AI**, which sends the requirement text to Cloudflare's AI service.
 
