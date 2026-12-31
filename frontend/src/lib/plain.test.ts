@@ -19,17 +19,24 @@ describe('what got lost', () => {
     ['Come on Tuesday.', 'มาวันอังคาร', 'th', []],
     ['Pay 1,000 euros.', 'Paga 1.000 euros.', 'es', []],
     ['Wait ten days.', 'Espere 10 días.', 'es', []],
-    ['Wait ten days.', 'Espere diez días.', 'es', ['ten']],
+    ['Wait ten days.', 'Espere diez días.', 'es', []],
+    ['Wait ten days.', 'Espere dos días.', 'es', ['ten']],
+    ['Stop two days before 9 February.', '9 फरवरी से दो दिन पहले बंद करें।', 'hi', []],
+    ['Give three months notice.', 'แจ้งล่วงหน้าสามเดือน', 'th', []],
+    ['Come on 9 February.', 'Venez le 9 février.', 'fr', []],
     ['You may go. We may call.', 'Puede ir.', 'es', []],
     ['See the first page.', 'Vea la primera página.', 'es', []],
   ])('%s / %s', (source, plain, lang, lost) => expect(checkPlain(source, plain, lang).lost).toEqual(lost));
   it('notices a number that was never there', () => {
     expect(checkPlain('Pay soon.', 'Pay within 14 days.', 'en').added).toEqual(['14']);
     expect(checkPlain('Pay in two days.', 'Pay in 2 days.', 'en').added).toEqual([]);
+    expect(checkPlain('Pague en tres días.', 'Pay in 3 days.', 'en').added).toEqual([]);
+    expect(checkPlain('Dinner at 7.', 'Abendessen um 19 Uhr.', 'de')).toMatchObject({ lost: ['7'], added: ['19'] });
   });
   it.each([
     ['Do not eat before the scan.', 'Coma antes del escáner.', 'es', true], ['Do not eat before the scan.', 'No coma antes del escáner.', 'es', false], ["Don't eat.", 'Eat.', 'en', true],
     ['You must never open it.', 'इसे कभी न खोलें।', 'hi', false], ['Do not eat.', 'N’avalez rien.', 'fr', false], ['You cannot park here.', 'Hier ist Parken verboten.', 'de', false], ['Do not eat.', 'ห้ามกิน', 'th', false], ['Eat it all.', 'Eat.', 'en', false],
+    ['Give not less than 3 months, no later than May.', 'Avise al menos 3 meses antes.', 'es', false], ['Do not give less than 3.', 'Dé 3.', 'es', true],
   ])('a lost "not": %s / %s', (source, plain, lang, lost) => expect(checkPlain(source, plain, lang).lostNot).toBe(lost));
   it('says it in words', () => {
     expect(warnings({ lost: ['9:30', 'Tuesday'], added: ['14'], lostNot: true })).toEqual(['The original says 9:30 and Tuesday, and this line may not.', 'This line says 14, and the original does not.', 'The original says not to do something, and this line may have lost that.']);

@@ -16,6 +16,16 @@ export const LANGUAGES: Record<string, { name: string; own: string; not: RegExp 
   pt: { name: 'Portuguese', own: 'Português', not: /(?:^|[^\p{L}])(?:não|nunca|nada|nenhum\p{L}*|sem|nem|evit\p{L}*|proibid\p{L}*)(?![\p{L}])/iu },
   th: { name: 'Thai', own: 'ไทย', not: /ไม่|ห้าม|อย่า|งด|ปราศจาก/ },
 };
+/** Two to ten in each language. */
+const COUNTS: Record<string, string[]> = Object.fromEntries(Object.entries({
+  en: COUNT.slice(1).join(' '), hi: 'दो तीन चार पांच|पाँच छह|छः|छ सात आठ नौ दस', es: 'dos tres cuatro cinco seis siete ocho nueve diez', fr: 'deux trois quatre cinq six sept huit neuf dix',
+  de: 'zwei drei vier fünf sechs sieben acht neun zehn', it: 'due tre quattro cinque sei sette otto nove dieci', pt: 'dois|duas três quatro cinco seis sete oito nove dez', th: 'สอง สาม สี่ ห้า หก เจ็ด แปด เก้า สิบ',
+}).map(([lang, words]) => [lang, words.split(' ')]));
+/** Numbers written as words. Thai puts no spaces between words, so there a part of the text is enough. */
+const countsIn = (text: string, lang: string) => {
+  const words = new Set(text.toLowerCase().split(/[^\p{L}\p{M}]+/u));
+  return COUNTS[lang].flatMap((ways, i) => (ways.split('|').some((w) => (lang === 'th' ? text.includes(w) : words.has(w))) ? [String(i + 2)] : []));
+};
 export const isLanguage = (v: unknown): v is string => typeof v === 'string' && Object.hasOwn(LANGUAGES, v);
 export const MAX_CHARS = 6000;
 const MAX_LINES = 120;
@@ -39,6 +49,8 @@ export function sentences(text: string): string[] {
 export interface Check { lost: string[]; added: string[]; lostNot: boolean }
 
 /** 1,000 and 1.000 are the same number written in two countries, so only the digits count. Hindi and Thai digits become 0 to 9. */
+/** Hindi letters can be written with or without a dot below. */
+const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\u093c/g, '').normalize('NFC');
 const digits = (s: string) => s.replace(/[०-९๐-๙]/g, (c) => String((c.codePointAt(0)! - (c < '๐' ? 0x966 : 0xe50)) % 10));
 const numbersIn = (s: string) => (digits(s).match(/\d+(?:[.,:]\d+)*/g) ?? []);
 const bare = (n: string) => n.replace(/\D/g, '');
@@ -46,22 +58,23 @@ const bare = (n: string) => n.replace(/\D/g, '');
 /** The first letters of a day or month in a language, which survive endings and short forms. */
 function stem(lang: string, kind: 'weekday' | 'month', index: number): string {
   const day = kind === 'month' ? new Date(Date.UTC(2027, index, 15)) : new Date(Date.UTC(2027, 0, 3 + index));
-  const name = day.toLocaleDateString(lang, { [kind]: 'long', timeZone: 'UTC' }).toLowerCase().replace(/^วัน/, '');
-  return name.slice(0, lang === 'th' ? 4 : 3);
+  const name = day.toLocaleDateString(lang, { [kind]: 'long', timeZone: 'UTC' });
+  return fold(name).replace(/^วัน/, '').slice(0, lang === 'th' ? 4 : 3);
 }
 
 /** Finds numbers, days, months and "not" that are in one text and not in the other. Reads day names and "not" in English originals only. */
 export function checkPlain(source: string, plain: string, lang: string): Check {
-  const said = plain.toLowerCase();
-  const has = new Set(numbersIn(plain).map(bare));
+  const said = fold(plain);
+  const has = new Set([...numbersIn(plain).map(bare), ...countsIn(plain, lang)]);
   const lost: { at: number; words: string }[] = [];
-  const known = new Set<string>();
+  const known = new Set(Object.keys(COUNTS).flatMap((l) => countsIn(source, l)));
   for (const n of numbersIn(source)) { known.add(bare(n)); if (!has.has(bare(n))) lost.push({ at: digits(source).indexOf(n), words: n }); }
   for (const m of source.matchAll(/\b[a-z]+\b/gi)) {
     const word = m[0].toLowerCase();
     const count = COUNT.indexOf(word) + 1;
     // "One" is usually not a number, as in "the new one".
-    if (count) { known.add(String(count)); if (count > 1 && !has.has(String(count)) && !(lang === 'en' && new RegExp(`\\b${word}\\b`).test(said))) lost.push({ at: m.index, words: m[0] }); }
+    if (count > 1 && !has.has(String(count))) lost.push({ at: m.index, words: m[0] });
+    if (count === 1) known.add('1');
     // "May" and "March" are only months with a capital letter.
     if (m[0][0] === m[0][0].toLowerCase()) continue;
     const day = DAYS.indexOf(word);
@@ -72,7 +85,7 @@ export function checkPlain(source: string, plain: string, lang: string): Check {
   return {
     lost: [...new Set(lost.sort((a, b) => a.at - b.at).map((l) => l.words))],
     added: [...new Set(numbersIn(plain).filter((n) => !known.has(bare(n))))],
-    lostNot: /\b(?:not|never|cannot|refrain|avoid|prohibited|forbidden)\b|n['’]t\b/i.test(source) && !LANGUAGES[lang].not.test(plain),
+    lostNot: /\b(?:not|never|cannot|refrain|avoid|prohibited|forbidden)\b|n['’]t\b/i.test(source.replace(/\bnot (?:less|more|later|earlier|fewer) than\b/gi, '')) && !LANGUAGES[lang].not.test(plain),
   };
 }
 

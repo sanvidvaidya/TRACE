@@ -67,7 +67,7 @@ Go through the lines in order and give one entry for each, or one entry for a fe
 - "type": "do" when the reader has to do something, must not do something, or has a deadline. "know" for everything else.
 - "lines": the numbers of the lines it stands for.
 - "plain": what those lines say, for a reader of twelve years old. Short sentences, everyday words, and "you" for the reader.
-Keep every number, date, day, time, amount and name. Write numbers as digits, exactly as they are in the text. Keep every "not", "never" and "only if". Never add advice, reasons or facts that are not in the text, and never leave out a condition.
+Keep every number, date, day, time, amount and name. Write numbers as digits, exactly as they are in the text, and never change 7 into 19 or one currency into another. Keep every "not", "never" and "only if". Never add advice, reasons or facts that are not in the text, and never leave out a condition.
 Then add up to five entries for words in the text that people may not know: {"type": "word", "word": "the word exactly as in the text", "means": "what it means here, in the language you write in"}.
 Example, writing in English: "1 Tenants shall not sublet the premises." "2 Payment is due by 5 March."
 Example answer: {"entries": [{"type": "do", "lines": [1], "plain": "Do not rent the home out to someone else."}, {"type": "do", "lines": [2], "plain": "Pay by 5 March."}, {"type": "word", "word": "sublet", "means": "To rent out a home that you are renting yourself."}]}
