@@ -88,6 +88,14 @@ const AC_LINE = /^(?:[-*•]\s*)?(?:ac\s*\d*[:.)-]\s*)?(given\b.+)/i;
 /** What a sentence offers when nobody wrote "must": "Customers can pay by card." */
 const OFFERS = /\b(can|will|allows?|lets?|enables?|able to)\b/i;
 
+/** A bullet or list number: "- ", "2)", "1.1 The". Not the start of "99.9%", "1.5 seconds" or "-5 degrees". */
+const LIST_MARK = /^(?:[*•]\s*|-(?!\d)\s*|\d+[.)](?:\s+|(?=[^\d\s]))|\d+(?:\.\d+)+(?:[.)]\s+|\s+(?=\p{Lu})))/u;
+/** The empty or ticked box of a task list, after its bullet. */
+const TASK_BOX = /^((?:[-*•]|\d+[.)])\s+)\[[ x]\]\s+/i;
+/** "REQ-2:", or "REQ-2 The app". Keeps a part number such as "REQ-1.2" whole. */
+const OWN_ID = /^(?:REQ|Req|req)[-\s]?(\d+(?:\.\d+)*)(?:\s*[:.-]\s*|\s+(?=[A-Z]))/;
+const reqId = (n: number | string) => `REQ-${String(Number(n)).padStart(3, '0')}`;
+
 /** Splits a paragraph holding several rules, so each one is judged on its own. */
 function sentences(line: string): string[] {
   const parts = line.split(/(?<=[a-z0-9)][.!?])\s+(?=[A-Z])/);
@@ -103,7 +111,7 @@ const NOT_PLANNED = /\b(?:out of scope|non[\s-]?goals?|won['’]?t[\s-]+(?:have|
 
 export function importRequirements(text: string): ImportResult {
   const numbered = text.split(/\r?\n/).flatMap((l, i) =>
-    sentences(l.trim()).map((part) => ({ part, line: i + 1, indent: l.replace(/\t/g, '    ').search(/\S/) })));
+    sentences(l.trim().replace(TASK_BOX, '$1')).map((part) => ({ part, line: i + 1, indent: l.replace(/\t/g, '    ').search(/\S/) })));
   const lines = numbered.map((l) => l.part);
   const nodes: TraceNode[] = [];
   const edges: TraceEdge[] = [];
@@ -115,7 +123,11 @@ export function importRequirements(text: string): ImportResult {
   let n = 0;
   let guessed = 0;
   const skipped: number[] = [];
-  const bare = (l: string) => l.replace(/^(?:[-*•]|\d+[.)])\s*/, '').replace(/^(?:REQ[-\s]?\d+\s*[:.-]\s*)/i, '');
+  const bare = (l: string) => l.replace(LIST_MARK, '').replace(OWN_ID, '');
+  /** The number the plan gives this requirement, if it is a plain one. */
+  const ownId = (l: string) => { const m = OWN_ID.exec(l.replace(LIST_MARK, '')); return m && /^\d+$/.test(m[1]) ? reqId(m[1]) : null; };
+  const written = new Set(lines.map(ownId));
+  const used = new Set<string>();
   const isRule = (l: string) => REQ_VERB.test(l) || STORY.test(bare(l));
   const isBullet = (l: string) => /^(?:[-*•]|\d+[.)])\s+\S+\s+\S+/.test(l);
   const isLabel = (l: string) => LABEL.test(bare(l).replace(/^[#*_\s]+|[*_:\s]+$/g, ''))
@@ -184,7 +196,13 @@ export function importRequirements(text: string): ImportResult {
     if (isRule(body) || isBullet(raw) || (prose && OFFERS.test(body))) {
       if (!isRule(body)) guessed++;
       n++;
-      const id = `REQ-${String(n).padStart(3, '0')}`;
+      let id = ownId(raw);
+      if (!id || used.has(id)) {
+        let k = 1;
+        while (used.has(reqId(k)) || written.has(reqId(k))) k++;
+        id = reqId(k);
+      }
+      used.add(id);
       current = node(id, 'REQUIREMENT', shortTitle(body), body, {
         metadata: { auto_title: true },
         acceptance_criteria: [],
@@ -244,13 +262,13 @@ export function importOpenApi(text: string): ImportResult {
       JSON.stringify([op.parameters, op.requestBody, op.responses]).replace(/"\$ref":"[^"]*\/([^"/]+)"/g, (_, name) => { refs.add(name); return ''; });
       for (const name of refs) {
         const did = safeId('SCHEMA', name);
-        if (!nodes.has(did)) nodes.set(did, node(did, 'DATA_SOURCE', `${name} schema`, `Data model "${name}" defined in the API spec`, { system_of_record: title, is_confirmed: true }));
+        if (!nodes.has(did)) nodes.set(did, node(did, 'DATA_SOURCE', `${name} schema`, `Data model "${name}" defined in the API spec`, { system_of_record: title }));
         edges.push(edge(id, m === 'get' ? 'READS_FROM' : 'WRITES_TO', did));
       }
       for (const sec of op.security || spec.security || []) {
         for (const scheme of Object.keys(sec)) {
           const rid = safeId('REQ-SEC', scheme);
-          if (!nodes.has(rid)) nodes.set(rid, node(rid, 'REQUIREMENT', `Enforce ${scheme} authentication`, `Calls must authenticate with ${scheme}.`, { priority: 'HIGH', acceptance_criteria: [`Given a request without ${scheme} credentials, when it is sent, then it is rejected with 401.`], owner: 'API owner' }));
+          if (!nodes.has(rid)) nodes.set(rid, node(rid, 'REQUIREMENT', `Enforce ${scheme} authentication`, `Calls must authenticate with ${scheme}.`, { priority: 'HIGH', acceptance_criteria: [`Given a request without ${scheme} credentials, when it is sent, then it is rejected with 401.`], epistemic_status: 'INFERENCE' }));
           edges.push(edge(rid, 'IMPLEMENTED_BY', id));
         }
       }
@@ -277,7 +295,7 @@ export function importCompose(text: string): ImportResult {
     const image = String(conf?.image || 'local build');
     const id = idFor(name, image);
     if (id.startsWith('DATA')) {
-      nodes.push(node(id, 'DATA_SOURCE', name, `Container "${name}" running ${image}`, { system_of_record: image, is_confirmed: true }));
+      nodes.push(node(id, 'DATA_SOURCE', name, `Container "${name}" running ${image}`, { system_of_record: image }));
     } else {
       nodes.push(node(id, 'SYSTEM_COMPONENT', name, `Container "${name}" running ${image}`, { layer: 'Container', lifecycle_state: 'DECLARED', metadata: { image } }));
     }
@@ -307,7 +325,7 @@ export function importKubernetes(text: string): ImportResult {
     const id = idOf(d, kind, name);
     const isConfig = kind === 'ConfigMap' || kind === 'Secret';
     nodes.push(node(id, isConfig ? 'DATA_SOURCE' : 'SYSTEM_COMPONENT', `${kind}: ${name}`, `Kubernetes ${kind} in namespace "${nsOf(d) || 'default'}"`,
-      isConfig ? { system_of_record: 'Kubernetes', is_confirmed: true, contains_pii: kind === 'Secret' ? true : undefined } : { layer: kind === 'Service' || kind === 'Ingress' ? 'Network' : 'Workload', lifecycle_state: 'DECLARED' }));
+      isConfig ? { system_of_record: 'Kubernetes' } : { layer: kind === 'Service' || kind === 'Ingress' ? 'Network' : 'Workload', lifecycle_state: 'DECLARED' }));
     if (kind === 'Service') {
       const selector = Object.entries(d.spec?.selector || {});
       for (const w of docs) {
@@ -342,7 +360,7 @@ export function importTerraform(text: string): ImportResult {
     const id = safeId('TF', addr);
     const isData = /rds|db|sql|dynamo|s3|bucket/.test(type);
     nodes.push(node(id, isData ? 'DATA_SOURCE' : 'SYSTEM_COMPONENT', addr, `Terraform resource ${addr}`,
-      isData ? { system_of_record: type, is_confirmed: true } : { layer: layerOf(type), lifecycle_state: 'DECLARED' }));
+      isData ? { system_of_record: type } : { layer: layerOf(type), lifecycle_state: 'DECLARED' }));
     return id;
   };
 
@@ -393,15 +411,17 @@ function keywords(n: TraceNode): string[] {
  * Merge an import into the current graph and link requirements to the
  * components and data they mention by name. Inferred links carry
  * confidence 0.6 so they can be shown differently from declared ones.
+ * `reserved` ids belong to items that were removed: reusing one would show the new item as an edit of the old.
  */
 export function mergeImport(
   current: { nodes: TraceNode[]; edges: TraceEdge[] },
   incoming: ImportResult,
-  mode: 'merge' | 'replace'
+  mode: 'merge' | 'replace',
+  reserved: Iterable<string> = []
 ): { nodes: TraceNode[]; edges: TraceEdge[]; inferred: TraceEdge[] } {
   const baseNodes = mode === 'replace' ? [] : current.nodes;
   const baseEdges = mode === 'replace' ? [] : current.edges;
-  const taken = new Set(baseNodes.map((n) => n.id));
+  const taken = new Set([...baseNodes.map((n) => n.id), ...reserved]);
 
   // Renumber clashing ids from the incoming file. Links to a repeated id go to its first item.
   const rename = new Map<string, string>();

@@ -3,6 +3,7 @@
  * either in this browser's local storage or in a file they download.
  */
 import { TraceNode, TraceEdge, VersionSnapshot, NodeType } from '../types/trace';
+import { firstVersion } from './markup';
 
 export interface SavedProject {
   title: string;
@@ -13,7 +14,8 @@ export interface SavedProject {
 
 export const KEY = 'trace.project';
 const FORMAT = 1;
-/** Each change-log entry holds a full copy of the graph, so only recent ones are kept. */
+/** Each change-log entry holds a full copy of the graph, so only recent ones are kept,
+    plus the plan as it was first loaded, which tracked changes are measured against. */
 export const MAX_HISTORY = 15;
 
 const NODE_TYPES: Record<NodeType, true> = {
@@ -37,7 +39,10 @@ const isEdge = (v: any): v is TraceEdge =>
   !!v && isText(v.source_id) && isText(v.target_id) && isText(v.relation) && typeof v.confidence === 'number';
 
 export function writeProject(p: SavedProject): string {
-  return JSON.stringify({ trace_project: FORMAT, ...p, history: p.history.slice(0, MAX_HISTORY) });
+  const first = firstVersion(p.history, p.title);
+  const recent = p.history.slice(0, MAX_HISTORY);
+  const history = !first || recent.includes(first) ? recent : [...recent.slice(0, -1), first];
+  return JSON.stringify({ trace_project: FORMAT, ...p, history });
 }
 
 /** Reads a saved project, or throws with a message a person can act on. */

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { TraceMark } from '../TraceMark';
 import { whatChanged } from '../../lib/markup';
-import { isPlaceholderCriterion } from '../../lib/readinessEngine';
+import { isPlaceholderCriterion, nextFixes, passesItself, NextFix } from '../../lib/readinessEngine';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot } from '../../types/trace';
 import { ScoreBreakdown } from '../ScoreBreakdown';
 import { SpatialMode } from '../TraceHeader';
@@ -18,6 +18,7 @@ interface Props {
   onUpdateTestStatus: (testId: string, status: 'PASSED' | 'FAILED' | 'PENDING') => void;
   onDraftTest: (reqId: string) => void;
   onSelectMode: (m: SpatialMode) => void;
+  onFix: (f: Pick<NextFix, 'where' | 'nodeId'>) => void;
   history: VersionSnapshot[];
   onRestore: (s: VersionSnapshot) => void;
   initialTab?: Tab;
@@ -26,7 +27,7 @@ interface Props {
 export type Tab = 'SCORE' | 'TESTS' | 'MEMO' | 'HISTORY';
 
 export const ExecutiveCertificationMode: React.FC<Props> = ({
-  nodes, edges, readiness, projectTitle, onUpdateTestStatus, onDraftTest, onSelectMode, history, onRestore, initialTab = 'SCORE',
+  nodes, edges, readiness, projectTitle, onUpdateTestStatus, onDraftTest, onSelectMode, onFix, history, onRestore, initialTab = 'SCORE',
 }) => {
   const [tab, setTab] = useState<Tab>(initialTab);
   // Starts open, so the piece is seen sliding home.
@@ -43,6 +44,9 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
   edges.forEach((e) => e.relation === 'VALIDATED_BY' && tested.add(e.source_id));
   const untested = reqs.filter((r) => !tested.has(r.id));
 
+  const passing = readiness.dimensions['Testability Coverage'].checks.filter(passesItself).length;
+  const firstNote = nextFixes(nodes, readiness).find((f) => f.where === 'CLARIFY');
+
   const notRun = tests.filter((t) => !t.test_status || t.test_status === 'PENDING').length;
 
   const memo = [
@@ -55,7 +59,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
     ``,
     ...(readiness.blocker_details.length ? ['What is blocking launch:', ...readiness.blocker_details.map((b) => `- ${b.message}`), ''] : []),
     `Scope: ${reqs.length} requirements, ${nodes.filter((n) => n.node_type === 'SYSTEM_COMPONENT').length} components, ${nodes.filter((n) => n.node_type === 'DATA_SOURCE').length} data sources, ${edges.length} links.`,
-    `Test coverage: ${reqs.length - untested.length} of ${reqs.length} requirements have a linked test, ${readiness.dimensions['Testability Coverage'].checks.filter((c) => c.passed).length} have one recorded as passed.`,
+    `Test coverage: ${reqs.length - untested.length} of ${reqs.length} requirements have a linked test, ${passing} have one recorded as passed.`,
     `Test results recorded: ${tests.filter((t) => t.test_status === 'PASSED').length} passed, ${tests.filter((t) => t.test_status === 'FAILED').length} failed, ${notRun} not run.`,
     ``,
     `Weakest checks:`,
@@ -99,7 +103,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
               <button onClick={() => setTab('TESTS')} className="px-3 py-1.5 rounded-sm bg-ink hover:bg-ink-2 text-sheet text-sm font-bold cursor-pointer">Go to tests</button>
             )}
             {readiness.blocker_details.some((b) => b.id === 'conflicts' || b.id === 'precision' || b.id === 'scope') && (
-              <button onClick={() => onSelectMode('LANDING')} className="px-3 py-1.5 rounded-sm bg-sheet border border-rule hover:border-ink text-ink text-sm font-semibold cursor-pointer">Fix requirements</button>
+              <button onClick={() => (firstNote ? onFix(firstNote) : onSelectMode('LANDING'))} className="px-3 py-1.5 rounded-sm bg-sheet border border-rule hover:border-ink text-ink text-sm font-semibold cursor-pointer">Fix requirements</button>
             )}
           </div>
         )}
@@ -108,7 +112,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
       <div className="flex border border-rule bg-sheet text-sm overflow-x-auto no-scrollbar">
         {([
           ['SCORE', 'Score breakdown'],
-          ['TESTS', `Tests (${readiness.dimensions['Testability Coverage'].checks.filter((c) => c.passed).length}/${reqs.length} passed)`],
+          ['TESTS', `Tests (${passing}/${reqs.length} passed)`],
           ['MEMO', 'One-page memo'],
           ['HISTORY', `Change log (${history.length})`],
         ] as Array<[Tab, string]>).map(([id, label]) => (
@@ -136,7 +140,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
                     {canDraft ? (
                       <button onClick={() => onDraftTest(r.id)} className="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-sm bg-ink hover:bg-ink-2 text-sheet font-bold cursor-pointer"><Plus className="w-3.5 h-3.5" />Draft test</button>
                     ) : (
-                      <button onClick={() => onSelectMode('LANDING')} className="shrink-0 px-3 py-1.5 rounded-sm bg-sheet border border-rule text-ink-2 cursor-pointer">No usable criteria yet. Fix it first</button>
+                      <button onClick={() => onFix({ where: 'CLARIFY', nodeId: r.id })} className="shrink-0 px-3 py-1.5 rounded-sm bg-sheet border border-rule text-ink-2 cursor-pointer">No usable criteria yet. Fix it first</button>
                     )}
                   </div>
                 );
@@ -188,7 +192,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
 
       {tab === 'HISTORY' && (
         <div className="p-4 rounded-sm bg-sheet border border-rule space-y-2">
-          <p className="text-[13px] text-ink-3 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Every change you make is logged with the score it produced. Restore any point to compare. After a reload, the latest {MAX_HISTORY} are kept.</p>
+          <p className="text-[13px] text-ink-3 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Every change you make is logged with the score it produced. Restore any point to compare. After a reload, the latest {MAX_HISTORY} are kept, always including the plan as you first loaded it.</p>
           {history.map((h, i) => {
             const prev = history[i + 1];
             const delta = prev ? Math.round((h.score - prev.score) * 10) / 10 : 0;

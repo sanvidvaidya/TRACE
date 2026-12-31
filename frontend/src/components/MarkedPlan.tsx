@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TraceNode, Contradiction, VersionSnapshot } from '../types/trace';
-import { auditRequirement, detectConflicts, applyAuditFix, fixReadsWell, acceptTerm, AuditIssue } from '../lib/readinessEngine';
-import { findMarks, originals, wordDiff } from '../lib/markup';
+import { auditRequirement, detectConflicts, applyAuditFix, fixReadsWell, acceptTerm, acceptedWords, AuditIssue } from '../lib/readinessEngine';
+import { findMarks, nextRequirementId, originals, wordDiff } from '../lib/markup';
 import { AiFinding } from '../lib/aiReview';
 import { AiReview } from './AiReview';
 import { RequirementEditor } from './RequirementEditor';
@@ -29,12 +29,9 @@ interface Props extends PlanActions {
 
 const FIX = 'px-2.5 py-1.5 rounded-sm bg-sheet border border-rule hover:border-ink text-ink text-left cursor-pointer';
 
-function blankRequirement(nodes: TraceNode[]): TraceNode {
-  const taken = new Set(nodes.map((n) => n.id));
-  let n = 1;
-  while (taken.has(`REQ-${String(n).padStart(3, '0')}`)) n++;
+function blankRequirement(id: string): TraceNode {
   return {
-    id: `REQ-${String(n).padStart(3, '0')}`, node_type: 'REQUIREMENT', title: '', description: '', acceptance_criteria: [], owner: null,
+    id, node_type: 'REQUIREMENT', title: '', description: '', acceptance_criteria: [], owner: null,
     priority: 'MEDIUM', epistemic_status: 'SOURCE_FACT', validation_status: 'VALIDATED_BY_HUMAN', confidence: 1, metadata: { auto_title: true },
   };
 }
@@ -82,6 +79,7 @@ export const MarkedPlan: React.FC<Props> = ({
     return !!b && (b.description !== r.description || b.owner !== r.owner || (b.acceptance_criteria || []).join('\n') !== (r.acceptance_criteria || []).join('\n'));
   };
   const edits = reqs.filter((r) => changed(r) || !before.has(r.id)).length;
+  const accepted = reqs.filter((r) => acceptedWords(r).length).length;
   const noteCount = conflicts.length + reqs.reduce((n, r) => n + auditRequirement(r).issues.length, 0);
 
   // Contradictions can sit far apart, so the line between them is measured from the page.
@@ -99,7 +97,11 @@ export const MarkedPlan: React.FC<Props> = ({
     return () => ro.disconnect();
   }, [pairs]);
 
-  const scrollTo = (id: string) => requestAnimationFrame(() => document.getElementById(`req-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  const scrollTo = (id: string) => requestAnimationFrame(() => {
+    const el = document.getElementById(`req-${id}`);
+    // Centring a tall one would hide its first note under the header.
+    el?.scrollIntoView({ behavior: 'smooth', block: el.offsetHeight > innerHeight * 0.7 ? 'start' : 'center' });
+  });
   useEffect(() => { if (focus.id) scrollTo(focus.id); }, [focus]);
 
   const edit = (id: string, draft?: string) => { setEditing({ id, draft }); scrollTo(id); };
@@ -118,7 +120,7 @@ export const MarkedPlan: React.FC<Props> = ({
         <div>
           <h2 id="sheet-title" className="font-copy text-2xl sm:text-[28px] font-semibold leading-tight">{projectTitle}</h2>
           <p className="text-[15px] text-ink-2 mt-1" aria-live="polite">
-            {reqs.length === 0 ? 'No requirements on this page yet.' : noteCount ? `${noteCount} note${noteCount === 1 ? '' : 's'} on this plan.` : 'No notes left. Every requirement is specific enough to test.'}
+            {reqs.length === 0 ? 'No requirements on this page yet.' : noteCount ? `${noteCount} note${noteCount === 1 ? '' : 's'} on this plan.` : accepted ? `No notes left. A person accepted the wording of ${accepted} requirement${accepted === 1 ? '' : 's'} as clear enough.` : 'No notes left. Every requirement is specific enough to test.'}
             {edits > 0 && (
               <button onClick={() => setShowChanges((s) => !s)} aria-pressed={showChanges} className="ml-2 underline underline-offset-4 decoration-rule hover:decoration-ink cursor-pointer">
                 {showChanges ? 'Hide my changes' : `Show my changes (${edits})`}
@@ -143,11 +145,13 @@ export const MarkedPlan: React.FC<Props> = ({
           const ends = conflicts.filter((c) => c.req_2 === r.id);
           const old = showChanges ? before.get(r.id) : undefined;
           const oldCriteria = new Set(old?.acceptance_criteria || []);
+          const isEditing = editing?.id === r.id;
+          const words = acceptedWords(r);
           const clean = !issues.length && !starts.length && !ends.length;
           return (
-            <div key={r.id} id={`req-${r.id}`} className="grid lg:grid-cols-[minmax(0,1fr)_360px] border-b border-rule last:border-b-0">
+            <div key={r.id} id={`req-${r.id}`} className="scroll-mt-16 grid lg:grid-cols-[minmax(0,1fr)_360px] border-b border-rule last:border-b-0">
               <div className="py-6 pr-5 pl-8 sm:pl-12 lg:pr-10 lg:sticky lg:top-14 lg:self-start">
-                {editing?.id === r.id ? (
+                {isEditing ? (
                   <RequirementEditor
                     key={editing.draft || r.id}
                     req={editing.from || r}
@@ -179,13 +183,15 @@ export const MarkedPlan: React.FC<Props> = ({
                 )}
               </div>
 
-              <div className={`px-5 pl-8 sm:pl-12 lg:pl-6 pb-6 lg:py-6 space-y-5 text-[15px] lg:border-l border-red/25 ${clean ? 'hidden lg:block' : ''}`}>
+              <div className={`px-5 pl-8 sm:pl-12 lg:pl-6 pb-6 lg:py-6 space-y-5 text-[15px] lg:border-l border-red/25 ${clean || isEditing ? 'hidden lg:block' : ''}`}>
+                {/* The editor holds its own copy, so a fix pressed here would be lost on Save. */}
+                {isEditing ? <p className="text-ink-3">Save or cancel to see the notes again.</p> : <>
                 {starts.map((c) => (
                   <div key={c.id} className="space-y-2">
                     <p><strong className="text-red font-semibold">Contradicts {c.req_2}.</strong> <span className="text-ink-2">{c.description}</span></p>
-                    <p className="text-ink-3 text-sm">{c.prompt}</p>
+                    <p className="text-ink-3 text-sm">{editing?.id === c.req_2 ? `Save or cancel your edit of ${c.req_2} first.` : c.prompt}</p>
                     <div className="grid gap-1.5 text-sm">
-                      {c.options.map((opt, i) => <button key={i} onClick={() => onResolveConflict(c, i)} className={FIX}>{opt}</button>)}
+                      {editing?.id !== c.req_2 && c.options.map((opt, i) => <button key={i} onClick={() => onResolveConflict(c, i)} className={FIX}>{opt}</button>)}
                       {!c.options.length && [c.req_1, c.req_2].map((id) => <button key={id} onClick={() => edit(id)} className={FIX}>Edit {id}</button>)}
                     </div>
                     <button onClick={() => onDismissConflict(c)} className="text-sm text-ink-3 hover:text-ink underline underline-offset-4 decoration-rule cursor-pointer">These two don't conflict</button>
@@ -214,7 +220,10 @@ export const MarkedPlan: React.FC<Props> = ({
                     </div>
                   );
                 })}
-                {clean && <p className="inline-flex items-center gap-1.5 text-ok"><Check className="w-4 h-4" />Clear, owned and testable</p>}
+                {clean && (words.length
+                  ? <p className="text-ink-2">Owned and testable. {words.map((w) => `"${w}"`).join(', ')} accepted as clear by a person.</p>
+                  : <p className="inline-flex items-center gap-1.5 text-ok"><Check className="w-4 h-4" />Clear, owned and testable</p>)}
+                </>}
               </div>
             </div>
           );
@@ -225,7 +234,7 @@ export const MarkedPlan: React.FC<Props> = ({
         {adding ? (
           <RequirementEditor req={adding} onCancel={() => setAdding(null)} onSave={(next) => { onAddRequirement(next); setAdding(null); }} />
         ) : (
-          <button onClick={() => setAdding(blankRequirement(nodes))} className="inline-flex items-center gap-1.5 text-[15px] font-medium cursor-pointer hover:underline underline-offset-4"><Plus className="w-4 h-4" />Add a requirement</button>
+          <button onClick={() => setAdding(blankRequirement(nextRequirementId(nodes, history, projectTitle)))} className="inline-flex items-center gap-1.5 text-[15px] font-medium cursor-pointer hover:underline underline-offset-4"><Plus className="w-4 h-4" />Add a requirement</button>
         )}
         <AiReview reqs={reqs} findings={aiFindings} onFindings={onAiFindings} onUse={edit} />
       </div>

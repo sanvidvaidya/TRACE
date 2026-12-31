@@ -123,6 +123,8 @@ export interface DimensionCheck {
   title: string;
   passed: boolean;
   reason: string;
+  /** The result before a simulated outage failed this item. */
+  without_outage?: { passed: boolean; reason: string };
 }
 
 export interface ReadinessDimension {

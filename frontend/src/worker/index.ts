@@ -92,6 +92,15 @@ async function event(request: Request, env: Env, visitor: string): Promise<Respo
   return new Response(null, { status: 204 });
 }
 
+/** One home or office usually holds a whole IPv6 /64, so its first four groups count as one visitor. */
+function visitorKey(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  const [head, tail] = ip.split('::');
+  const groups = head.split(':');
+  if (tail !== undefined) groups.push(...Array(Math.max(0, 8 - groups.length - tail.split(':').length)).fill('0'), ...tail.split(':'));
+  return groups.slice(0, 4).map((g) => (parseInt(g, 16) || 0).toString(16)).join(':');
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -101,6 +110,6 @@ export default {
     // Browsers always send Origin on a POST, so this keeps other sites from spending the AI allowance.
     if (request.headers.get('origin') !== url.origin) return json({ error: 'Not allowed' }, 403);
     // Only used as a rate-limit key. It is never stored or logged.
-    return handler(request, env, request.headers.get('cf-connecting-ip') || 'unknown');
+    return handler(request, env, visitorKey(request.headers.get('cf-connecting-ip') || 'unknown'));
   },
 };

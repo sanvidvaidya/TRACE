@@ -259,6 +259,9 @@ export interface AuditIssue {
   fixes: AmbiguityFix[];
 }
 
+/** The words a person wrote. A title TRACE cut from the description adds nothing, and the cut can change its meaning. */
+export const wording = (req: TraceNode) => (req.metadata?.auto_title ? req.description : `${req.title} ${req.description}`);
+
 export function auditRequirement(req: TraceNode): {
   isAmbiguous: boolean;
   notes: string[];
@@ -266,7 +269,7 @@ export function auditRequirement(req: TraceNode): {
   issues: AuditIssue[];
 } {
   const issues: AuditIssue[] = [];
-  const text = `${req.title} ${req.description}`;
+  const text = wording(req);
 
   const accepted: string[] = req.metadata?.accepted_terms || [];
   for (const pat of AMBIGUITY_PATTERNS) {
@@ -402,6 +405,14 @@ export function applyAuditFix(req: TraceNode, issue: AuditIssue, fix: AmbiguityF
 }
 
 /** A person decided this wording is clear enough here. The check stays off for this requirement only. */
+/** Vague words still in the text that a person has accepted as clear. */
+export function acceptedWords(req: TraceNode): string[] {
+  const accepted: string[] = req.metadata?.accepted_terms || [];
+  const text = wording(req);
+  return AMBIGUITY_PATTERNS.filter((p) => accepted.includes(p.id) && !p.unless?.test(text))
+    .flatMap((p) => { const m = p.regex.exec(text); return m ? [m[1] ?? m[0]] : []; });
+}
+
 export function acceptTerm(req: TraceNode, patternId: string): TraceNode {
   const accepted: string[] = req.metadata?.accepted_terms || [];
   return { ...req, metadata: { ...req.metadata, accepted_terms: [...new Set([...accepted, patternId])] } };
@@ -491,6 +502,12 @@ function retention(text: string, d?: Duration): { min?: Duration; max?: Duration
 }
 
 const overlap = (a: Set<string>, b: Set<string>) => [...a].filter((w) => b.has(w));
+const SMALL_WORDS = new Set('the an of to in on at by for is are be it its no not and or all any as if up max less than under ms sec secs min mins hr hrs within'.split(' '));
+/** Every word that could name what a time limit is for, short ones such as "API" included. */
+const naming = (text: string) => new Set((text.toLowerCase().match(/[a-z]{2,}/g) || [])
+  .filter((w) => !SMALL_WORDS.has(w) && !SUBJECT_STOP.has(w)).map((w) => w.replace(/(?:ies|es|s|ing|ed)$/, '')).filter((w) => !RULE_WORDS.has(w)));
+/** "orders page" and "profile page": each names something the other does not. */
+const differ = (a: Set<string>, b: Set<string>) => [...a].some((w) => !b.has(w)) && [...b].some((w) => !a.has(w));
 const topic = (n: TraceNode) => new Set([...subjects({ ...n, title: '' })].filter((w) => !RULE_WORDS.has(w)));
 
 /** What the conflict checks need from one requirement. Every pair is compared, so it is worked out once per requirement. */
@@ -498,7 +515,7 @@ function read(n: TraceNode) {
   const text = n.description;
   const times = durationsOf(text);
   return {
-    stance: stance(n), subjects: subjects(n), topic: topic(n), times, retention: retention(text, times[0]),
+    stance: stance(n), subjects: subjects(n), topic: topic(n), naming: naming(text), times, retention: retention(text, times[0]),
     finishBy: FINISH_BY.test(text), noAccount: NO_ACCOUNT.test(text), needsAccount: NEEDS_ACCOUNT.test(text), forbids: NOT.test(text),
   };
 }
@@ -530,7 +547,7 @@ function compare(ra: TraceNode, rb: TraceNode): Found | null {
       kind: 'AUTONOMY', auto_req: pair[0].id, manual_req: pair[1].id,
       title: 'Full automation vs. a mandatory human gate',
       description: `${pair[0].id} asks the system to act on its own. ${pair[1].id} says a person must approve first. Both mention the same thing, so both cannot be true as written.`,
-      prompt: 'Pick the operating model. TRACE rewrites the requirements to match:',
+      prompt: 'Pick the operating model. TRACE rewrites the wording to match:',
       options: CONFLICT_OPTIONS.map((o, i) => (i ? `${o} This replaces the wording of ${pair[1].id}.` : o)),
     };
   }
@@ -557,7 +574,7 @@ function compare(ra: TraceNode, rb: TraceNode): Found | null {
     }
   }
 
-  if (!ka && !kb && da && db && da.seconds !== db.seconds && fa.finishBy && fb.finishBy && alike >= 0.5) {
+  if (!ka && !kb && da && db && da.seconds !== db.seconds && fa.finishBy && fb.finishBy && alike >= 0.5 && !differ(fa.naming, fb.naming)) {
     return {
       kind: 'LIMIT', title: 'Two different time limits',
       description: `${ra.id} says "${da.text}" and ${rb.id} says "${db.text}" for what looks like the same thing. A tester would not know which one to check.`,
@@ -882,14 +899,35 @@ function linkedTests(tests: TraceNode[], edges: TraceEdge[]): Map<string, TraceN
 /**
  * Put rewritten requirements into the plan. A test result belongs to the words that were
  * tested, so when the wording or criteria change, linked results go back to "not run".
+ * A test whose criterion is gone is drafted again from the new ones, or removed if none can be tested.
  */
-export function replaceRequirements(nodes: TraceNode[], edges: TraceEdge[], updates: Record<string, TraceNode>): { nodes: TraceNode[]; reset: string[] } {
+export function replaceRequirements(nodes: TraceNode[], edges: TraceEdge[], updates: Record<string, TraceNode>): { nodes: TraceNode[]; edges: TraceEdge[]; reset: string[]; removed: string[] } {
   const testsOf = linkedTests(nodes.filter((n) => n.node_type === 'TEST_CASE'), edges);
   const words = (n: TraceNode) => JSON.stringify([n.description, n.acceptance_criteria || []]);
-  const reset = new Set(nodes.filter((n) => updates[n.id] && words(n) !== words(updates[n.id]))
-    .flatMap((n) => testsOf.get(n.id) || []).filter((t) => t.test_status && t.test_status !== 'PENDING').map((t) => t.id));
-  return { nodes: nodes.map((n) => (reset.has(n.id) ? { ...n, test_status: 'PENDING' } : updates[n.id] || n)), reset: [...reset] };
+  const next = new Map<string, TraceNode | null>(Object.entries(updates));
+  const reset: string[] = [];
+  const removed: string[] = [];
+  for (const old of nodes) {
+    const req = updates[old.id];
+    if (!req || words(old) === words(req)) continue;
+    const drafted = draftTestFor(req, new Set())?.test;
+    for (const t of new Set(testsOf.get(old.id))) {
+      const title = t.title === `Verify: ${old.title}` ? `Verify: ${req.title}` : t.title;
+      const current = !!t.then && (req.acceptance_criteria || []).some((c) => c.includes(t.then!));
+      next.set(t.id, current ? { ...t, title, test_status: 'PENDING' } : drafted ? { ...drafted, id: t.id } : null);
+      if (!current && !drafted) removed.push(t.id);
+      else if (t.test_status && t.test_status !== 'PENDING') reset.push(t.id);
+    }
+  }
+  return {
+    nodes: nodes.flatMap((n) => { const v = next.get(n.id); return v === null ? [] : [v || n]; }),
+    edges: edges.filter((e) => !removed.includes(e.source_id) && !removed.includes(e.target_id)),
+    reset, removed,
+  };
 }
+
+/** Whether an item passes when a simulated outage is not counted against it. */
+export const passesItself = (c: DimensionCheck) => (c.without_outage || c).passed;
 
 export function evaluateReadiness(
   nodes: TraceNode[],
@@ -922,7 +960,9 @@ export function evaluateReadiness(
           : { passed: false, reason: 'No owner or department' };
       case 'Requirement Precision': {
         const a = auditRequirement(n);
-        return a.isAmbiguous ? { passed: false, reason: a.notes.join('; ') } : { passed: true, reason: 'Specific, owned and testable' };
+        if (a.isAmbiguous) return { passed: false, reason: a.notes.join('; ') };
+        const words = acceptedWords(n);
+        return { passed: true, reason: words.length ? `Owned and testable. ${words.map((w) => `"${w}"`).join(', ')} ${words.length === 1 ? 'was' : 'were'} accepted as clear by a person` : 'Specific, owned and testable' };
       }
       case 'Data Readiness':
         return n.is_confirmed && n.system_of_record && n.system_of_record !== 'Unknown'
@@ -955,8 +995,8 @@ export function evaluateReadiness(
   for (const spec of DIMENSION_SPECS) {
     const items = nodes.filter((n) => spec.types.includes(n.node_type));
     const checks: DimensionCheck[] = items.map((n) => {
-      if (impacted.has(n.id)) return { id: n.id, title: n.title, passed: false, reason: 'In the blast radius of a simulated outage' };
       const r = check(spec.key, n);
+      if (impacted.has(n.id)) return { id: n.id, title: n.title, passed: false, reason: 'In the blast radius of a simulated outage', without_outage: r };
       return { id: n.id, title: n.title, ...r };
     });
     const passed = checks.filter((c) => c.passed).length;
@@ -996,10 +1036,9 @@ export function evaluateReadiness(
     blocker_details.push({ id: 'precision', rule: BLOCKER_RULES[0].rule, message: `Requirement precision is ${pct(frac('Requirement Precision'))}. Fix vague or untestable requirements first.` });
   if (frac('Data Readiness') < 0.6)
     blocker_details.push({ id: 'data', rule: BLOCKER_RULES[1].rule, message: `Only ${pct(frac('Data Readiness'))} of data sources are confirmed.` });
-  if (frac('Testability Coverage') < 1) {
-    const d = dimensions['Testability Coverage'];
-    blocker_details.push({ id: 'tests', rule: BLOCKER_RULES[2].rule, message: `${d.checks.filter((c) => c.passed).length} of ${d.checks.length} requirements have a test that passed.` });
-  }
+  const withPassedTest = dimensions['Testability Coverage'].checks.filter(passesItself).length;
+  if (withPassedTest < reqs.length)
+    blocker_details.push({ id: 'tests', rule: BLOCKER_RULES[2].rule, message: `${withPassedTest} of ${reqs.length} requirements have a test that passed.` });
   const conflicts = detectConflicts(reqs);
   if (conflicts.length)
     blocker_details.push({ id: 'conflicts', rule: BLOCKER_RULES[3].rule, message: `${conflicts.length} unresolved conflict${conflicts.length > 1 ? 's' : ''}: ${conflicts.map((c) => `${c.req_1} vs ${c.req_2}`).join(', ')}.` });
@@ -1066,7 +1105,7 @@ export interface NextFix {
   title: string;
   why: string;
   /** Where in the app this gets fixed. */
-  where: 'CLARIFY' | 'TESTS' | 'MAP';
+  where: 'CLARIFY' | 'TESTS' | 'MAP' | 'IMPACT';
   nodeId?: string;
   blocks: boolean;
   /** Points the score gains when this is fixed. */
@@ -1080,7 +1119,7 @@ export function nextFixes(nodes: TraceNode[], readiness: ReadinessResult): NextF
     const d = readiness.dimensions[key];
     return d.assessed ? Math.round((d.weight / d.checks.length / readiness.assessed_weight) * 1000) / 10 : 0;
   };
-  const failing = (key: string) => readiness.dimensions[key].checks.filter((c) => !c.passed);
+  const failing = (key: string) => readiness.dimensions[key].checks.map((c) => ({ ...c, ...c.without_outage })).filter((c) => !c.passed);
   const reqs = nodes.filter((n) => n.node_type === 'REQUIREMENT');
   const out: NextFix[] = [];
 
@@ -1088,6 +1127,9 @@ export function nextFixes(nodes: TraceNode[], readiness: ReadinessResult): NextF
     out.push({ id: c.id, title: `Settle ${c.req_1} vs ${c.req_2}`, why: c.description, where: 'CLARIFY', nodeId: c.req_1, blocks: true, points: 0 });
   for (const t of nodes.filter((n) => n.node_type === 'TEST_CASE' && n.test_status === 'FAILED'))
     out.push({ id: `failed-${t.id}`, title: `Fix what ${t.id} found`, why: `"${t.title}" is recorded as failed.`, where: 'TESTS', nodeId: t.id, blocks: true, points: 0 });
+  const hit = new Set(Object.values(readiness.dimensions).flatMap((d) => d.checks.filter((c) => c.without_outage).map((c) => c.id))).size;
+  if (hit)
+    out.push({ id: 'outage', title: 'Clear the simulated outage', why: `It is failing ${hit} item${hit === 1 ? '' : 's'} on purpose, to show what would break.`, where: 'IMPACT', blocks: blocking.has('outage'), points: 0 });
   for (const c of failing('Requirement Precision'))
     out.push({ id: `clear-${c.id}`, title: `Make ${c.id} testable`, why: `${c.title}: ${c.reason}.`, where: 'CLARIFY', nodeId: c.id, blocks: blocking.has('precision'), points: gain('Requirement Precision') });
   for (const c of failing('Testability Coverage'))

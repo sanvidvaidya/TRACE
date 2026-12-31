@@ -19,7 +19,7 @@ The site opens on a sample called **Project Phoenix**: a made-up plan to warn cu
 | Step | Where | What you should see |
 | --- | --- | --- |
 | 1 | Plan | The sample is already marked up: "real-time" is highlighted, and a red line joins REQ-002 to REQ-003. The Launch page shows score **81.7**, status **Blocked**. Two reasons: only 1 of 3 requirements has a test that passed, and REQ-002 conflicts with REQ-003. |
-| 2 | Plan, in the margin | REQ-002 asks for fully automatic outreach. REQ-003 says a person must approve first. Pick "Human-in-the-loop" and both are rewritten. Your changes show as struck-out and underlined words, and the conflict blocker goes away. |
+| 2 | Plan, in the margin | REQ-002 asks for fully automatic outreach. REQ-003 says a person must approve first. Pick "Human-in-the-loop" and REQ-002 is rewritten to match. Your changes show as struck-out and underlined words, and the conflict blocker goes away. |
 | 3 | Plan, in the margin | REQ-002 still says "real-time". Pick "Within 24 hours". The score moves to **88.3**. |
 | 4 | Impact | Pick Risk Scoring Service. The failure spreads in 3 hops to the business outcome, and the score drops by 20 points. |
 | 5 | Launch → Tests | Draft tests for REQ-002 and REQ-003. Nothing changes yet, because a test nobody ran proves nothing. Record both as passed: the score reaches **95.0** and the status turns **Ready**. |

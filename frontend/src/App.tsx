@@ -4,6 +4,7 @@ import { INITIAL_NODES, INITIAL_EDGES } from './data/phoenixData';
 import { evaluateReadiness, resolveConflict, dismissConflict, draftTestFor, replaceRequirements, nextFixes, NextFix } from './lib/readinessEngine';
 import { ImportResult, importSource, mergeImport } from './lib/parsers';
 import { KEY, loadProject, saveProject, writeProject, downloadFile, fileName } from './lib/project';
+import { originals } from './lib/markup';
 import { AiFinding } from './lib/aiReview';
 import { track } from './lib/events';
 import { TraceHeader, SpatialMode } from './components/TraceHeader';
@@ -89,9 +90,9 @@ export const App: React.FC = () => {
     window.scrollTo(0, 0);
   };
 
-  const handleFix = (f: NextFix) => {
+  const handleFix = (f: Pick<NextFix, 'where' | 'nodeId'>) => {
     // Already on the plan: keep the scroll position and glide to the note.
-    if (!(f.where === 'CLARIFY' && activeMode === 'LANDING')) goTo(f.where === 'CLARIFY' ? 'LANDING' : f.where === 'TESTS' ? 'CERTIFICATION' : 'CANVAS');
+    if (!(f.where === 'CLARIFY' && activeMode === 'LANDING')) goTo(({ CLARIFY: 'LANDING', TESTS: 'CERTIFICATION', MAP: 'CANVAS', IMPACT: 'BLAST_RADIUS' } as const)[f.where]);
     setFocus({ id: f.nodeId, tab: f.where === 'TESTS' ? 'TESTS' : undefined });
     if (f.where === 'MAP') setSelectedNode(nodes.find((n) => n.id === f.nodeId) || null);
   };
@@ -121,8 +122,12 @@ export const App: React.FC = () => {
   };
 
   const commitRequirements = (updates: Record<string, TraceNode>, label: string) => {
-    const { nodes: next, reset } = replaceRequirements(nodes, edges, updates);
-    commit(next, edges, reset.length ? `${label}. ${reset.join(', ')} set back to "not run"` : label);
+    const { nodes: next, edges: links, reset, removed } = replaceRequirements(nodes, edges, updates);
+    commit(next, links, [
+      label,
+      ...(reset.length ? [`${reset.join(', ')} set back to "not run"`] : []),
+      ...(removed.length ? [`${removed.join(', ')} removed, because nothing is left for it to check`] : []),
+    ].join('. '));
   };
 
   const handleUpdateRequirement = (updated: TraceNode, label: string, how: 'suggestion' | 'own_words' | 'accepted') => {
@@ -196,7 +201,7 @@ export const App: React.FC = () => {
   };
 
   const handleImport = (result: ImportResult, mode: 'merge' | 'replace') => {
-    const merged = mergeImport({ nodes, edges }, result, mode);
+    const merged = mergeImport({ nodes, edges }, result, mode, mode === 'merge' ? originals(history, projectTitle).keys() : []);
     track('import_finished', result.kind);
     setAiFindings(null);
     commit(merged.nodes, merged.edges, `Imported "${result.title}"${mode === 'merge' ? ' into the current project' : ''}`, mode === 'replace' ? result.title : projectTitle, new Set(), mode === 'replace' ? result.history : []);
@@ -306,6 +311,7 @@ export const App: React.FC = () => {
             onUpdateTestStatus={handleUpdateTestStatus}
             onDraftTest={handleDraftTest}
             onSelectMode={goTo}
+            onFix={handleFix}
             initialTab={focus.tab}
             history={history}
             onRestore={handleRestore}

@@ -24,7 +24,7 @@
 }
 
 @layer base {
-  body { background: var(--color-desk); color: var(--color-ink); font-family: var(--font-sans); margin: 0; -webkit-font-smoothing: antialiased; }
+  body { background: var(--color-desk); color: var(--color-ink); font-family: var(--font-sans); margin: 0; overflow-wrap: anywhere; -webkit-font-smoothing: antialiased; }
   h1, h2, h3 { letter-spacing: -0.015em; text-wrap: balance; }
   :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
   ::selection { background: var(--color-blue); color: var(--color-ink); }

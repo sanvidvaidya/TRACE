@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { TraceNode } from '../types/trace';
-import { auditRequirement, shortTitle } from '../lib/readinessEngine';
+import { acceptedWords, auditRequirement, shortTitle } from '../lib/readinessEngine';
 import { Check, Trash2 } from 'lucide-react';
 
 interface Props {
@@ -49,7 +49,7 @@ export const RequirementEditor: React.FC<Props> = ({ req, draft, onSave, onCance
         <input value={owner} onChange={(e) => setOwner(e.target.value)} className={FIELD} placeholder="Team or person" />
       </label>
       <p aria-live="polite" className={`text-sm ${audit.isAmbiguous ? 'text-warn' : 'text-ok'}`}>
-        {!text ? 'Write the requirement first.' : audit.isAmbiguous ? `Still open: ${audit.notes.join('; ')}.` : 'Passes every check.'}
+        {!text ? 'Write the requirement first.' : audit.isAmbiguous ? `Still open: ${audit.notes.join('; ')}.` : acceptedWords(next).length ? 'Nothing open. Some wording was accepted as clear by a person.' : 'Passes every check.'}
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={!text} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-sm bg-ink hover:bg-ink-2 disabled:opacity-40 text-sheet text-sm font-bold cursor-pointer"><Check className="w-3.5 h-3.5" />Save</button>

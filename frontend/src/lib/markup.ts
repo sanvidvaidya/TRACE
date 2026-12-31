@@ -1,6 +1,6 @@
 /** What the marked-up plan draws: which words to highlight, and what has changed since the plan was loaded. */
 import { TraceNode, VersionSnapshot } from '../types/trace';
-import { AMBIGUITY_PATTERNS, detectConflicts } from './readinessEngine';
+import { AMBIGUITY_PATTERNS, detectConflicts, wording } from './readinessEngine';
 
 export interface Mark {
   start: number;
@@ -10,7 +10,7 @@ export interface Mark {
 
 /** Every vague phrase in one piece of a requirement's text. Uses the same rules, and exceptions, as the score. */
 export function findMarks(req: TraceNode, text: string): Mark[] {
-  const whole = `${req.title} ${req.description}`;
+  const whole = wording(req);
   const accepted: string[] = req.metadata?.accepted_terms || [];
   const marks: Mark[] = [];
   for (const p of AMBIGUITY_PATTERNS) {
@@ -88,6 +88,15 @@ export function firstVersion(history: VersionSnapshot[], title: string): Version
 
 export function originals(history: VersionSnapshot[], title: string): Map<string, TraceNode> {
   return new Map((firstVersion(history, title)?.nodes || []).filter((n) => n.node_type === 'REQUIREMENT').map((n) => [n.id, n]));
+}
+
+/** The first free number. One that a removed requirement had stays taken, or the new one would show as an edit of it. */
+export function nextRequirementId(nodes: TraceNode[], history: VersionSnapshot[], title: string): string {
+  const taken = new Set([...nodes.map((n) => n.id), ...originals(history, title).keys()]);
+  const id = (n: number) => `REQ-${String(n).padStart(3, '0')}`;
+  let n = 1;
+  while (taken.has(id(n))) n++;
+  return id(n);
 }
 
 /** What a person did to get here, counted from the change log. Leaves out anything that did not happen. */

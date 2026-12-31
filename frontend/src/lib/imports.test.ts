@@ -37,7 +37,7 @@ describe('scoring an imported plan', () => {
 
   it('never calls a project with no requirements ready', () => {
     const r = score(load(SAMPLES.find((s) => s.id === 'compose')!.text));
-    expect(r.blocker_details.map((b) => b.id)).toEqual(['scope']);
+    expect(r.blocker_details.map((b) => b.id)).toEqual(['scope', 'data']); // A file does not prove anyone can reach its database.
     expect(score({ nodes: [], edges: [] })).toMatchObject({ total_score: 0, is_ready: false });
   });
 
