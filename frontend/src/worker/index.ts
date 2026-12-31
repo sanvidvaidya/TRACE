@@ -171,6 +171,8 @@ function visitorKey(ip: string): string {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    const until = (env as { AI_UNTIL?: string }).AI_UNTIL; // Temporary: AI on the preview for one test.
+    if (until && Date.now() > Number(until)) env = { ...env, AI: undefined };
     const url = new URL(request.url);
     const handler = url.pathname === '/api/review' ? review : url.pathname === '/api/meeting' ? meeting : url.pathname === '/api/event' ? event : null;
     if (!handler) return json({ error: 'Not found' }, 404);
