@@ -6,9 +6,11 @@ import { ImportResult, importSource, mergeImport } from './lib/parsers';
 import { KEY, loadProject, saveProject, writeProject, downloadFile, fileName } from './lib/project';
 import { originals } from './lib/markup';
 import { AiFinding } from './lib/aiReview';
+import { Decision, looksLikeMeeting, toImport } from './lib/meeting';
 import { track } from './lib/events';
 import { TraceHeader, SpatialMode } from './components/TraceHeader';
 import { OverviewPage } from './components/OverviewPage';
+import { MeetingPage } from './components/MeetingPage';
 import { SystemsCanvasMode } from './components/modes/SystemsCanvasMode';
 import { BlastRadiusMode } from './components/modes/BlastRadiusMode';
 import { ExecutiveCertificationMode, Tab } from './components/modes/ExecutiveCertificationMode';
@@ -35,6 +37,7 @@ export const App: React.FC = () => {
   const [simulatedFailures, setSimulatedFailures] = useState<Set<string>>(new Set());
   const [isIngestOpen, setIsIngestOpen] = useState(false);
   const [focus, setFocus] = useState<{ id?: string; tab?: Tab }>({});
+  const [meetingText, setMeetingText] = useState<{ text: string } | null>(null);
   const [aiFindings, setAiFindings] = useState<AiFinding[] | null>(null);
   const [isSaved, setIsSaved] = useState(true);
   const [history, setHistory] = useState<VersionSnapshot[]>(SAVED?.history.length ? SAVED.history : [
@@ -215,7 +218,24 @@ export const App: React.FC = () => {
     goTo('LANDING');
   };
 
+  /** A transcript was pasted where a plan belongs. */
+  const openMeeting = (text: string) => {
+    setMeetingText({ text }); // A new object, so the same text pasted twice opens twice.
+    setIsIngestOpen(false);
+    goTo('MEETING');
+  };
+
+  /** Decisions start a plan of their own when only the sample is open, and join the plan otherwise. */
+  const handleAddDecisions = (decisions: Decision[]) => {
+    const sample = projectTitle === PHOENIX_TITLE;
+    const title = sample ? 'Meeting decisions' : projectTitle;
+    const merged = mergeImport({ nodes, edges }, toImport(decisions, title), sample ? 'replace' : 'merge', originals(history, title).keys());
+    setAiFindings(null);
+    commit(merged.nodes, merged.edges, `Added ${decisions.length === 1 ? 'a decision' : `${decisions.length} decisions`} from a meeting`, title, sample ? new Set() : simulatedFailures);
+  };
+
   const handlePastePlan = (text: string): string | null => {
+    if (looksLikeMeeting(text)) { openMeeting(text); return null; }
     track('import_started', 'paste');
     try {
       const result = importSource(text);
@@ -283,6 +303,11 @@ export const App: React.FC = () => {
           />
         )}
 
+        {/* Kept while another page is open, so going to look at the plan does not lose the meeting. */}
+        <div hidden={activeMode !== 'MEETING'}>
+          <MeetingPage incoming={meetingText} nodes={nodes} onAdd={handleAddDecisions} onRemove={handleDeleteRequirement} onOpenPlan={() => goTo('LANDING')} />
+        </div>
+
         {activeMode === 'CANVAS' && (
           <SystemsCanvasMode
             nodes={nodes}
@@ -335,6 +360,7 @@ export const App: React.FC = () => {
         isOpen={isIngestOpen}
         onClose={() => setIsIngestOpen(false)}
         onImport={handleImport}
+        onMeeting={openMeeting}
         onResetPhoenix={handleResetPhoenix}
       />
     </div>

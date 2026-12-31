@@ -1,8 +1,8 @@
 import React from 'react';
 import { TraceMark } from './TraceMark';
-import { Network, FileText, Zap, ClipboardCheck, RotateCcw } from 'lucide-react';
+import { Users, Network, FileText, Zap, ClipboardCheck, RotateCcw } from 'lucide-react';
 
-export type SpatialMode = 'LANDING' | 'CANVAS' | 'BLAST_RADIUS' | 'CERTIFICATION';
+export type SpatialMode = 'LANDING' | 'MEETING' | 'CANVAS' | 'BLAST_RADIUS' | 'CERTIFICATION';
 
 interface TraceHeaderProps {
   activeMode: SpatialMode;
@@ -16,6 +16,7 @@ interface TraceHeaderProps {
 
 export const NAV_ITEMS: Array<{ id: SpatialMode; label: string; icon: React.ElementType }> = [
   { id: 'LANDING', label: 'Plan', icon: FileText },
+  { id: 'MEETING', label: 'Meeting', icon: Users },
   { id: 'CANVAS', label: 'Map', icon: Network },
   { id: 'BLAST_RADIUS', label: 'Impact', icon: Zap },
   { id: 'CERTIFICATION', label: 'Launch', icon: ClipboardCheck },
@@ -28,7 +29,7 @@ export const TraceHeader: React.FC<TraceHeaderProps> = ({ activeMode, onSelectMo
     </button>
 
     {/* A tab bar at the bottom on phones. */}
-    <nav aria-label="Main" className="fixed bottom-0 inset-x-0 h-15 grid grid-cols-4 bg-sheet border-t border-rule sm:static sm:h-full sm:flex sm:gap-1 sm:border-0 sm:bg-transparent">
+    <nav aria-label="Main" className="fixed bottom-0 inset-x-0 h-15 grid grid-cols-5 bg-sheet border-t border-rule sm:static sm:h-full sm:flex sm:gap-1 sm:border-0 sm:bg-transparent">
       {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
         const on = activeMode === id;
         return (

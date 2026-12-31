@@ -1,3 +1,4 @@
+import { looksLikeMeeting } from '../lib/meeting';
 import React, { useMemo, useState } from 'react';
 import { UploadCloud, X, RotateCcw, FileText, AlertTriangle } from 'lucide-react';
 import { detectKind, importSource, ImportResult, SourceKind } from '../lib/parsers';
@@ -7,6 +8,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onImport: (result: ImportResult, mode: 'merge' | 'replace') => void;
+  onMeeting: (text: string) => void;
   onResetPhoenix: () => void;
 }
 
@@ -23,7 +25,7 @@ const TYPE_LABEL: Record<string, string> = {
   REQUIREMENT: 'requirements', SYSTEM_COMPONENT: 'components', DATA_SOURCE: 'data sources', PROBLEM: 'problems',
 };
 
-export const IngestModal: React.FC<Props> = ({ isOpen, onClose, onImport, onResetPhoenix }) => {
+export const IngestModal: React.FC<Props> = ({ isOpen, onClose, onImport, onMeeting, onResetPhoenix }) => {
   const [text, setText] = useState('');
   const [override, setOverride] = useState<SourceKind | 'auto'>('auto');
   const [mode, setMode] = useState<'replace' | 'merge'>('replace');
@@ -89,7 +91,7 @@ export const IngestModal: React.FC<Props> = ({ isOpen, onClose, onImport, onRese
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-sheet border border-rule text-ink-2 cursor-pointer hover:border-ink-3">
               <FileText className="w-3.5 h-3.5" />Choose file
-              <input type="file" accept=".txt,.md,.yaml,.yml,.json,.tf" className="hidden" onChange={handleFile} />
+              <input type="file" accept=".txt,.md,.yaml,.yml,.json,.tf,.vtt,.srt" className="hidden" onChange={handleFile} />
             </label>
             <label className="inline-flex items-center gap-1.5 text-ink-3">
               Read as
@@ -107,7 +109,12 @@ export const IngestModal: React.FC<Props> = ({ isOpen, onClose, onImport, onRese
             </div>
           </div>
 
-          {parsed && (
+          {override === 'auto' && looksLikeMeeting(text) ? (
+            <div className="p-3 rounded-sm border border-rule bg-sheet text-sm flex flex-wrap items-center justify-between gap-3">
+              <span className="text-ink-2">This looks like a meeting, not a plan. TRACE can show who heard what.</span>
+              <button onClick={() => { onMeeting(text); setText(''); }} className="px-3 py-1.5 rounded-sm bg-ink text-sheet font-semibold cursor-pointer">Open as a meeting</button>
+            </div>
+          ) : parsed && (
             <div className={`p-3 rounded-sm border text-sm ${parsed.error || !canApply ? 'bg-marker/30 border-warn' : 'bg-sheet border-rule'}`}>
               {parsed.error ? (
                 <div className="flex items-start gap-2 text-warn"><AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />Could not read this as {override === 'auto' ? 'any supported format' : KIND_LABEL[override]}: {parsed.error}</div>

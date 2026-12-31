@@ -29,7 +29,9 @@ Every one of those numbers is checked by a test in [`frontend/src/lib/engine.tes
 
 **Then try your own plan.** Paste requirements, bullet lists or user stories with **Paste your own plan** and TRACE marks it up. **Import a file** also reads OpenAPI, Docker Compose, Kubernetes and Terraform files. You can edit any requirement in your own words. Your work is saved in your browser, and you can download it as a file and import it again.
 
-Your plan stays in your browser unless you press **Review with AI**, which sends the requirement text to Cloudflare's AI service.
+**Then try a meeting.** The Meeting page takes a transcript (Zoom's `.vtt`, an `.srt` file, or plain text with a name before each line), asks who was on the call, and shows who understood each decision and who heard something different. A made-up meeting opens with one press and uses no AI. Decisions you accept go into the plan, where they are checked like any other requirement. Recordings are not supported yet.
+
+Your plan stays in your browser unless you press **Review with AI**, which sends the requirement text to Cloudflare's AI service. A transcript stays there too, until you tick the consent box and press **Read this meeting**, which sends the names and words to the same service.
 
 ---
 
@@ -58,6 +60,8 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 
 **AI review (optional).** A second opinion from Llama 3.3 70B on Cloudflare Workers AI. Every finding must quote words that are really in the requirement, or it is dropped. It never changes the score. Each visitor gets a share of the day's reviews, and the site stops before Cloudflare's free allowance runs out. To count this, a scrambled form of the visitor's IP address is kept until midnight UTC.
 
+**Meetings.** The same model reads a transcript and reports decisions, and who agreed, asked, or heard something else. TRACE then checks each entry: the quote must be in the transcript, spoken by that person, after the decision, or it is dropped. People with no matching answer show as "never answered", never as agreeing. You can correct any person or wording. A meeting can be about an hour of talk, and shares the daily limit with AI review. [`meeting.ts`](frontend/src/lib/meeting.ts) holds the rules.
+
 **Analytics.** The site can count a fixed list of anonymous events, such as "a plan was imported". No plan text, cookies or IP addresses are stored. That counting is switched off right now. The full list is in [`events.ts`](frontend/src/lib/events.ts), and [docs/ANALYTICS.md](docs/ANALYTICS.md) shows how to read the numbers.
 
 **Drift checks in CI.** On each pull request and each push to main, a small Python script, [`trace_drift.py`](trace_drift.py), compares the changed files with an approved architecture profile. It fails the build when an important file changes without a change to its tests. It is not part of the website.
@@ -67,6 +71,7 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 ## What it does not do
 
 - The score does not use AI. Its rules are keyword patterns, so they can miss vague phrasing and contradictions they were not written for. The optional AI review can catch more, but it can be wrong.
+- The meeting reader finds what an AI noticed. The checks prove a quote was said, not that the AI understood it, and a decision it missed is not shown.
 - It checks how a plan is written, not whether the idea makes sense. A silly but precise plan can still be Ready.
 - It does not run your tests. On the site you record test results by hand.
 - It does not watch live traffic.
