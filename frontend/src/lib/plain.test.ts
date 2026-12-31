@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { areLines, checkPlain, cleanPlain, MAX_CHARS, sentences, warnings } from './plain';
 import { countsIn, LANGUAGES } from './languages';
+import { DAYS, MONTHS } from './clashes';
+import { NAMES } from './names';
 import { SAMPLE_LETTER, SAMPLE_PLAIN } from './samplePlain';
 
 describe('splitting a text', () => {
@@ -61,6 +63,12 @@ describe('what got lost', () => {
     expect(checkPlain('Do not eat before 9:30 on Tuesday 14 May.', plain, lang)).toEqual({ lost: [], added: [], lostNot: false });
     // The same line cannot pass for another day, month or time.
     expect(checkPlain('Do not eat before 7:15 on Friday 14 October.', plain, lang).lost).toEqual(['7:15', 'Friday', 'October']);
+  });
+  it.each(Object.keys(NAMES))('finds its own days and months, and no others, in %s', (lang) => {
+    const [days, months] = NAMES[lang].map((l) => l.split(' ').map((n) => n.split('|')));
+    expect([days.length, months.length]).toEqual([7, 12]);
+    DAYS.forEach((d, i) => days[i].forEach((n) => expect([n, DAYS.filter((x) => !checkPlain(`Come on ${x[0].toUpperCase()}${x.slice(1)}.`, `9 ${n} 9`, lang).lost.length)]).toEqual([n, [d]])));
+    MONTHS.forEach((d, i) => months[i].forEach((n) => expect([n, MONTHS.filter((x) => !checkPlain(`Come on 9 ${x[0].toUpperCase()}${x.slice(1)}.`, `9 ${n} 9`, lang).lost.length)]).toEqual([n, [d]])));
   });
   it('knows every language in full', () => {
     for (const [lang, l] of Object.entries(LANGUAGES)) {

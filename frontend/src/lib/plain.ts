@@ -5,6 +5,7 @@
 import { COUNT, DAYS, MONTHS } from './clashes';
 import { countsIn, fold, LANGUAGES } from './languages';
 import { alike, and, isText } from './meeting';
+import { NAMES } from './names';
 
 export const MAX_CHARS = 6000;
 export const MAX_LINES = 120;
@@ -25,7 +26,7 @@ export function sentences(text: string): string[] {
 
 /* ---------------- comparing ---------------- */
 
-const ENGLISH = /\b(?:the|and|your?|is|are|will|with|this)\b/i;
+export const ENGLISH = /\b(?:the|and|your?|is|are|will|with|this)\b/i;
 
 export interface Check { lost: string[]; added: string[]; lostNot: boolean }
 
@@ -36,11 +37,18 @@ const NUMBER = /\d+(?:[.,:]\d+)*/g;
 /** 9:30 is written 9h30 in French, 9点30分 in Chinese and so on. */
 const numbersIn = (s: string) => digits(s).replace(/(\d) ?(?:：|h|giờ|点|點|時|시) ?(\d\d)(?!\d)/g, '$1:$2').match(NUMBER) ?? [];
 /** 1,000 and 1.000 are the same number in two countries, and so are 5.00 and 5. But 1.5 is not 15. */
-const bare = (n: string) => (/^\d{1,2}(?:,\d\d)+,\d{3}$/.test(n) ? n.replace(/,/g, '') : n)
+export const bare = (n: string) => (/^\d{1,2}(?:,\d\d)+,\d{3}$/.test(n) ? n.replace(/,/g, '') : n)
   .replace(/(?<!^0)[.,](?=\d{3}(?!\d))/g, '').replace(/[,:]/g, '.').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 
 /** The start of a day or month name, which survives endings and short forms. Some languages change the name next to a day. */
 function stems(lang: string, kind: 'weekday' | 'month', index: number): string[] {
+  const list = NAMES[lang]?.[kind === 'month' ? 1 : 0].split(' ').map((n) => fold(n).split('|'));
+  // As short as it can be without also standing for another name.
+  if (list) return list[index].map((name) => {
+    const other = (stem: string) => list.some((l, i) => i !== index && l.some((n) => n.startsWith(stem)));
+    for (let n = 4; n < name.length; n++) if (!other(name.slice(0, n))) return name.slice(0, n);
+    return other(name) ? `${name}(?![\\p{L}\\p{M}])` : name;
+  });
   const date = kind === 'month' ? new Date(Date.UTC(2027, index, 15)) : new Date(Date.UTC(2027, 0, 3 + index));
   return [{}, { day: 'numeric' as const, month: 'long' as const }].map((more) => {
     const all = new Intl.DateTimeFormat(lang, { [kind]: 'long', timeZone: 'UTC', ...more }).formatToParts(date);
@@ -52,14 +60,17 @@ function stems(lang: string, kind: 'weekday' | 'month', index: number): string[]
     return ['vi', 'sw'].includes(lang) || /\d/.test(name) ? name.trim() : name.slice(0, 4);
   });
 }
+/** Hebrew and Amharic write "in", "to" and "from" onto the name. */
+const ONTO: Record<string, string> = { he: '[ובלכמהש]{0,3}', am: '[በለከየእስ]{0,3}' };
+export const isEnglish = (lang: string) => lang.startsWith('en');
 const short = (name: string) => `${name.slice(0, 3)}(?:${name.slice(3)}|${name === 'september' ? 't|' : ''}${name === 'tuesday' ? 's|' : ''}${name === 'thursday' ? 'rs?|' : ''})`;
 const names = (said: string, lang: string, kind: 'weekday' | 'month', index: number) =>
   // "2月" must not be found inside "12月".
   // Filipino uses the English names too.
-  (lang === 'en' || lang === 'fil') && new RegExp(`\\b${short((kind === 'month' ? MONTHS : DAYS)[index])}\\b`).test(said)
-    || lang !== 'en' &&
+  (isEnglish(lang) || lang === 'fil') && new RegExp(`\\b${short((kind === 'month' ? MONTHS : DAYS)[index])}\\b`).test(said)
+    || !isEnglish(lang) &&
     // Not in the middle of a word: "mar" is in "llamar". Arabic and languages without spaces join words.
-    stems(lang, kind, index).some((n) => new RegExp(`${lang === 'ar' || LANGUAGES[lang].joined ? '(?<!\\d)' : '(?<![\\p{L}\\p{M}\\d])'}${n}${/\d$/.test(n) ? '(?!\\d)' : ''}`, 'u').test(said));
+    stems(lang, kind, index).some((n) => new RegExp(`${lang === 'ar' || LANGUAGES[lang].joined ? '(?<!\\d)' : `(?<![\\p{L}\\p{M}\\d])${ONTO[lang] ?? ''}`}${n}${/\d$/.test(n) ? '(?!\\d)' : ''}`, 'u').test(said));
 
 /** Finds numbers, days, months and "not" that are in one text and not in the other. Reads day names and "not" in English originals only. */
 export function checkPlain(source: string, plain: string, lang: string, all = source): Check {
@@ -125,7 +136,7 @@ export function cleanPlain(entries: unknown, lines: string[], lang: string): Pla
   return out;
 }
 
-async function ask(path: string, send: unknown): Promise<any> {
+export async function ask(path: string, send: unknown): Promise<any> {
   let res: Response;
   try {
     res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(send) });
@@ -151,6 +162,23 @@ export async function shrink(file: File): Promise<string> {
   pen.fillRect(0, 0, canvas.width, canvas.height);
   pen.drawImage(picture, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+export interface Reply { line: number; text: string; warn: string[] }
+/** One line of the message for every line written, checked like any other. A line the AI skipped is null. */
+export function cleanReply(entries: unknown, lines: string[], to: string): (Reply | null)[] {
+  const all = Array.isArray(entries) ? entries : [];
+  return lines.map((was, i) => {
+    const text = all.filter((e) => Number(e?.line) === i + 1 && isText(e.text)).map((e) => e.text.trim()).join(' ');
+    return text ? { line: i, text, warn: warnings(checkPlain(was, text, to, lines.join('\n'))) } : null;
+  });
+}
+
+/** What was written, in the language of the person who will read it. */
+export async function requestReply(lines: string[], to: string): Promise<(Reply | null)[]> {
+  const reply = cleanReply((await ask('/api/reply', { lines, to })).entries, lines, to);
+  if (!reply.some(Boolean)) throw new Error('The AI gave no usable answer. Try again in a minute.');
+  return reply;
 }
 
 export async function requestPlain(lines: string[], to: string): Promise<Plain> {
