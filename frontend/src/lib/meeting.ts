@@ -92,7 +92,7 @@ function read(text: string): { turns: Turn[]; roles: Map<string, string>; named:
   return { turns, roles, named, lines };
 }
 
-export function parseTranscript(text: string): Transcript {
+export function parseTranscript(text: string, least = 2): Transcript {
   const { turns: all, roles, named } = read(text);
   if (!named) throw new Error('This does not say who is talking, so TRACE cannot tell who heard what. Put a name and a colon before each line, like "Tom: Got it."');
   // A clock time such as 09:31 is counted from the first words instead.
@@ -108,7 +108,7 @@ export function parseTranscript(text: string): Transcript {
     else turns.push({ who: t.who, text: words, at: t.at === null ? null : t.at - zero, end: t.end === null ? null : t.end - zero });
   }
   const people = [...new Set(turns.map((t) => t.who))].map((name) => ({ name, role: roles.get(name) || '' }));
-  if (people.length < 2) throw new Error('TRACE needs at least two people talking to compare what they took away.');
+  if (people.length < least) throw new Error('TRACE needs at least two people talking to compare what they took away.');
   return { turns, people };
 }
 
@@ -138,7 +138,7 @@ const wordsOf = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
  * The words that were really said. The AI sometimes shortens a quote, so when nearly every word of it,
  * and every number, is in what the person said, their own sentence is shown instead. Otherwise null.
  */
-function realQuote(quote: string, said: string): string | null {
+export function realQuote(quote: string, said: string): string | null {
   const q = flat(quote);
   if (!q) return null;
   if (flat(said).includes(q)) return quote.trim();
@@ -152,7 +152,7 @@ function realQuote(quote: string, said: string): string | null {
 /** "Mm-hm" shows somebody is listening, not what they understood. */
 const NOISE = /^(?:(?:m+|m+h+m*|h+m+|uh|huh|um|ah|oh)\W*)+$/i;
 
-const isText = (v: unknown): v is string => typeof v === 'string' && !!v.trim();
+export const isText = (v: unknown): v is string => typeof v === 'string' && !!v.trim();
 
 /**
  * Keeps only what the transcript backs up. The speaker always comes from the transcript,
@@ -217,7 +217,7 @@ export function cleanMeeting(entries: unknown, turns: Turn[], cut = false): Omit
 
 export interface Group { kind: Kind; heard: string; names: string[] }
 const ORDER: Record<Kind, number> = { same: 0, question: 1, none: 2, different: 3 };
-const alike = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+export const alike = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 /** People who took away the same thing belong together. Nobody is counted as agreeing without having said so. */
 export function groupsFor(d: Decision, everyone: string[]): Group[] {
@@ -236,7 +236,7 @@ export function groupsFor(d: Decision, everyone: string[]): Group[] {
 
 export const disagrees = (d: Decision) => d.answers.some((a) => a.kind === 'different');
 
-const and = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+export const and = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 /** A message to paste into chat or email. Empty when everyone is known to have understood. */
 export function noteFor(d: Decision, everyone: string[]): string {

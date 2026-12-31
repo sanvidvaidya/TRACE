@@ -10,6 +10,7 @@ import { Decision, looksLikeMeeting, toImport } from './lib/meeting';
 import { track } from './lib/events';
 import { TraceHeader, SpatialMode } from './components/TraceHeader';
 import { OverviewPage } from './components/OverviewPage';
+import { ClashPage } from './components/ClashPage';
 import { MeetingPage } from './components/MeetingPage';
 import { SystemsCanvasMode } from './components/modes/SystemsCanvasMode';
 import { BlastRadiusMode } from './components/modes/BlastRadiusMode';
@@ -37,6 +38,7 @@ export const App: React.FC = () => {
   const [simulatedFailures, setSimulatedFailures] = useState<Set<string>>(new Set());
   const [isIngestOpen, setIsIngestOpen] = useState(false);
   const [focus, setFocus] = useState<{ id?: string; tab?: Tab }>({});
+  const [clashView, setClashView] = useState(false);
   const [meetingText, setMeetingText] = useState<{ text: string } | null>(null);
   const [aiFindings, setAiFindings] = useState<AiFinding[] | null>(null);
   const [isSaved, setIsSaved] = useState(true);
@@ -220,6 +222,7 @@ export const App: React.FC = () => {
 
   /** A transcript was pasted where a plan belongs. */
   const openMeeting = (text: string) => {
+    setClashView(false);
     setMeetingText({ text }); // A new object, so the same text pasted twice opens twice.
     setIsIngestOpen(false);
     goTo('MEETING');
@@ -305,7 +308,13 @@ export const App: React.FC = () => {
 
         {/* Kept while another page is open, so going to look at the plan does not lose the meeting. */}
         <div hidden={activeMode !== 'MEETING'}>
-          <MeetingPage incoming={meetingText} nodes={nodes} onAdd={handleAddDecisions} onRemove={handleDeleteRequirement} onOpenPlan={() => goTo('LANDING')} />
+          <div className="max-w-6xl mx-auto pt-5 flex gap-2" role="group" aria-label="What to look for">
+            {([[false, 'Who heard what'], [true, 'Who wants what']] as const).map(([view, label]) => (
+              <button key={label} onClick={() => setClashView(view)} aria-pressed={clashView === view} className={`px-3.5 py-2 rounded-sm border text-[15px] font-medium cursor-pointer ${clashView === view ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{label}</button>
+            ))}
+          </div>
+          <div hidden={clashView}><MeetingPage incoming={meetingText} nodes={nodes} onAdd={handleAddDecisions} onRemove={handleDeleteRequirement} onOpenPlan={() => goTo('LANDING')} /></div>
+          <div hidden={!clashView}><ClashPage nodes={nodes} onAdd={handleAddDecisions} onOpenPlan={() => goTo('LANDING')} /></div>
         </div>
 
         {activeMode === 'CANVAS' && (
