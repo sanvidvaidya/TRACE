@@ -4,6 +4,7 @@
  */
 import { COUNT, DAYS, MONTHS } from './clashes';
 import { countsIn, fold, LANGUAGES, strays } from './languages';
+import { isMedicine, medicineCodes } from './medicine';
 import { alike, and, isText } from './meeting';
 import { NAMES } from './names';
 
@@ -11,7 +12,7 @@ export const MAX_CHARS = 6000;
 export const MAX_LINES = 120;
 export const areLines = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.length <= MAX_LINES && v.every(isText) && v.join('').length <= MAX_CHARS;
 
-const SHORT = /(?:^|\s)(?:mr|mrs|ms|dr|prof|st|no|nr|approx|e\.g|i\.e|etc|vs|tel|ext)\.\s*$/i;
+const SHORT = /(?:^|\s)(?:mr|mrs|ms|dr|prof|st|no|nr|approx|e\.g|i\.e|etc|vs|tel|ext|tab|tabs|cap|caps|syr|inj)\.\s*$|^\s*\d{1,2}[.)]\s*$/i;
 export function sentences(text: string): string[] {
   const cutter = new Intl.Segmenter(undefined, { granularity: 'sentence' });
   return text.split(/\r?\n/).flatMap((line) => {
@@ -133,9 +134,27 @@ export function namesFor(lines: string[], lang: string): string {
 export interface Point { kind: 'do' | 'know'; lines: number[]; plain: string; warn: string[] }
 export interface Plain { points: Point[]; words: { word: string; means: string }[]; missed: number[]; dropped: number }
 
+const ITEM = /^\s*(\d{1,2})[.)]\s+/;
+/** The lines without the numbers of a list, which are not facts. "5. Mai" on its own is a date, so a list needs a neighbour. */
+function withoutListNumbers(lines: string[]): string[] {
+  const at = new Set(lines.flatMap((l) => ITEM.exec(l)?.[1] ?? []).map(Number));
+  return lines.map((l) => { const n = Number(ITEM.exec(l)?.[1]); return at.has(n - 1) || at.has(n + 1) ? l.replace(ITEM, '') : l; });
+}
+
+/** Numbers from elsewhere in a text are fine in a line, but not in one about a medicine: there an extra number is a dose. */
+function warnPoint(source: string, plain: string, lang: string, all: string): string[] {
+  const medicine = isMedicine(source);
+  const known = medicine ? [source, ...medicineCodes(source).map((c) => c.means)].join(' ') : all;
+  return [
+    ...(/\[(?:unreadable|cut off)\]/i.test(source) ? [`Part of the original could not be read here. ${medicine ? 'Ask your pharmacist or doctor what it says.' : 'Ask what it says.'}`] : []),
+    ...warnings(checkPlain(source, plain, lang, known)),
+  ];
+}
+
 export function cleanPlain(entries: unknown, lines: string[], lang: string): Plain {
   const out: Plain = { points: [], words: [], missed: [], dropped: 0 };
   const all = ` ${alike(lines.join(' '))} `;
+  const facts = withoutListNumbers(lines);
   for (const e of Array.isArray(entries) ? entries : []) {
     if (e?.type === 'word') {
       if (isText(e.word) && isText(e.means) && all.includes(` ${alike(e.word)} `)) out.words.push({ word: e.word.trim().slice(0, 60), means: e.means.trim().slice(0, 200) });
@@ -144,7 +163,7 @@ export function cleanPlain(entries: unknown, lines: string[], lang: string): Pla
       const used = [...new Set((Array.isArray(e.lines) ? e.lines : [e.lines ?? e.line]).map((n: unknown) => Number(n) - 1))].filter((i): i is number => lines[i as number] !== undefined);
       if (!used.length || !isText(e.plain)) { out.dropped++; continue; }
       const plain = e.plain.trim();
-      out.points.push({ kind: e.type, lines: used, plain, warn: warnings(checkPlain(used.map((i) => lines[i]).join(' '), plain, lang, lines.join('\n'))) });
+      out.points.push({ kind: e.type, lines: used, plain, warn: warnPoint(used.map((i) => facts[i]).join(' '), plain, lang, facts.join('\n')) });
     }
   }
   out.missed = lines.flatMap((_, i) => (out.points.some((p) => p.lines.includes(i)) ? [] : [i]));

@@ -218,6 +218,7 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
         </div>
         {problem && <p role="alert" className="text-[15px] text-red">{problem}</p>}
         {LANGUAGES[result.lang].weak && <p className="px-3 py-2 bg-marker/40 text-[15px] max-w-3xl"><strong>The AI is weaker in {LANGUAGES[result.lang].name}.</strong> Ask someone who reads it to check before you rely on this.</p>}
+        <Medicine text={lines.join('\n')} />
         <div key={result.lang} className="space-y-8">
           {(['do', 'know'] as const).map((kind) => part(kind).length > 0 && (
             <section key={kind} aria-labelledby={kind}>
@@ -230,7 +231,6 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
             <p className="text-[15px] mt-1">No simple line covers these. Read them yourself.</p>
             <ul className="mt-3 space-y-2 list-disc pl-5">{plain.missed.map((i) => <li key={i} className="break-words">{lines[i]}</li>)}</ul>
           </section>}
-          <Medicine text={lines.join('\n')} />
           <Dates lines={lines} />
           {plain.words.length > 0 && <section aria-labelledby="words" className="max-w-3xl">
             <h2 id="words" className="text-2xl font-bold">Hard words</h2>
