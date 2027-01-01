@@ -21,7 +21,7 @@ const Differences: React.FC<{ c: Compared; from: string; to: string }> = ({ c, f
 );
 
 const count = (c: Compared) => c.changed.length + c.gone.length + c.added.length;
-const summary = (c: Compared) => (differs(c) ? `${count(c)} ${count(c) === 1 ? 'thing' : 'things'} changed` : 'Nothing changed');
+const summary = (c: Compared) => (differs(c) ? `${count(c)} ${count(c) === 1 ? 'thing' : 'things'} changed` : 'No change found');
 
 const Result: React.FC<{ f: Followed; onBack: () => void; sample: boolean }> = ({ f, onBack, sample }) => {
   const last = f.people[f.people.length - 1];
@@ -29,7 +29,7 @@ const Result: React.FC<{ f: Followed; onBack: () => void; sample: boolean }> = (
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <h1 className="text-3xl sm:text-4xl font-bold leading-tight max-w-[22ch]">{f.first < 0 ? 'The message arrived the way it was sent' : `It first changed when ${f.people[f.first + 1]} passed it on`}</h1>
+        <h1 className="text-3xl sm:text-4xl font-bold leading-tight max-w-[22ch]">{f.first < 0 ? 'TRACE found no change' : `It first changed when ${f.people[f.first + 1]} passed it on`}</h1>
         <button onClick={onBack} className={sample ? MAIN : QUIET}>{sample ? 'Use your own' : 'Change the messages'}</button>
       </div>
       <ol className="flex flex-col md:flex-row md:items-center list-none p-0" aria-label="The way the message went">

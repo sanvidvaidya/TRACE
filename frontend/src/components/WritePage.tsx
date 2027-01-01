@@ -94,6 +94,7 @@ export const WritePage: React.FC = () => {
           </li>
         ))}</ul>
         <div className="mt-4"><button onClick={() => copy(sent.reply.map((r) => r?.text).filter(Boolean).join('\n'), 'Message copied')} className={QUIET} disabled={sent.reply.some((r) => !r)}>Copy what they will read</button></div>
+        {LANGUAGES[sent.to].weak && <p className="mt-4 px-3 py-2 bg-marker/40 text-[15px]"><strong>The AI is weaker in {LANGUAGES[sent.to].name}.</strong> Ask someone who reads it to check before you send this.</p>}
         <p className="text-sm text-ink-3 mt-4">An AI translated this and it can be wrong. If "translated back" does not say what you meant, write that line in shorter words and try again. For health, money or law, ask a person who speaks both languages.</p>
       </section>}
     </div>

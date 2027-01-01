@@ -30,8 +30,8 @@ export const ENGLISH = /\b(?:the|and|your?|is|are|will|with|this)\b/i;
 
 export interface Check { lost: string[]; added: string[]; lostNot: boolean; strays: string[] }
 
-/** Where the digits of other scripts start: Arabic, Persian and Urdu, Hindi and Marathi, Bengali, Punjabi, Gujarati, Tamil, Telugu, Thai, wide. */
-const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xbe6, 0xc66, 0xe50, 0xff10];
+/** Where the digits of other scripts start: Arabic, Persian and Urdu, Hindi and Marathi, Bengali, Punjabi, Gujarati, Tamil, Telugu, Thai, wide, Odia, Kannada, Malayalam, Burmese, Khmer. */
+const ZEROS = [0x660, 0x6f0, 0x966, 0x9e6, 0xa66, 0xae6, 0xbe6, 0xc66, 0xe50, 0xff10, 0xb66, 0xce6, 0xd66, 0x1040, 0x17e0];
 const digits = (s: string) => s.replace(/\p{Nd}/gu, (c) => { const at = c.codePointAt(0)!; const zero = ZEROS.find((z) => at >= z && at < z + 10); return zero ? String(at - zero) : c; });
 const NUMBER = /\d+(?:[.,:]\d+)*/g;
 /** 9:30 is written 9h30 in French, 9点30分 in Chinese and so on. */

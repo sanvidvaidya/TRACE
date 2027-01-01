@@ -11,6 +11,8 @@ export interface Language {
   rtl?: true;
   /** Written without spaces between words. */
   joined?: true;
+  /** In tests the AI kept the numbers and dates, but some of its wording was wrong. */
+  weak?: true;
 }
 
 /** Hindi letters can be written with or without a dot below, Persian with or without an invisible gap, and an apostrophe can be straight or curly. */
@@ -81,7 +83,7 @@ export const LANGUAGES: Record<string, Language> = {
     ['آپ کو کیا کرنا ہے', 'جاننا اچھا ہے', 'اسے جانچ لیں', 'اے آئی نے جو چھوڑ دیا'], { rtl: true }),
   vi: add('Vietnamese', 'Tiếng Việt', words('không đừng chưa cấm tránh chẳng chớ'), 'hai ba bốn|tư năm sáu bảy tám chín mười',
     ['Việc bạn cần làm', 'Nên biết', 'Hãy kiểm tra', 'AI đã bỏ sót']),
-  as: add('Assamese', 'অসমীয়া', words('নাই নহয়* নোৱাৰ* নালাগে নকৰ* নাখা* নাযা* নিদি* নেখা* নলব* নল\'* নথক* নহ* নাপা* নোহোৱা* বিনা অবিহনে নিষেধ* নিষিদ্ধ* বন্ধ'), 'দুই|দুটা|দুবাৰ|দুবাৰতকৈ তিনি|তিনিটা চাৰি|চাৰিটা পাঁচ|পাঁচটা ছয়|ছটা সাত|সাতটা আঠ|আঠটা নটা দহ|দহটা',
+  as: add('Assamese', 'অসমীয়া', words('নাই নহয়* নোৱাৰ* নাছিল* নালাগে নকৰ* নাখা* নাযা* নিদি* নেখা* নলব* নল\'* নথক* নহ* নাপা* নোহোৱা* বিনা অবিহনে নিষেধ* নিষিদ্ধ* বন্ধ'), 'দুই|দুটা|দুবাৰ|দুবাৰতকৈ তিনি|তিনিটা চাৰি|চাৰিটা পাঁচ|পাঁচটা ছয়|ছটা সাত|সাতটা আঠ|আঠটা নটা দহ|দহটা',
     ['আপুনি কৰিবলগীয়া', 'জানি থওক', 'এইটো পৰীক্ষা কৰক', 'AI-এ এৰি যোৱা']),
   bho: add('Bhojpuri', 'भोजपुरी', words('ना नइखे नइखीं नइखन नाहीं नहीं न मत जनि बिना मना'), 'दू|दुई|दो तीन चार पांच|पाँच छह|छव|छः सात आठ नौ दस',
     ['रउआ का करे के बा', 'जाने लायक बात', 'एकरा जाँचीं', 'एआई जवन छोड़ दिहलस']),
@@ -91,9 +93,9 @@ export const LANGUAGES: Record<string, Language> = {
     ['अहाँ केँ की करबाक अछि', 'जानब नीक', 'एकरा जाँचू', 'एआई जे छोड़ि देलक']),
   ml: add('Malayalam', 'മലയാളം', parts('രുത് ഇല്ല ില്ല വേണ്ട ാതെ അല്ല ഒഴിവാക്ക'), 'രണ്ട് മൂന്ന് നാല് അഞ്ച് ആറ് ഏഴ് എട്ട് ഒമ്പത്|ഒൻപത് പത്ത്',
     ['നിങ്ങൾ ചെയ്യേണ്ടത്', 'അറിഞ്ഞിരിക്കുക', 'ഇത് പരിശോധിക്കുക', 'AI വിട്ടുപോയത്']),
-  ne: add('Nepali', 'नेपाली', words('होइन *दैन *दैनन् *छैन *छैनन् *दिन *दिनँ *दैनौँ नगर* नखा* नजा* नलि* नदि* नरोक* नहु* नछो* नआ* नपर* बिना मनाही निषेध*'), 'दुई|दुइ तीन चार पाँच|पांच छ|छः सात आठ नौ दस',
+  ne: add('Nepali', 'नेपाली', words('होइन *दैन *दैनन् *छैन *छैनन् *दिन *दिनँ *दैनौँ *इनँ *इन *हुन्न* नगर* नखा* नजा* नलि* नदि* नरोक* नहु* नछो* नआ* नपर* बिना मनाही निषेध*'), 'दुई|दुइ तीन चार पाँच|पांच छ|छः सात आठ नौ दस',
     ['तपाईंले गर्नुपर्ने कुरा', 'थाहा पाउनु राम्रो', 'यो जाँच्नुहोस्', 'एआईले छोडेको']),
-  or: add('Odia', 'ଓଡ଼ିଆ', words('*ନାହିଁ *ନାହାନ୍ତି ନୁହେଁ ନ ନା ବିନା ମନା ନିଷେଧ* ନିଷିଦ୍ଧ*'), 'ଦୁଇ|ଦୁଇଟି|ଦୁଇଥର|ଦୁଇଥରରୁ ତିନି|ତିନୋଟି ଚାରି|ଚାରୋଟି ପାଞ୍ଚ|ପାଞ୍ଚଟି ଛଅ ସାତ ଆଠ ନଅ ଦଶ',
+  or: add('Odia', 'ଓଡ଼ିଆ', words('*ନାହିଁ *ନାହାନ୍ତି ନଥିଲ* ଅନୁଚିତ ନୁହେଁ ନ ନା ବିନା ମନା ନିଷେଧ* ନିଷିଦ୍ଧ*'), 'ଦୁଇ|ଦୁଇଟି|ଦୁଇଥର|ଦୁଇଥରରୁ ତିନି|ତିନୋଟି ଚାରି|ଚାରୋଟି ପାଞ୍ଚ|ପାଞ୍ଚଟି ଛଅ ସାତ ଆଠ ନଅ ଦଶ',
     ['ଆପଣଙ୍କୁ କଣ କରିବାକୁ ପଡ଼ିବ', 'ଜାଣି ରଖନ୍ତୁ', 'ଏହା ଯାଞ୍ଚ କରନ୍ତୁ', 'AI ଛାଡ଼ି ଦେଇଥିବା କଥା']),
   sd: add('Sindhi', 'سنڌي', words('نه نٿو نٿا نٿي ناهي ناهن بغير منع'), 'ٻه|ٻن ٽي|ٽن چار|چئن پنج|پنجن ڇهه|ڇهن ست|ستن اٺ|اٺن نو ڏهه|ڏهن',
     ['توهان کي ڇا ڪرڻو آهي', 'ڄاڻڻ سٺو آهي', 'هن کي جانچيو', 'AI جيڪو ڇڏي ڏنو'], { rtl: true }),
@@ -101,7 +103,7 @@ export const LANGUAGES: Record<string, Language> = {
     ['ඔබ කළ යුතු දේ', 'දැනගැනීම හොඳයි', 'මෙය පරීක්ෂා කරන්න', 'AI අතහැර දැමූ දේ']),
   af: add('Afrikaans', 'Afrikaans', words('nie geen nooit sonder niks verbode* vermy* moenie'), 'twee drie vier vyf ses sewe agt nege tien',
     ['Wat u moet doen', 'Goed om te weet', 'Kontroleer dit', 'Weggelaat deur die KI']),
-  am: add('Amharic', 'አማርኛ', parts('አይ አት አል ያለ ክልክል የለ'), 'ሁለት ሦስት|ሶስት አራት አምስት ስድስት ሰባት ስምንት ዘጠኝ አስር|ዐሥር',
+  am: add('Amharic', 'አማርኛ', parts('አይ አት አል አያጥ ካል ያለ ክልክል የለ'), 'ሁለት ሦስት|ሶስት አራት አምስት ስድስት ሰባት ስምንት ዘጠኝ አስር|ዐሥር',
     ['ማድረግ ያለብዎት', 'ማወቅ ጥሩ ነው', 'ይህን ያረጋግጡ', 'AI ያስቀረው']),
   hy: add('Armenian', 'Հայերեն', words('չ* մի ոչ առանց երբեք արգել*'), 'երկու երեք չորս հինգ վեց յոթ ութ ինը|իննը տասը|տաս',
     ['Ինչ պետք է անեք', 'Լավ է իմանալ', 'Ստուգեք սա', 'ԱԲ-ի բաց թողածը']),
@@ -133,7 +135,7 @@ export const LANGUAGES: Record<string, Language> = {
     ['מה עליך לעשות', 'טוב לדעת', 'כדאי לבדוק', 'מה שהבינה המלאכותית השמיטה'], { rtl: true }),
   hu: add('Hungarian', 'Magyar', words('nem ne nincs* sem se soha sose tilos nélkül kerülj* semmi*'), 'két|kettő|kétszer három|háromszor négy|négyszer öt|ötször hat|hatszor hét|hétszer nyolc kilenc tíz',
     ['Amit meg kell tennie', 'Jó tudni', 'Ellenőrizze ezt', 'Amit az AI kihagyott']),
-  ga: add('Irish', 'Gaeilge', words('ná ní níl níor nach nár gan riamh cosc* seachain*'), 'dhá|dó|beirt trí|triúr ceithre|ceathair cúig sé seacht ocht naoi deich',
+  ga: add('Irish', 'Gaeilge', words('ná mura murab ní níl níor nach nár gan riamh cosc* seachain*'), 'dhá|dó|beirt trí|triúr ceithre|ceathair cúig sé seacht ocht naoi deich',
     ['An rud a chaithfidh tú a dhéanamh', 'Eolas úsáideach', 'Seiceáil é seo', 'Fágtha ar lár ag an AI']),
   km: add('Khmer', 'ខ្មែរ', parts('មិន កុំ គ្មាន ហាម ឥត'), 'ពីរ បី បួន ប្រាំ ប្រាំមួយ ប្រាំពីរ ប្រាំបី ប្រាំបួន ដប់',
     ['អ្វីដែលអ្នកត្រូវធ្វើ', 'គួរដឹង', 'សូមពិនិត្យចំណុចនេះ', 'អ្វីដែល AI បានរំលង'], { joined: true }),
@@ -141,14 +143,12 @@ export const LANGUAGES: Record<string, Language> = {
     ['Apa yang anda perlu buat', 'Baik untuk tahu', 'Semak ini', 'Ditinggalkan oleh AI']),
   nb: add('Norwegian', 'Norsk', words('ikke aldri uten ingen ingenting forbudt* unngå*'), 'to tre fire fem seks sju|syv åtte ni ti',
     ['Dette må du gjøre', 'Greit å vite', 'Sjekk dette', 'Utelatt av KI-en']),
-  ps: add('Pashto', 'پښتو', words('نه مه بې پرته منع ممنوع* نش* نده'), 'دوه درې څلور پنځه شپږ اووه|اوه اته نهه لس',
+  ps: add('Pashto', 'پښتو', words('نه مه ډډه بې پرته منع ممنوع* نش* نده'), 'دوه درې څلور پنځه شپږ اووه|اوه اته نهه لس',
     ['تاسو باید څه وکړئ', 'ښه ده چې پوه شئ', 'دا وګورئ', 'هغه څه چې AI پرېښي'], { rtl: true }),
-  fa: add('Persian', 'فارسی', words('نه نباید* نیست* نکن* نکر* ننو* نخو* نمی* نده* ندار* نرو* نشو* نگیر* نیا* نزن* نبر* بدون هرگز هیچ ممنوع* خودداری'), 'دو سه چهار پنج شش هفت هشت نُه ده',
+  fa: add('Persian', 'فارسی', words('نه نباید* نیست* نکن* نکر* نبود* ننو* نخو* نمی* نده* ندار* نرو* نشو* نگیر* نیا* نزن* نبر* بدون هرگز هیچ ممنوع* خودداری'), 'دو سه چهار پنج شش هفت هشت نُه ده',
     ['کارهایی که باید انجام دهید', 'خوب است بدانید', 'این را بررسی کنید', 'آنچه هوش مصنوعی جا انداخت'], { rtl: true }),
   ro: add('Romanian', 'Română', words('nu n-* nici niciodată nimic niciun* nicio fără interzis* evit*'), 'doi|două trei patru cinci șase șapte opt nouă zece',
     ['Ce trebuie să faceți', 'Bine de știut', 'Verificați acest lucru', 'Omis de AI']),
-  gd: add('Scottish Gaelic', 'Gàidhlig', words('na cha chan nach gun gin toirmisg* seachain*'), 'dà|dhà|dithis trì|triùir ceithir còig sia seachd ochd naoi deich',
-    ['Na feumas tu dèanamh', 'Math fios a bhith agad', 'Thoir sùil air seo', 'Air fhàgail às leis an AI']),
   sr: add('Serbian, in Cyrillic letters', 'Српски', words('не ни нити без никад* ништа нема немој* није нису нисам нисмо забран* избегава*'), 'два|две три четири пет шест седам осам девет десет',
     ['Шта треба да урадите', 'Добро је знати', 'Проверите ово', 'ВИ је изоставила']),
   sk: add('Slovak', 'Slovenčina', /(?<!\p{L})(?:ne(?!moc|de[lľ]|sk[oô]r)\p{L}*|(?:nie|ani|bez|nikdy|nič|žiadn\p{L}*|zákaz\p{L}*|zakáz\p{L}*)(?!\p{L}))/u, 'dva|dve|dvoch|dvakrát tri|troch|trikrát štyri|štyroch päť|piatich šesť|šiestich sedem|siedmich osem|ôsmich deväť|deviatich desať|desiatich',
@@ -159,10 +159,9 @@ export const LANGUAGES: Record<string, Language> = {
     ['Det här ska du göra', 'Bra att veta', 'Kontrollera detta', 'Utelämnat av AI']),
   cy: add('Welsh', 'Cymraeg', words('ddim dim peidiwch peidio heb ni nid byth na nad nac osgoi* gwahardd*'), 'dau|dwy|ddau|ddwy|ddwywaith|dwywaith tri|tair|thair|teirgwaith pedwar|pedair pump|pum chwech|chwe saith wyth naw deg|deng',
     ['Beth sydd angen i chi ei wneud', 'Da gwybod', 'Gwiriwch hyn', "Wedi'i adael allan gan yr AI"]),
-  yo: add('Yoruba', 'Yorùbá', words('má máṣe maṣe ma kò ko kì kìí láìsí èèwọ̀'), 'méjì|meji mẹ́ta|mẹta mẹ́rin|mẹrin márùn|márùn-ún mẹ́fà|mẹfa méje|meje mẹ́jọ|mẹjọ mẹ́sàn|mẹsan mẹ́wàá|mẹwa',
-    ['Ohun tí o ní láti ṣe', 'Ó dára láti mọ̀', 'Ṣàyẹ̀wò èyí', 'Ohun tí AI fò']),
 };
 
+for (const code of ['bho', 'mai', 'ha', 'so', 'ps', 'cy', 'ga']) LANGUAGES[code].weak = true;
 /** The same words and rules, written the way another country does. */
 LANGUAGES['en-GB'] = { ...LANGUAGES.en, name: 'English (British)', own: 'English (UK)' };
 LANGUAGES.en = { ...LANGUAGES.en, name: 'English (American)', own: 'English (US)' };

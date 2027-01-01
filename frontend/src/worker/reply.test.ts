@@ -11,14 +11,14 @@ describe('a message in their language', () => {
     const [model, { messages: [system, user] }] = AI.run.mock.calls[0];
     expect(model).toMatch(/gemma/);
     expect(system.content).toMatch(/^You translate a message/);
-    expect(user.content).toContain('Names to use: Friday = petak, March = ožujka.');
+    expect(user.content).toContain('Names to use, in the form each sentence needs: Friday = petak, March = ožujka.');
   });
-  it.each(['ga', 'cy', 'gd'])('uses the other model for %s', async (to) => {
+  it.each(['ga', 'cy'])('uses the other model for %s', async (to) => {
     const AI = ai('{"entries": []}');
     await call('/api/reply', { lines: ['Hello.'], to }, { AI });
     expect(AI.run.mock.calls[0][0]).toMatch(/llama/);
   });
-  it.each(['doi', 'kok', 'sa', 'gn', 'qu'])('refuses %s, which the AI got wrong', async (to) => {
+  it.each(['doi', 'kok', 'sa', 'gn', 'qu', 'gd', 'yo'])('refuses %s, which the AI got wrong', async (to) => {
     const AI = ai('{"entries": []}');
     expect((await call('/api/reply', { lines: ['Hello.'], to }, { AI })).status).toBe(400);
     expect(AI.run).not.toHaveBeenCalled();

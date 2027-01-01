@@ -202,6 +202,7 @@ export const PlainPage: React.FC = () => {
           {busy && <span role="status" className="self-center text-[15px] text-ink-2">Reading…</span>}
         </div>
         {problem && <p role="alert" className="text-[15px] text-red">{problem}</p>}
+        {LANGUAGES[result.lang].weak && <p className="px-3 py-2 bg-marker/40 text-[15px] max-w-3xl"><strong>The AI is weaker in {LANGUAGES[result.lang].name}.</strong> Ask someone who reads it to check before you rely on this.</p>}
         <div key={result.lang} className="space-y-8">
           {(['do', 'know'] as const).map((kind) => part(kind).length > 0 && (
             <section key={kind} aria-labelledby={kind}>
