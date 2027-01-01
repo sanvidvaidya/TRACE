@@ -77,7 +77,7 @@ export const MeetingThreads: React.FC<Props> = ({ decision, everyone, roles, set
           ))}
         </div>
         <div className={`mt-2 ${tall ? '' : 'text-center'}`}>
-          <div className="font-copy text-[17px] leading-snug">{settled && g.kind === 'different' ? <s className="cut">{g.heard}</s> : g.heard}</div>
+          <div className="font-copy text-lg leading-snug">{settled && g.kind === 'different' ? <s className="cut">{g.heard}</s> : g.heard}</div>
           <div className="text-sm" style={{ color: look.ink }}>{settled && g.kind !== 'same' ? 'In the note to send' : people(g.names.length)}</div>
           <div className="text-sm text-ink-3">{g.names.join(', ')}</div>
         </div>

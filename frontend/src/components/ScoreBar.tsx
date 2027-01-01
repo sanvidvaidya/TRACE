@@ -19,7 +19,7 @@ export const ScoreBar: React.FC<{ readiness: ReadinessResult; onPick: (check: st
               {r.points > 0 && <span className="earned bg-ink group-hover:bg-ink-2" style={{ flexGrow: r.frac }} />}
               {r.missing > 0 && <span className="border-2 border-dashed border-red bg-red-wash" style={{ flexGrow: 1 - r.frac }} />}
             </span>
-            <span className="hidden md:block mt-2 pr-1 text-[13px] leading-tight text-ink-2 group-hover:underline underline-offset-4 [overflow-wrap:normal]">{ask(r.name)}</span>
+            <span className="hidden md:block mt-2 pr-1 text-sm leading-tight text-ink-2 group-hover:underline underline-offset-4 [overflow-wrap:normal]">{ask(r.name)}</span>
           </button>
         ))}
       </div>

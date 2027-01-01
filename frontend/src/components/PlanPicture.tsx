@@ -4,7 +4,7 @@ import { drawPlan, pictureContent, toPng } from '../lib/picture';
 import { fileName } from '../lib/project';
 import { toast } from 'sonner';
 
-const BUTTON = 'px-3.5 py-2 rounded-sm border text-[15px] cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
+const BUTTON = 'px-3.5 py-2 rounded-sm border text-base cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed';
 
 /** A preview of the plan as one picture, with ways to take it away. */
 export const PlanPicture: React.FC<{ nodes: TraceNode[]; readiness: ReadinessResult; title: string; onClose: () => void }> = ({ nodes, readiness, title, onClose }) => {
@@ -36,8 +36,8 @@ export const PlanPicture: React.FC<{ nodes: TraceNode[]; readiness: ReadinessRes
       className="m-auto w-[min(760px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] bg-sheet text-ink border border-rule backdrop:bg-ink/40">
       <div className="p-5 sm:p-6 space-y-4">
         <div>
-          <h2 id="picture-title" className="text-xl font-bold">Your plan, on one page</h2>
-          <p className="text-[15px] text-ink-2 mt-1">Made in your browser, not uploaded. It shows the words of your plan, so check who you send it to.</p>
+          <h2 id="picture-title" className="text-lg font-bold">Your plan, on one page</h2>
+          <p className="text-base text-ink-2 mt-1">Made in your browser, not uploaded. It shows the words of your plan, so check who you send it to.</p>
         </div>
         {failed ? <p role="alert" className="text-red">Your browser could not make the picture.</p>
           : picture ? <img src={picture.url} alt={`${title}, marked up with its score and notes`} className="block mx-auto max-w-full max-h-[56dvh] border border-rule" />

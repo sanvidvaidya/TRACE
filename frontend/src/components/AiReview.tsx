@@ -47,7 +47,7 @@ export const AiReview: React.FC<Props> = ({ reqs, findings, onFindings, onUse })
     <section className="p-4 rounded-sm bg-sheet border border-rule space-y-3">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="max-w-2xl">
-          <h2 className="text-[15px] font-bold text-ink">Want a second opinion from AI?</h2>
+          <h2 className="text-base font-bold text-ink">Want a second opinion from AI?</h2>
           <p className="text-sm text-ink-3 mt-1 leading-relaxed">
             It can spot problems the word rules miss. Pressing the button sends the text of {items.length === 1 ? 'your requirement' : `${items.length} requirements`} to
             Cloudflare's AI service. TRACE does not store it. To share reviews out fairly, it keeps a scrambled form of your internet address until midnight UTC. The AI can be wrong, and it never changes your score.

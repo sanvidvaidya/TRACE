@@ -294,6 +294,7 @@ export const App: React.FC = () => {
         onSelectMode={goTo}
         isReady={readiness.is_ready}
         left={nextFixes(nodes, readiness).filter((f) => f.blocks).length}
+        untouched={projectTitle === PHOENIX_TITLE && history.length <= 1}
         hasSimulatedFailures={simulatedFailures.size > 0}
         onResetFailures={handleResetFailures}
       />
@@ -332,7 +333,7 @@ export const App: React.FC = () => {
             {([['A meeting or chat', [['heard', 'Who heard what'], ['wants', 'Who wants what'], ['decided', 'Who decided that?']]], ['A letter or message', [['plain', 'In plain words'], ['follow', 'Who changed it?'], ['write', 'Before you send']]]] as const).map(([group, views]) => <div key={group} role="group" aria-label={group}>
               <p className="text-sm text-ink-3">{group}</p>
               <div className="flex flex-wrap gap-2 mt-1.5">{views.map(([view, label]) => (
-              <button key={label} onClick={() => setMeetingView(view)} aria-pressed={meetingView === view} className={`px-3.5 py-2 rounded-sm border text-[15px] font-medium cursor-pointer ${meetingView === view ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{label}</button>
+              <button key={label} onClick={() => setMeetingView(view)} aria-pressed={meetingView === view} className={`px-3.5 py-2 rounded-sm border text-base font-medium cursor-pointer ${meetingView === view ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{label}</button>
               ))}</div>
             </div>)}
           </div>

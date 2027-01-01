@@ -41,12 +41,12 @@ export const SystemsCanvasMode: React.FC<Props> = ({ nodes, edges, selectedNode,
         <label className="flex items-center gap-2 px-3 py-2 rounded-sm bg-sheet border border-rule focus-within:border-ink w-full md:w-64">
           <Search className="w-4 h-4 text-ink-3" />
           <span className="sr-only">Find something</span>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find something" className="bg-transparent outline-none text-[15px] w-full placeholder:text-ink-3" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find something" className="bg-transparent outline-none text-base w-full placeholder:text-ink-3" />
         </label>
       </div>
       <p className="xl:hidden text-sm text-ink-3">The map is wide. Slide it sideways to see the rest.</p>
       <GraphView nodes={nodes} edges={edges} selectedId={selectedNode?.id} onSelectNode={onSelectNode} hit={hit} hidden={hidden} query={query} />
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[15px]">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-base">
         {(Object.keys(KIND) as NodeType[]).filter((t) => nodes.some((n) => n.node_type === t)).map((t) => (
           <label key={t} className="inline-flex items-center gap-1.5 cursor-pointer">
             <input type="checkbox" checked={!hidden.has(t)} onChange={() => toggle(t)} className="accent-ink" />{KIND[t].name} ({nodes.filter((n) => n.node_type === t).length})

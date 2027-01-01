@@ -8,7 +8,7 @@ const Differences: React.FC<{ c: Compared; from: string; to: string }> = ({ c, f
   <ul className="space-y-3">
     {c.changed.map((d, i) => (
       <li key={`c${i}`} className="bg-sheet border-2 border-red p-4 sm:p-5">
-        {d.why.map((w) => <p key={w} className="text-lg sm:text-xl font-bold"><span className="mark">{w}</span></p>)}
+        {d.why.map((w) => <p key={w} className="text-lg font-bold"><span className="mark">{w}</span></p>)}
         <dl className="mt-3 grid sm:grid-cols-2 gap-3 font-copy text-lg leading-snug">
           <div className="min-w-0"><dt className="font-sans text-sm text-ink-3">{from}</dt><dd className="m-0 break-words">{d.was}</dd></div>
           <div className="min-w-0"><dt className="font-sans text-sm text-ink-3">{to}</dt><dd className="m-0 break-words">{d.now}</dd></div>
@@ -38,7 +38,7 @@ const Result: React.FC<{ f: Followed; onBack: () => void; sample: boolean }> = (
             {i > 0 && (
               <li className="relative flex md:flex-1 min-w-0 items-center md:justify-center pl-3 md:px-2 min-h-16">
                 <span aria-hidden="true" className={`absolute left-6 inset-y-0 w-0.5 md:inset-x-0 md:inset-y-auto md:top-1/2 md:w-auto md:h-0.5 ${differs(f.steps[i - 1]) ? 'bg-red' : 'bg-ok'}`} />
-                <button onClick={() => setOpen(i - 1)} aria-pressed={open === i - 1} className={`relative px-2.5 py-1.5 rounded-sm border text-[15px] font-medium cursor-pointer ${open === i - 1 ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'} ${differs(f.steps[i - 1]) ? 'text-red' : 'text-ok'}`}>{summary(f.steps[i - 1])}</button>
+                <button onClick={() => setOpen(i - 1)} aria-pressed={open === i - 1} className={`relative px-2.5 py-1.5 rounded-sm border text-base font-medium cursor-pointer ${open === i - 1 ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'} ${differs(f.steps[i - 1]) ? 'text-red' : 'text-ok'}`}>{summary(f.steps[i - 1])}</button>
               </li>
             )}
             <li className="bg-sheet border border-ink px-4 py-3 font-semibold text-lg break-words min-w-0 md:max-w-48 self-start md:self-center m-0">{p}</li>
@@ -47,7 +47,7 @@ const Result: React.FC<{ f: Followed; onBack: () => void; sample: boolean }> = (
       </ol>
       <section aria-live="polite">
         <h2 className="text-2xl font-bold mb-4">From {f.people[open]} to {f.people[open + 1]}</h2>
-        {differs(f.steps[open]) ? <Differences c={f.steps[open]} from={f.people[open]} to={f.people[open + 1]} /> : <p className="text-[17px] text-ink-2">Every number, day, "not" and small word TRACE knows is still there.</p>}
+        {differs(f.steps[open]) ? <Differences c={f.steps[open]} from={f.people[open]} to={f.people[open + 1]} /> : <p className="text-lg text-ink-2">Every number, day, "not" and small word TRACE knows is still there.</p>}
       </section>
       {f.people.length > 2 && differs(f.whole) && <details className="border-t border-rule pt-5"><summary className="cursor-pointer text-lg font-semibold">What {f.people[0]} said, next to what {last} heard</summary><div className="mt-4"><Differences c={f.whole} from={f.people[0]} to={last} /></div></details>}
       {f.whole.changed.length + f.whole.gone.length > 0 && <CopyNote title={`Put it right with ${last}`} note={noteForLast(f)} />}
@@ -68,8 +68,8 @@ export const FollowPage: React.FC = () => {
       {shown ? <Result key={shown.f.people.join()} f={shown.f} sample={shown.sample} onBack={() => setShown(null)} /> : <>
         <div className="max-w-2xl">
           <h1 className="text-3xl sm:text-4xl font-bold leading-tight">Who changed the message?</h1>
-          <p className="text-[17px] leading-relaxed text-ink-2 mt-3">A surgeon tells a nurse, the nurse tells the family. A CEO tells a manager, the manager tells an engineer. Paste each version in order, and TRACE shows where a number, a day or a "not" changed. It also works for two versions of a contract or a policy.</p>
-          <div className="flex flex-wrap items-center gap-2 mt-5"><span className="text-[15px] text-ink-3">See an example:</span>{Object.entries(CHAINS).map(([k, c]) => <button key={k} onClick={() => show(c.steps, true)} className={QUIET}>{c.name}</button>)}</div>
+          <p className="text-lg leading-relaxed text-ink-2 mt-3">A surgeon tells a nurse, the nurse tells the family. A CEO tells a manager, the manager tells an engineer. Paste each version in order, and TRACE shows where a number, a day or a "not" changed. It also works for two versions of a contract or a policy.</p>
+          <div className="flex flex-wrap items-center gap-2 mt-5"><span className="text-base text-ink-3">See an example:</span>{Object.entries(CHAINS).map(([k, c]) => <button key={k} onClick={() => show(c.steps, true)} className={QUIET}>{c.name}</button>)}</div>
         </div>
         <form onSubmit={(e) => { e.preventDefault(); show(steps, false); }} className="max-w-3xl space-y-4">
           {steps.map((s, i) => (
@@ -79,7 +79,7 @@ export const FollowPage: React.FC = () => {
                 <label className="block flex-1 text-sm text-ink-3">{i ? 'Then who passed it on?' : 'Who said it first?'}<input value={s.who} maxLength={40} onChange={(e) => set(i, { who: e.target.value })} placeholder={['Surgeon', 'Nurse', 'Daughter'][i] ?? `Person ${i + 1}`} className={`${FIELD} text-ink`} /></label>
                 {steps.length > 2 && <button type="button" aria-label={`Remove version ${i + 1}`} onClick={() => setSteps(steps.filter((_, k) => k !== i))} className={`${QUIET} h-10`}><X className="w-4 h-4" /></button>}
               </div>
-              <label className="block text-sm text-ink-3">Their words<textarea rows={3} maxLength={6000} value={s.text} onChange={(e) => set(i, { text: e.target.value })} className="mt-1 w-full p-3 bg-well border border-rule focus:border-ink outline-none font-copy text-[17px] text-ink leading-relaxed resize-y" /></label>
+              <label className="block text-sm text-ink-3">Their words<textarea rows={3} maxLength={6000} value={s.text} onChange={(e) => set(i, { text: e.target.value })} className="mt-1 w-full p-3 bg-well border border-rule focus:border-ink outline-none font-copy text-lg text-ink leading-relaxed resize-y" /></label>
             </fieldset>
           ))}
           <div className="flex flex-wrap gap-2">

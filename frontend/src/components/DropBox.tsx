@@ -78,19 +78,19 @@ export const DropBox: React.FC<{ onUse: (use: Use, text: string) => string | nul
 
   const order = [best, ...(Object.keys(USES) as Use[]).filter((u) => u !== best)];
   return (
-    <section aria-labelledby="drop" className={`mt-7 sm:mt-9 bg-sheet border-2 p-5 sm:p-7 ${over ? 'border-ink bg-marker/20' : 'border-ink'}`}
+    <section aria-labelledby="drop" className={`bg-sheet border-2 p-5 sm:p-7 ${over ? 'border-ink bg-marker/20' : 'border-ink'}`}
       onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); }}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) take(f); else add(e.dataTransfer.getData('text')); }}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-[58ch]">
-          <h2 id="drop" className="text-2xl sm:text-3xl font-bold leading-tight">Drop anything here</h2>
-          <p className="text-[15px] sm:text-base text-ink-2 mt-1">A photo of a letter or prescription, a PDF or Word file, a voice note, a video call, a chat. Or type or paste the words.</p>
+          <h2 id="drop" className="scroll-mt-28 text-2xl sm:text-3xl font-bold leading-tight">Drop anything here</h2>
+          <p className="text-base text-ink-2 mt-1">A hospital letter, a prescription, a bill, a contract, a plan or a chat. Use a photo, PDF, Word file or recording, or paste the words.</p>
         </div>
         <label className={`${MAIN} inline-flex items-center gap-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink`}><Upload className="w-4 h-4" />Choose a file or photo<input type="file" accept="image/*,audio/*,video/*,.pdf,.docx,.odt,.txt,.md,.vtt,.srt,.yaml,.yml,.json,.tf" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; take(f); }} /></label>
       </div>
       {file && <div className="mt-5 p-4 bg-well space-y-3">
         {file.photo ? <img src={file.photo} alt="Your photo" className="max-h-72 max-w-full border border-rule" /> : <p className="font-semibold break-words">{file.file.name}</p>}
-        <p className="text-[15px] text-ink-2 leading-relaxed max-w-[75ch]">To read it, TRACE sends {file.kind === 'sound' ? 'the sound' : file.kind === 'photo' ? 'the photo' : 'the file'} to Cloudflare's AI service. TRACE does not store it, but keeps a scrambled form of your internet address until midnight UTC to share the AI out fairly. Only send what you are allowed to share{file.kind === 'sound' ? ', and only a recording the people in it agreed to' : ''}.</p>
+        <p className="text-base text-ink-2 leading-relaxed max-w-[75ch]">To read it, TRACE sends {file.kind === 'sound' ? 'the sound' : file.kind === 'photo' ? 'the photo' : 'the file'} to Cloudflare's AI service. TRACE does not store it, but keeps a scrambled form of your internet address until midnight UTC to share the AI out fairly. Only send what you are allowed to share{file.kind === 'sound' ? ', and only a recording the people in it agreed to' : ''}.</p>
         {busy ? <p role="status" className="font-semibold">{file.kind === 'sound' ? 'Listening…' : 'Reading…'}</p> : <div className="flex flex-wrap gap-2">
           {file.kind === 'sound' ? <>
             <button onClick={() => read('one')} className={MAIN}>One person talks</button>
@@ -100,9 +100,9 @@ export const DropBox: React.FC<{ onUse: (use: Use, text: string) => string | nul
         </div>}
         {file.kind === 'sound' && <p className="text-sm text-ink-3">TRACE listens to the first {MAX_SECONDS.one / 60} minutes of one person, or {MAX_SECONDS.many / 60} minutes of several. Telling people apart is a trial: voices that sound alike often come back as one person. For a real meeting, the transcript from Zoom or Teams works much better.</p>}
       </div>}
-      {problem && <p role="alert" className="mt-4 text-[15px] text-red">{problem}</p>}
+      {problem && <p role="alert" className="mt-4 text-base text-red">{problem}</p>}
       {photo && <img src={photo} alt="Your photo" className="mt-5 max-h-96 max-w-full border border-rule" />}
-      {note && <p role="status" className="mt-4 px-3 py-2 bg-marker/40 text-[15px]"><strong>Check this.</strong> {note}</p>}
+      {note && <p role="status" className="mt-4 px-3 py-2 bg-marker/40 text-base"><strong>Check this.</strong> {note}</p>}
       <textarea aria-label="The words" rows={text ? 8 : 2} value={text} onChange={(e) => { setText(e.target.value); setProblem(''); }} placeholder="Paste or type here"
         onPaste={(e) => { const f = e.clipboardData.files[0]; if (f && !e.clipboardData.getData('text')) { e.preventDefault(); take(f); } }}
         dir="auto" className="mt-5 w-full p-4 bg-well border border-rule focus:border-ink outline-none font-copy text-lg leading-relaxed placeholder:text-ink-3 resize-y" />

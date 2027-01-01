@@ -186,4 +186,6 @@ export function strays(text: string, lang: string, source: string): string[] {
   return [...new Set(text.replace(/\S+(?:@|:\/\/|\.\p{L})\S+/gu, ' ').match(/[\p{L}\p{M}]+/gu))].filter((w) => wrong.some((s) => s.letter.test(w)) && !mayStay(w));
 }
 export const LANGUAGE_LIST = Object.entries(LANGUAGES).sort(([a], [b]) => rank(a).localeCompare(rank(b), 'en'));
+/** British and American English count once. */
+export const LANGUAGE_COUNT = new Set(LANGUAGE_LIST.map(([, l]) => l.name.split(' (')[0])).size;
 export const isLanguage = (v: unknown): v is string => typeof v === 'string' && Object.hasOwn(LANGUAGES, v);

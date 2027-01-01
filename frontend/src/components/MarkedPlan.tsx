@@ -129,8 +129,8 @@ export const MarkedPlan: React.FC<Props> = ({
     <section id="sheet" aria-labelledby="sheet-title" className="scroll-mt-20 bg-sheet border border-rule shadow-[0_1px_0_#b6c3cf,0_18px_40px_-28px_#16213a]">
       <div className="px-5 sm:px-8 pt-6 pb-4 flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-rule">
         <div>
-          <h2 id="sheet-title" className="font-copy text-2xl sm:text-[28px] font-semibold leading-tight">{projectTitle}</h2>
-          <p className="text-[15px] text-ink-2 mt-1" aria-live="polite">
+          <h2 id="sheet-title" className="font-copy text-2xl font-semibold leading-tight">{projectTitle}</h2>
+          <p className="text-base text-ink-2 mt-1" aria-live="polite">
             {reqs.length === 0 ? 'No requirements on this page yet.' : noteCount ? `${noteCount} note${noteCount === 1 ? '' : 's'} on this plan.` : accepted ? `No notes left. A person accepted the wording of ${accepted} requirement${accepted === 1 ? '' : 's'} as clear enough.` : 'No notes left. Every requirement is specific enough to test.'}
             {edits > 0 && (
               <button onClick={() => setShowChanges((s) => !s)} aria-pressed={showChanges} className="ml-2 underline underline-offset-4 decoration-rule hover:decoration-ink cursor-pointer">
@@ -173,7 +173,7 @@ export const MarkedPlan: React.FC<Props> = ({
                   />
                 ) : (
                   <>
-                    <div className="flex items-baseline justify-between gap-3 text-[13px] text-ink-3">
+                    <div className="flex items-baseline justify-between gap-3 text-sm text-ink-3">
                       <span>{r.id}{r.owner ? <>, owned by {old && old.owner !== r.owner ? <ins className="added">{r.owner}</ins> : r.owner}</> : ''}</span>
                       <span className="flex gap-3 shrink-0">
                         {changed(r) && <button onClick={() => onUpdateRequirement(before.get(r.id)!, `${r.id}: put back as it was`, 'own_words')} className="inline-flex items-center gap-1 hover:text-ink cursor-pointer"><Undo2 className="w-3.5 h-3.5" />Put it back</button>}
@@ -181,9 +181,9 @@ export const MarkedPlan: React.FC<Props> = ({
                       </span>
                     </div>
                     {!r.metadata?.auto_title && <h3 className="font-copy text-lg font-semibold mt-1.5"><Copy req={r} text={r.title} before={old?.title} active={active} onActive={setActive} /></h3>}
-                    <p className="font-copy text-[17px] leading-[1.7] mt-1 max-w-[62ch]"><Copy req={r} text={r.description} before={old?.description} active={active} onActive={setActive} /></p>
+                    <p className="font-copy text-lg leading-[1.7] mt-1 max-w-[62ch]"><Copy req={r} text={r.description} before={old?.description} active={active} onActive={setActive} /></p>
                     {(r.acceptance_criteria || []).length > 0 && (
-                      <div className="mt-3 text-[15px] text-ink-2 max-w-[66ch]">
+                      <div className="mt-3 text-base text-ink-2 max-w-[66ch]">
                         <span className="text-ink-3">It works when:</span>
                         <ul className="mt-1 space-y-1 list-disc pl-5 marker:text-line">
                           {r.acceptance_criteria!.map((c, i) => <li key={i}>{old && !oldCriteria.has(c) ? <ins className="added">{c}</ins> : c}</li>)}
@@ -194,7 +194,7 @@ export const MarkedPlan: React.FC<Props> = ({
                 )}
               </div>
 
-              <div className={`notes px-5 pl-8 sm:pl-12 lg:pl-6 pb-6 lg:py-6 space-y-5 text-[15px] lg:border-l border-red/25 ${clean || isEditing ? 'hidden lg:block' : ''}`}>
+              <div className={`notes px-5 pl-8 sm:pl-12 lg:pl-6 pb-6 lg:py-6 space-y-5 text-base lg:border-l border-red/25 ${clean || isEditing ? 'hidden lg:block' : ''}`}>
                 {/* The editor holds its own copy, so a fix pressed here would be lost on Save. */}
                 {isEditing ? <p className="text-ink-3">Save or cancel to see the notes again.</p> : <>
                 {starts.map((c) => (
@@ -245,7 +245,7 @@ export const MarkedPlan: React.FC<Props> = ({
         {adding ? (
           <RequirementEditor req={adding} onCancel={() => setAdding(null)} onSave={(next) => { onAddRequirement(next); setAdding(null); }} />
         ) : (
-          <button onClick={() => setAdding(blankRequirement(nextRequirementId(nodes, history, projectTitle)))} className="inline-flex items-center gap-1.5 text-[15px] font-medium cursor-pointer hover:underline underline-offset-4"><Plus className="w-4 h-4" />Add a requirement</button>
+          <button onClick={() => setAdding(blankRequirement(nextRequirementId(nodes, history, projectTitle)))} className="inline-flex items-center gap-1.5 text-base font-medium cursor-pointer hover:underline underline-offset-4"><Plus className="w-4 h-4" />Add a requirement</button>
         )}
         <AiReview reqs={reqs} findings={aiFindings} onFindings={onAiFindings} onUse={edit} />
       </div>

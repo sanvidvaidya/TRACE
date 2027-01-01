@@ -34,7 +34,15 @@ interface Props extends PlanActions {
 }
 
 const REPO = 'https://github.com/sanvidvaidya/TRACE';
+const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 const file = (p: string) => `${REPO}/blob/main/${p}`;
+
+const Fold: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <details className="border-t border-rule-strong last:border-b">
+    <summary className="py-3.5 text-lg font-semibold cursor-pointer hover:underline underline-offset-4">{title}</summary>
+    <div className="pb-6 space-y-3 max-w-4xl">{children}</div>
+  </details>
+);
 
 /** A failure on its way through the map. */
 const SpreadArt = () => (
@@ -73,23 +81,23 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
     if (error) return;
     setPlan('');
     setPasting(false);
-    requestAnimationFrame(() => document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    requestAnimationFrame(() => jump('sheet'));
   };
 
   return (
     <div className={`max-w-6xl mx-auto pb-20 space-y-14 ${story ? '' : 'pt-9 sm:pt-12'}`}>
       {!story && <DropBox onUse={onUse} />}
-      {story && <Doors onUse={onUse} onOpen={(d) => (d === 'plan' ? document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : onOpenNotes(d))} />}
       {story && <OpeningStory actions={<>
-        <button onClick={() => document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className={MAIN}>See a plan marked up</button>
-        <button onClick={openPaste} className={QUIET}>Paste your own</button>
+        <button onClick={() => jump('drop')} className={MAIN}>Try your own words</button>
+        <button onClick={() => jump('sheet')} className={QUIET}>See a plan marked up</button>
       </>} />}
+      {story && <Doors onUse={onUse} onOpen={(d) => (d === 'plan' ? jump('sheet') : onOpenNotes(d))} />}
       {story && <TuesdayScene action={<button onClick={() => onOpenNotes('week')} className={MAIN}>Settle this week yourself</button>} />}
       <div className="space-y-8">
         {story ? (
           <div className="max-w-2xl">
             <h2 className="text-3xl sm:text-4xl font-bold leading-tight">Now try it on a whole plan</h2>
-            <p className="text-[17px] leading-relaxed text-ink-2 mt-2">This one is made up, and everything on it works. Press a fix in the margin, or paste a plan of your own.</p>
+            <p className="text-lg leading-relaxed text-ink-2 mt-2">This one is made up, and everything on it works. Press a fix in the margin, or paste a plan of your own.</p>
           </div>
         ) : (
           <h1 className="text-3xl sm:text-4xl font-bold leading-tight">The plan, marked up</h1>
@@ -100,8 +108,8 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
             <label htmlFor="plan" className="block text-lg font-semibold">Paste your plan</label>
             <textarea id="plan" rows={8} value={plan} onChange={(e) => { setPlan(e.target.value); setProblem(null); }} aria-describedby="plan-note"
               placeholder={'- The checkout must show a receipt within 3 seconds\n- Order history should load quickly for every user\n- Refunds over $500 must be manually approved'}
-              className="w-full p-4 bg-well border border-rule focus:border-ink outline-none font-copy text-[17px] leading-relaxed placeholder:text-ink-3 resize-y" />
-            {problem && <p role="alert" className="text-[15px] text-red">{problem}</p>}
+              className="w-full p-4 bg-well border border-rule focus:border-ink outline-none font-copy text-lg leading-relaxed placeholder:text-ink-3 resize-y" />
+            {problem && <p role="alert" className="text-base text-red">{problem}</p>}
             <p id="plan-note" className="text-sm text-ink-3">One requirement per line. It is read in your browser, not uploaded. It replaces the plan below, which stays in the change log on the Launch page.</p>
             <div className="flex gap-2">
               <button type="submit" disabled={!plan.trim()} className={MAIN}>Mark it up</button>
@@ -125,7 +133,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
           <h2 id="todo" className="text-3xl font-bold leading-tight">
             {readiness.is_ready ? 'This plan is ready to launch' : !blocking.length ? `Blocked: ${readiness.blocker_details[0]?.message}` : `${blocking.length} thing${blocking.length === 1 ? ' stands' : 's stand'} between this plan and launch`}
           </h2>
-          <p className="text-[15px] text-ink-2 leading-relaxed">
+          <p className="text-base text-ink-2 leading-relaxed">
             {readiness.is_ready ? 'Every blocking rule passes, and every requirement has a test recorded as passed.' : 'Settle these in any order. The list is worked out again after every change.'}{' '}
             <button onClick={() => onSelectMode('CERTIFICATION')} className="underline underline-offset-4 decoration-line hover:decoration-ink cursor-pointer">See how it is scored</button>
           </p>
@@ -139,7 +147,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
                   <span aria-hidden="true" className={`mt-1 w-4 h-4 shrink-0 border-2 rounded-[2px] ${f.blocks ? 'border-red' : 'border-ink-3'}`} />
                   <span className="min-w-0 flex-1">
                     <span className="block text-base font-semibold group-hover:underline underline-offset-4">{f.title}</span>
-                    <span className="block text-[15px] text-ink-2 mt-0.5">{f.why}</span>
+                    <span className="block text-base text-ink-2 mt-0.5">{f.why}</span>
                   </span>
                   {!f.blocks && <span className="shrink-0 text-sm text-ink-3 mt-0.5">adds {f.points} points</span>}
                 </button>
@@ -147,7 +155,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
             ))}
             {!fixes.length && <li className="py-3.5 inline-flex items-center gap-2 text-ok"><CheckCircle2 className="w-5 h-5" />Nothing left to fix.</li>}
           </ul>
-          {fixes.length > listed.length && <button onClick={() => setShowAll(true)} className="mt-3 text-[15px] underline underline-offset-4 decoration-line hover:decoration-ink cursor-pointer">Show {fixes.length - listed.length} more that would raise the score</button>}
+          {fixes.length > listed.length && <button onClick={() => setShowAll(true)} className="mt-3 text-base underline underline-offset-4 decoration-line hover:decoration-ink cursor-pointer">Show {fixes.length - listed.length} more that would raise the score</button>}
         </div>
       </section>
 
@@ -163,18 +171,31 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
           ] as Array<[SpatialMode, string, string]>).map(([mode, title, text]) => (
             <button key={mode} onClick={() => onSelectMode(mode)} className="group text-left p-6 bg-sheet border border-rule hover:border-ink cursor-pointer">
               {mode === 'BLAST_RADIUS' ? <SpreadArt /> : <TraceMark closed={false} className="h-20 w-auto mb-5 overflow-visible" />}
-              <span className="flex items-center justify-between text-xl font-semibold">{title}<ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" /></span>
-              <span className="block text-[15px] text-ink-2 leading-relaxed mt-1.5">{text}</span>
+              <span className="flex items-center justify-between text-lg font-semibold">{title}<ArrowRight className="w-5 h-5 transition-transform group-hover:translate-x-1" /></span>
+              <span className="block text-base text-ink-2 leading-relaxed mt-1.5">{text}</span>
             </button>
           ))}
         </section>
       )}
 
+      {/* Author note */}
+      <section className="p-5 rounded-sm bg-well border border-rule space-y-2 max-w-3xl">
+        <h2 className="text-lg font-semibold text-ink">Why I built this</h2>
+        <p className="text-base text-ink-2 leading-relaxed">
+          I'm Sanvid. I work in product marketing and I'm moving into product management. On launches I kept seeing the same thing: a plan that looked fine in a review,
+          then a slip because one requirement meant two different things to two teams, or because nobody knew a feature depended on a data feed that wasn't ready.
+          At a company I worked for, engineers got vague requests from the product head, the CEO and the CTO, sometimes all for the same day. So they half-finished all three.
+          TRACE is my attempt to make those gaps visible early. I built it with AI coding tools. My part was deciding what it should check, how it should score,
+          and how to prove each claim. It's a prototype and I'm still changing it.
+        </p>
+      </section>
+
       {/* Honesty */}
-      <section className="grid md:grid-cols-2 gap-4">
-        <div className="p-5 rounded-sm bg-sheet border border-rule space-y-3">
-          <h2 className="text-xl font-semibold text-ink">What it really does</h2>
-          <ul className="text-[15px] text-ink-2 space-y-2 leading-relaxed list-disc pl-5 marker:text-line">
+      <section aria-labelledby="facts">
+        <h2 id="facts" className="text-2xl font-bold">What you can trust it with</h2>
+        <p className="text-base text-ink-2 leading-relaxed mt-2 mb-5 max-w-[65ch]">TRACE is a prototype. Its rules can miss things and its AI can be wrong, so it shows you the original words and leaves the decision to you.</p>
+        <Fold title="What it really does">
+          <ul className="text-base text-ink-2 space-y-2 leading-relaxed list-disc pl-5 marker:text-line">
             <li>Reads plain-English requirements, OpenAPI, Docker Compose, Kubernetes and Terraform files into one typed graph, in the browser.</li>
             <li>Flags vague wording, missing acceptance criteria, missing owners and contradicting requirements, using fixed rules you can read. An optional AI review gives a second opinion.</li>
             <li>Reads meetings and chats, then shows who understood something else, whose requests collide, what nobody answered and which days moved. An AI finds the requests; fixed rules do the rest.</li>
@@ -184,10 +205,9 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
             <li>Scores readiness across 8 weighted checks and applies 7 hard blocking rules, showing every item that passed or failed.</li>
             <li>In the repo, a Python check runs in CI and fails the build when a mapped file changes without its tests.</li>
           </ul>
-        </div>
-        <div className="p-5 rounded-sm bg-sheet border border-rule space-y-3">
-          <h2 className="text-xl font-semibold text-ink">What it does not do (yet)</h2>
-          <ul className="text-[15px] text-ink-2 space-y-2 leading-relaxed list-disc pl-5 marker:text-line">
+        </Fold>
+        <Fold title="What it does not do (yet)">
+          <ul className="text-base text-ink-2 space-y-2 leading-relaxed list-disc pl-5 marker:text-line">
             <li>The rules are keyword patterns, so they can miss vague phrasing. The AI review can catch more, but it can be wrong, so it never changes the score.</li>
             <li>It does not store your plan. It can count anonymous events such as "a plan was imported", with no plan text, cookies or IP addresses. That counting is switched off right now.</li>
             <li>It checks how a plan is written, not whether the idea makes sense. A silly but precise plan with recorded passes can still be Ready.</li>
@@ -195,24 +215,8 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
             <li>The weights are my judgement, not an industry standard. They are written down with a reason for each, so you can disagree with them.</li>
             <li>Links between requirements and infrastructure are guessed from matching names, shown dashed, and need a person to confirm them.</li>
           </ul>
-        </div>
-      </section>
-
-      {/* Author note */}
-      <section className="p-5 rounded-sm bg-well border border-rule space-y-2 max-w-3xl">
-        <h2 className="text-xl font-semibold text-ink">Why I built this</h2>
-        <p className="text-[15px] text-ink-2 leading-relaxed">
-          I'm Sanvid. I work in product marketing and I'm moving into product management. On launches I kept seeing the same thing: a plan that looked fine in a review,
-          then a slip because one requirement meant two different things to two teams, or because nobody knew a feature depended on a data feed that wasn't ready.
-          At a company I worked for, engineers got vague requests from the product head, the CEO and the CTO, sometimes all for the same day. So they half-finished all three.
-          TRACE is my attempt to make those gaps visible early. I built it with AI coding tools. My part was deciding what it should check, how it should score,
-          and how to prove each claim. It's a prototype and I'm still changing it.
-        </p>
-      </section>
-
-      {/* Verify */}
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold text-ink">Check it yourself</h2>
+        </Fold>
+        <Fold title="Check it yourself">
         <p className="text-sm text-ink-3">Each claim on this page points to the code behind it.</p>
         <div className="grid sm:grid-cols-2 gap-2">
           {[
@@ -230,6 +234,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
           ))}
         </div>
         <a href={`${REPO}/actions`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-sm text-ink hover:text-ink">See the latest CI runs <ExternalLink className="w-3 h-3" /></a>
+        </Fold>
       </section>
     </div>
   );

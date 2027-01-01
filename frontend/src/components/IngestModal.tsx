@@ -69,7 +69,7 @@ export const IngestModal: React.FC<Props> = ({ isOpen, onClose, onImport, onMeet
 
         <div className="p-5 space-y-4">
           <div>
-            <div className="text-[13px] text-ink-3 mb-1.5">Try a sample</div>
+            <div className="text-sm text-ink-3 mb-1.5">Try a sample</div>
             <div className="flex flex-wrap gap-1.5">
               {SAMPLES.map((s) => (
                 <button key={s.id} onClick={() => { setText(s.text); setOverride('auto'); }} title={s.hint}
@@ -128,16 +128,16 @@ export const IngestModal: React.FC<Props> = ({ isOpen, onClose, onImport, onMeet
                     {parsed.result.nodes.length === 0 && 'nothing'} and <strong className="text-ink">{parsed.result.edges.length}</strong> links.
                   </div>
                   {parsed.result.nodes.slice(0, 6).map((n) => (
-                    <div key={n.id} className=" text-[13px] text-ink-3 truncate">{n.id} {n.title}</div>
+                    <div key={n.id} className=" text-sm text-ink-3 truncate">{n.id} {n.title}</div>
                   ))}
-                  {parsed.result.nodes.length > 6 && <div className="text-[13px] text-ink-3">and {parsed.result.nodes.length - 6} more</div>}
+                  {parsed.result.nodes.length > 6 && <div className="text-sm text-ink-3">and {parsed.result.nodes.length - 6} more</div>}
                   {parsed.result.warnings.map((w, i) => <div key={i} className="text-warn">{w}</div>)}
                 </div>
               )}
             </div>
           )}
 
-          <p className="text-[13px] text-ink-3">
+          <p className="text-sm text-ink-3">
             Supported: plain-English requirements, OpenAPI 3 / Swagger, Docker Compose, Kubernetes YAML, Terraform, and TRACE projects you downloaded.
             When you add infrastructure to requirements, TRACE links them where a requirement names a component, and marks those links as inferred.
           </p>

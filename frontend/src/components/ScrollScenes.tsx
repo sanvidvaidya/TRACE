@@ -9,8 +9,8 @@ import { GraphView } from './GraphView';
 import { ScoreBar } from './ScoreBar';
 import { TraceMark } from './TraceMark';
 
-const HEAD = 'text-3xl sm:text-5xl font-bold leading-[1.06]';
-const TEXT = 'text-[16px] sm:text-[17px] leading-relaxed text-ink-2 mt-3 max-w-[60ch]';
+const HEAD = 'text-3xl sm:text-4xl font-bold leading-[1.06]';
+const TEXT = 'text-base sm:text-lg leading-relaxed text-ink-2 mt-3 max-w-[60ch]';
 const none = () => {};
 
 /** The whole map lies tilted, turns to face you, then one part fails and the failure spreads. */
@@ -66,7 +66,7 @@ export const ReadyScene: React.FC<{ action: React.ReactNode }> = ({ action }) =>
           <div>
             <h2 id="ready" className={HEAD}>{STAGES[step][0]}</h2>
             <p className={`${TEXT} min-h-[5em] sm:min-h-[3.3em]`}>{STAGES[step][1]}</p>
-            <p className="mt-4 flex items-baseline gap-3"><strong className="text-5xl sm:text-7xl font-bold">{now.total_score.toFixed(1)}</strong><span className={`text-lg font-semibold ${now.is_ready ? 'text-ok' : 'text-red'}`}>{now.is_ready ? 'Ready to launch' : 'Blocked'}</span></p>
+            <p className="mt-4 flex items-baseline gap-3"><strong className="text-4xl sm:text-6xl font-bold">{now.total_score.toFixed(1)}</strong><span className={`text-lg font-semibold ${now.is_ready ? 'text-ok' : 'text-red'}`}>{now.is_ready ? 'Ready to launch' : 'Blocked'}</span></p>
           </div>
         </div>
         <div className="bar-only" inert aria-hidden="true"><ScoreBar readiness={now} onPick={none} /></div>
@@ -111,12 +111,12 @@ export const TuesdayScene: React.FC<{ action: React.ReactNode }> = ({ action }) 
             const bad = here.length > 1;
             return (
               <li key={day} className={`rounded-md border-2 p-2 sm:p-3 flex sm:block items-center gap-3 sm:min-h-72 transition-colors duration-300 ${bad ? 'bg-red-wash border-red' : 'bg-sheet border-rule'}`}>
-                <p className="w-12 sm:w-auto shrink-0 text-[15px] font-semibold">{dayName(day, 'short').split(' ')[0]}</p>
+                <p className="w-12 sm:w-auto shrink-0 text-base font-semibold">{dayName(day, 'short').split(' ')[0]}</p>
                 <div className="flex sm:block flex-1 min-w-0 gap-1.5 sm:space-y-2 sm:mt-2">
                   {here.map((r) => (
                     <div key={r.id} className={`land flex-1 min-w-0 bg-sheet border-2 rounded-sm px-2 py-1.5 sm:p-2.5 ${bad ? 'border-red' : r.suggested ? 'border-dashed border-ink-3' : 'border-ok'}`}>
-                      <p className="hidden sm:flex items-center gap-2 text-[15px]"><span aria-hidden="true" className="w-7 h-7 rounded-full bg-ink text-sheet text-xs font-semibold flex items-center justify-center">{initials(r.from)}</span>{r.from}</p>
-                      <p className="font-copy text-[15px] sm:text-lg leading-tight sm:mt-1.5">{r.what}</p>
+                      <p className="hidden sm:flex items-center gap-2 text-base"><span aria-hidden="true" className="w-7 h-7 rounded-full bg-ink text-sheet text-sm font-semibold flex items-center justify-center">{initials(r.from)}</span>{r.from}</p>
+                      <p className="font-copy text-base sm:text-lg leading-tight sm:mt-1.5">{r.what}</p>
                     </div>
                   ))}
                 </div>

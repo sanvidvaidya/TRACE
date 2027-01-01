@@ -12,7 +12,7 @@ interface Props {
   onDelete?: () => void;
 }
 
-const FIELD = 'w-full p-2.5 rounded-sm bg-sheet border border-rule focus:border-ink outline-none text-[15px] text-ink';
+const FIELD = 'w-full p-2.5 rounded-sm bg-sheet border border-rule focus:border-ink outline-none text-base text-ink';
 
 /** Free-text editing of one requirement, with the same checks running as you type. */
 export const RequirementEditor: React.FC<Props> = ({ req, draft, onSave, onCancel, onDelete }) => {

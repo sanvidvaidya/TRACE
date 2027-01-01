@@ -17,7 +17,7 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
     <div className="space-y-6">
       <div className="max-w-2xl">
         <h2 className="text-2xl font-bold">{rows.length} questions, 100 points</h2>
-        <p className="text-[17px] text-ink-2 mt-1">TRACE asks the plan {rows.length} questions. A wider bar is a more important question. A dashed red part means something is still missing. Press a bar to see what.</p>
+        <p className="text-lg text-ink-2 mt-1">TRACE asks the plan {rows.length} questions. A wider bar is a more important question. A dashed red part means something is still missing. Press a bar to see what.</p>
       </div>
       <ScoreBar readiness={readiness} onPick={show} />
 
@@ -28,14 +28,14 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
             <li key={r.name} id={`check-${r.name}`} className={`bg-sheet border-2 p-4 sm:p-5 ${wrong.length ? 'border-red' : 'border-rule'}`}>
               <div className="flex items-start justify-between gap-4">
                 <h3 className="text-lg font-bold leading-snug">{ask(r.name)}</h3>
-                <span className={`shrink-0 inline-flex items-center gap-1.5 text-[15px] font-semibold ${!r.d.assessed ? 'text-ink-3' : wrong.length ? 'text-red' : 'text-ok'}`}>
+                <span className={`shrink-0 inline-flex items-center gap-1.5 text-base font-semibold ${!r.d.assessed ? 'text-ink-3' : wrong.length ? 'text-red' : 'text-ok'}`}>
                   {r.d.assessed && (wrong.length ? <X className="w-4 h-4" /> : <Check className="w-4 h-4" />)}
                   {!r.d.assessed ? 'Nothing to check' : wrong.length ? `${r.passed} of ${r.total} yes` : 'Yes'}
                 </span>
               </div>
-              <p className="text-[15px] text-ink-2 mt-2">{CHECK[r.name]?.means}</p>
-              <p className="text-[15px] text-ink-3 mt-2">Everyday example: {CHECK[r.name]?.like}</p>
-              {wrong.length > 0 && <div className="mt-3 pt-3 border-t border-rule text-[15px]">
+              <p className="text-base text-ink-2 mt-2">{CHECK[r.name]?.means}</p>
+              <p className="text-base text-ink-3 mt-2">Everyday example: {CHECK[r.name]?.like}</p>
+              {wrong.length > 0 && <div className="mt-3 pt-3 border-t border-rule text-base">
                 <p className="font-semibold">Still missing</p>
                 <ul className="mt-1 space-y-1">{wrong.map((c) => <li key={c.id}>{c.title}<span className="block text-sm text-ink-3">{c.reason}</span></li>)}</ul>
               </div>}
@@ -46,11 +46,11 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
       </ul>
 
       <details className="rounded-sm border border-rule bg-sheet overflow-hidden">
-        <summary className="px-4 py-3 text-[15px] font-bold text-ink cursor-pointer hover:bg-well">See the sums behind the score</summary>
+        <summary className="px-4 py-3 text-base font-bold text-ink cursor-pointer hover:bg-well">See the sums behind the score</summary>
         <p className="px-4 pb-3 text-sm text-ink-3">For each question: the share that passed, times what the question is worth. Add them up and you have the score.</p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="text-[13px] text-ink-3 bg-well">
+            <thead className="text-sm text-ink-3 bg-well">
               <tr>
                 <th className="text-left px-4 py-2 font-medium">Question</th>
                 <th className="text-right px-3 py-2 font-medium">Passed</th>
@@ -84,18 +84,18 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
                     {isOpen && (
                       <tr className="bg-well">
                         <td colSpan={5} className="px-4 pb-3 pt-1">
-                          <p className="text-[13px] text-ink-3 mb-1"><strong className="text-ink-2">Rule:</strong> {r.d.rule}</p>
-                          <p className="text-[13px] text-ink-3 mb-2"><strong className="text-ink-3">Why this weight:</strong> {r.d.rationale}</p>
+                          <p className="text-sm text-ink-3 mb-1"><strong className="text-ink-2">Rule:</strong> {r.d.rule}</p>
+                          <p className="text-sm text-ink-3 mb-2"><strong className="text-ink-3">Why this weight:</strong> {r.d.rationale}</p>
                           <ul className="space-y-1">
                             {r.d.checks.map((c) => (
-                              <li key={c.id} className="flex items-start gap-2 text-[13px]">
+                              <li key={c.id} className="flex items-start gap-2 text-sm">
                                 {c.passed ? <Check className="w-3.5 h-3.5 text-ok shrink-0 mt-px" /> : <X className="w-3.5 h-3.5 text-red shrink-0 mt-px" />}
                                 <span className=" text-ink-3 shrink-0">{c.id}</span>
                                 <span className="text-ink-2">{c.title}</span>
                                 <span className="text-ink-3">: {c.reason}</span>
                               </li>
                             ))}
-                            {r.d.checks.length === 0 && <li className="text-[13px] text-ink-3">The project has nothing of this type, so this check is left out and its weight ({Math.round(r.d.weight * 100)}%) is shared among the others.</li>}
+                            {r.d.checks.length === 0 && <li className="text-sm text-ink-3">The project has nothing of this type, so this check is left out and its weight ({Math.round(r.d.weight * 100)}%) is shared among the others.</li>}
                           </ul>
                         </td>
                       </tr>
@@ -111,15 +111,15 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
             </tbody>
           </table>
         </div>
-        <p className="px-4 py-2.5 text-[13px] text-ink-3 border-t border-rule">
+        <p className="px-4 py-2.5 text-sm text-ink-3 border-t border-rule">
           TRACE rounds only once, at the very end. A question with nothing to check is left out, and the others count for more. Press a row to see each item and the exact rule.
         </p>
       </details>
 
       <div className="rounded-sm border border-rule bg-sheet">
         <div className="px-4 py-3 border-b border-rule">
-          <h3 className="text-[15px] font-bold text-ink">{BLOCKER_RULES.length} things that stop a launch, whatever the score</h3>
-          <p className="text-[13px] text-ink-3 mt-0.5">
+          <h3 className="text-base font-bold text-ink">{BLOCKER_RULES.length} things that stop a launch, whatever the score</h3>
+          <p className="text-sm text-ink-3 mt-0.5">
             A car with perfect paint and no brakes should not drive. A high score can hide one serious problem in the same way, so each of these stops the launch on its own. A green open lock means it is fine.
           </p>
         </div>
@@ -131,7 +131,7 @@ export const ScoreBreakdown: React.FC<{ readiness: ReadinessResult; onJump?: (id
                 {failedRules.has(rule.id) ? <Lock className="w-3.5 h-3.5 text-red mt-0.5 shrink-0" /> : <Unlock className="w-3.5 h-3.5 text-ok mt-0.5 shrink-0" />}
                 <div>
                   <div className={failedRules.has(rule.id) ? 'text-red font-medium' : 'text-ink-3'}>{rule.rule}</div>
-                  {hit && <div className="text-[13px] text-ink-3 mt-0.5">{hit.message}</div>}
+                  {hit && <div className="text-sm text-ink-3 mt-0.5">{hit.message}</div>}
                 </div>
               </li>
             );

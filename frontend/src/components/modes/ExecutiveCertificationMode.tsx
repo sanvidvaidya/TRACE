@@ -76,29 +76,29 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
     <div className="max-w-5xl mx-auto pb-16 pt-8 space-y-6">
       <div className="max-w-2xl">
         <h1 className="text-3xl sm:text-4xl font-bold leading-tight">{readiness.is_ready ? 'The gap is closed. This plan is ready.' : 'Is this plan ready for real people?'}</h1>
-        <p className="text-[17px] text-ink-2 mt-3">To launch means to let real people use what you made. Before that, TRACE inspects the plan, like somebody who checks a new building before the doors open.</p>
+        <p className="text-lg text-ink-2 mt-3">To launch means to let real people use what you made. Before that, TRACE inspects the plan, like somebody who checks a new building before the doors open.</p>
       </div>
 
       {/* Verdict */}
       <div className={`p-5 rounded-sm border flex flex-col sm:flex-row sm:items-center gap-5 ${readiness.is_ready ? 'bg-ok-wash border-ok' : 'bg-red-wash border-red'}`}>
         <TraceMark closed={closed} className={`shrink-0 w-auto overflow-visible mr-2 transition-[height] duration-500 ${readiness.is_ready ? 'h-28' : 'h-14'}`} />
         <div className="shrink-0">
-          <div className="text-[13px] text-ink-3">Score out of 100</div>
+          <div className="text-sm text-ink-3">Score out of 100</div>
           <div className="text-4xl font-bold text-ink">{readiness.total_score.toFixed(1)}</div>
         </div>
         <div className="flex-1 space-y-1.5">
-          <div className={`inline-flex items-center gap-1.5 text-[15px] font-bold ${readiness.is_ready ? 'text-ok' : 'text-red'}`}>
+          <div className={`inline-flex items-center gap-1.5 text-base font-bold ${readiness.is_ready ? 'text-ok' : 'text-red'}`}>
             {readiness.is_ready ? <CheckCircle2 className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
             {readiness.is_ready ? 'Ready to launch' : 'Not ready yet. Fix this first:'}
           </div>
           {readiness.is_ready ? (
             <p className="text-sm text-ink-2">Nothing stops the launch, and every requirement has been tested and passed.{notRun > 0 && ` ${notRun} of ${tests.length} test${tests.length === 1 ? ' has' : 's have'} no result recorded yet.`}</p>
           ) : (
-            <ul className="text-[15px] text-ink-2 space-y-0.5">
+            <ul className="text-base text-ink-2 space-y-0.5">
               {readiness.blocker_details.map((b) => <li key={b.id}>{b.message}</li>)}
             </ul>
           )}
-          {did.length > 0 && <p className="text-[15px] font-medium">{did.join('. ')}.</p>}
+          {did.length > 0 && <p className="text-base font-medium">{did.join('. ')}.</p>}
           {readiness.not_assessed.length > 0 && <p className="text-sm text-ink-3">Your plan says nothing that answers these, so the score leaves them out: {readiness.not_assessed.map(ask).join(' ')}</p>}
         </div>
         {!readiness.is_ready && (
@@ -133,8 +133,8 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
           {untested.length > 0 && (
             <div className="p-4 rounded-sm bg-sheet border border-warn space-y-3">
               <div>
-                <h3 className="text-[15px] font-bold text-ink">Requirements with no test</h3>
-                <p className="text-[13px] text-ink-3">A test is a small try-out: how things start, what you do, and what you should see. TRACE can write a first version from what the requirement promises. If it promises nothing you can check, fix that on the Home page first.</p>
+                <h3 className="text-base font-bold text-ink">Requirements with no test</h3>
+                <p className="text-sm text-ink-3">A test is a small try-out: how things start, what you do, and what you should see. TRACE can write a first version from what the requirement promises. If it promises nothing you can check, fix that on the Home page first.</p>
               </div>
               {untested.map((r) => {
                 const canDraft = (r.acceptance_criteria || []).some((c) => !isPlaceholderCriterion(c));
@@ -154,8 +154,8 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
 
           <div className="p-4 rounded-sm bg-sheet border border-rule space-y-3">
             <div>
-              <h3 className="text-[15px] font-bold text-ink flex items-center gap-1.5"><FlaskConical className="w-4 h-4 text-ink" />Your tests</h3>
-              <p className="text-[13px] text-ink-3">TRACE cannot run a test for you. Try it with your team, then press what happened. The plan is ready only when every requirement has a test that passed.</p>
+              <h3 className="text-base font-bold text-ink flex items-center gap-1.5"><FlaskConical className="w-4 h-4 text-ink" />Your tests</h3>
+              <p className="text-sm text-ink-3">TRACE cannot run a test for you. Try it with your team, then press what happened. The plan is ready only when every requirement has a test that passed.</p>
             </div>
             {tests.map((t) => (
               <div key={t.id} className="p-3 rounded-sm bg-sheet border border-rule text-sm space-y-2">
@@ -164,7 +164,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
                   <div className="flex items-center gap-1">
                     {(['PASSED', 'FAILED', 'PENDING'] as const).map((s) => (
                       <button key={s} onClick={() => onUpdateTestStatus(t.id, s)}
-                        className={`px-2 py-0.5 rounded-sm border text-[13px] cursor-pointer ${(t.test_status || 'PENDING') === s
+                        className={`px-2 py-0.5 rounded-sm border text-sm cursor-pointer ${(t.test_status || 'PENDING') === s
                           ? s === 'PASSED' ? 'bg-ok text-sheet border-ok' : s === 'FAILED' ? 'bg-red text-sheet border-red' : 'bg-ink text-sheet border-ink'
                           : 'border-rule text-ink-3 hover:text-ink'}`}>
                         {s === 'PASSED' ? <Check className="w-3 h-3 inline" /> : s === 'FAILED' ? <X className="w-3 h-3 inline" /> : null} {s === 'PENDING' ? 'Not run' : s === 'PASSED' ? 'Passed' : 'Failed'}
@@ -172,7 +172,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
                     ))}
                   </div>
                 </div>
-                <div className="grid sm:grid-cols-3 gap-2 text-[13px]">
+                <div className="grid sm:grid-cols-3 gap-2 text-sm">
                   <div><span className="text-ink-3 block">How it starts</span><span className="text-ink-2">{t.given}</span></div>
                   <div><span className="text-ink-3 block">What you do</span><span className="text-ink-2">{t.when}</span></div>
                   <div><span className="text-ink-3 block">What you should see</span><span className="text-ink-2">{t.then}</span></div>
@@ -186,7 +186,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
       {tab === 'MEMO' && (
         <div className="p-4 rounded-sm bg-sheet border border-rule space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[13px] text-ink-3">A short version to send to a boss or a client. It changes whenever the plan does.</p>
+            <p className="text-sm text-ink-3">A short version to send to a boss or a client. It changes whenever the plan does.</p>
             <button onClick={() => { downloadFile(fileName(projectTitle, 'txt'), memo, 'text/plain'); track('memo_taken', 'downloaded'); }} className="ml-auto shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-sheet border border-rule text-ink text-sm cursor-pointer"><Download className="w-3.5 h-3.5" />Download</button>
             <button onClick={() => { navigator.clipboard.writeText(memo).then(() => { toast.success('Memo copied'); track('memo_taken', 'copied'); }, () => toast.error('Your browser blocked copying. Use Download instead.')); }} className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-sheet border border-rule text-ink text-sm cursor-pointer"><Copy className="w-3.5 h-3.5" />Copy</button>
           </div>
@@ -196,7 +196,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
 
       {tab === 'HISTORY' && (
         <div className="p-4 rounded-sm bg-sheet border border-rule space-y-2">
-          <p className="text-[13px] text-ink-3 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Every change you made, with the score it gave. Press the arrow to go back to that version. After a reload, the latest {MAX_HISTORY} are kept, always including the plan as you first loaded it.</p>
+          <p className="text-sm text-ink-3 flex items-center gap-1.5"><History className="w-3.5 h-3.5" />Every change you made, with the score it gave. Press the arrow to go back to that version. After a reload, the latest {MAX_HISTORY} are kept, always including the plan as you first loaded it.</p>
           {history.map((h, i) => {
             const prev = history[i + 1];
             const delta = prev ? Math.round((h.score - prev.score) * 10) / 10 : 0;
@@ -204,7 +204,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
               <div key={h.id} className="p-3 rounded-sm bg-sheet border border-rule flex items-center justify-between gap-3 text-sm">
                 <div>
                   <div className="text-ink">{h.title}</div>
-                  <div className="text-[13px] text-ink-3">{h.timestamp}, {h.nodesCount} items</div>
+                  <div className="text-sm text-ink-3">{h.timestamp}, {h.nodesCount} items</div>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="text-ink">{h.score.toFixed(1)}</span>

@@ -40,7 +40,7 @@ export const GraphView: React.FC<Props> = ({ nodes, edges, selectedId, onSelectN
     <div ref={box} className="bg-sheet border border-rule overflow-x-auto">
       <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} className="block mx-auto my-4" style={{ minWidth: width }} role="group" aria-label="Map of the plan">
         <defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 Z" fill="var(--color-red)" /></marker></defs>
-        {headings.map((h) => <text key={h.title} x={h.x} y={22} className="fill-ink-2 text-[15px] font-semibold">{h.title}</text>)}
+        {headings.map((h) => <text key={h.title} x={h.x} y={22} className="fill-ink-2 text-base font-semibold">{h.title}</text>)}
 
         {[...lines].sort((a, b) => Number(a.hot) - Number(b.hot)).map((l) => (
           <path key={`${l.from} ${l.to} ${l.e.relation}`} className="link" d={l.d} fill="none" stroke={`var(--color-${l.hot ? 'red' : on(l) ? 'ink' : 'rule-strong'})`} strokeWidth={l.hot || on(l) ? 2 : 1.25}
@@ -58,8 +58,8 @@ export const GraphView: React.FC<Props> = ({ nodes, edges, selectedId, onSelectN
               onClick={() => onSelectNode(n)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelectNode(n); } }}>
               <rect width={W} height={H} rx={2} fill={failed ? 'var(--color-red)' : reached ? 'var(--color-red-wash)' : 'var(--color-sheet)'}
                 stroke={reached ? 'var(--color-red)' : selectedId === n.id ? 'var(--color-ink)' : 'var(--color-rule-strong)'} strokeWidth={selectedId === n.id || reached ? 2 : 1} />
-              <text x={11} y={18} className={`text-[12px] ${failed ? 'fill-sheet' : 'fill-ink-3'}`}>{KIND[n.node_type].name}{vague.has(n.id) ? ', not clear yet' : ''}</text>
-              {threeLines(n.title).map((t, i) => <text key={i} x={11} y={36 + i * 16} className={`text-[14px] font-semibold ${failed ? 'fill-sheet' : 'fill-ink'}`}>{t}</text>)}
+              <text x={11} y={18} className={`text-sm ${failed ? 'fill-sheet' : 'fill-ink-3'}`}>{KIND[n.node_type].name}{vague.has(n.id) ? ', not clear yet' : ''}</text>
+              {threeLines(n.title).map((t, i) => <text key={i} x={11} y={36 + i * 16} className={`text-sm font-semibold ${failed ? 'fill-sheet' : 'fill-ink'}`}>{t}</text>)}
               <title>{n.title}</title>
             </g>
           );
@@ -71,7 +71,7 @@ export const GraphView: React.FC<Props> = ({ nodes, edges, selectedId, onSelectN
           return (
             <g key={i} pointerEvents="none">
               <rect x={x - w / 2} y={y - 10} width={w} height={20} rx={2} fill="var(--color-ink)" />
-              <text x={x} y={y + 4} textAnchor="middle" className="fill-sheet text-[12px] font-medium">{text}</text>
+              <text x={x} y={y + 4} textAnchor="middle" className="fill-sheet text-sm font-medium">{text}</text>
             </g>
           );
         })}

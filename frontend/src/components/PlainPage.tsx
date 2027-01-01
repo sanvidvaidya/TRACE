@@ -21,18 +21,18 @@ type Sample = keyof typeof SAMPLES;
 const Heading: React.FC<{ id?: string; lang: string; which: 0 | 1 | 3; big?: boolean }> = ({ id, lang, which, big }) => (
   <h2 id={id} className={big ? 'text-3xl sm:text-4xl font-bold' : 'text-2xl font-bold'}>
     <span lang={lang} dir="auto" className="block">{LANGUAGES[lang].say[which]}</span>
-    {!lang.startsWith('en') && <span className="block text-[15px] font-medium text-ink-3">{LANGUAGES.en.say[which]}</span>}
+    {!lang.startsWith('en') && <span className="block text-base font-medium text-ink-3">{LANGUAGES.en.say[which]}</span>}
   </h2>
 );
 
 const Line: React.FC<{ p: Point; lines: string[]; lang: string }> = ({ p, lines, lang }) => {
   const [done, setDone] = useState(false);
-  const text = <span lang={lang} dir="auto" className={`block flex-1 min-w-0 font-copy text-xl sm:text-2xl leading-snug break-words ${done ? 'line-through text-ink-3' : ''}`}>{p.plain}</span>;
+  const text = <span lang={lang} dir="auto" className={`block flex-1 min-w-0 font-copy text-lg sm:text-2xl leading-snug break-words ${done ? 'line-through text-ink-3' : ''}`}>{p.plain}</span>;
   return (
     <li className={`bg-sheet border-2 p-4 sm:p-5 ${p.warn.length ? 'border-warn' : 'border-rule'}`}>
       {p.kind === 'do' ? <label dir={LANGUAGES[lang].rtl && "rtl"} className="flex items-start gap-3 cursor-pointer"><input type="checkbox" checked={done} onChange={(e) => setDone(e.target.checked)} className="mt-1.5 w-5 h-5 shrink-0 accent-ink" />{text}</label> : text}
-      {p.warn.map((w) => <p key={w} className="mt-3 px-3 py-2 bg-marker/40 text-[15px]"><strong lang={lang} dir="auto">{LANGUAGES[lang].say[2]}.</strong> {w}</p>)}
-      <details className="mt-2 text-[15px]" open={p.warn.length > 0}>
+      {p.warn.map((w) => <p key={w} className="mt-3 px-3 py-2 bg-marker/40 text-base"><strong lang={lang} dir="auto">{LANGUAGES[lang].say[2]}.</strong> {w}</p>)}
+      <details className="mt-2 text-base" open={p.warn.length > 0}>
         <summary className="cursor-pointer text-ink-3">Original words</summary>
         <blockquote className="mt-1.5 pl-3 border-l-2 border-line text-ink-2 break-words">{p.lines.map((i) => lines[i]).join(' ')}</blockquote>
       </details>
@@ -86,7 +86,7 @@ const Dates: React.FC<{ lines: string[] }> = ({ lines }) => {
       <h2 id="dates" className="text-2xl font-bold">Dates to remember</h2>
       <ul className="mt-3 border-t border-rule">{dates.map((d, i) => (
         <li key={i} className="py-3 border-b border-rule flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-1 basis-64"><p className="font-semibold">{longDate(d.day)}{d.time && `, ${d.time}`}</p><p className="text-[15px] text-ink-2 break-words">{lines[d.line]}</p>{d.odd && <p className="mt-2 px-3 py-2 bg-marker/40 text-[15px]">{d.odd}</p>}</div>
+          <div className="min-w-0 flex-1 basis-64"><p className="font-semibold">{longDate(d.day)}{d.time && `, ${d.time}`}</p><p className="text-base text-ink-2 break-words">{lines[d.line]}</p>{d.odd && <p className="mt-2 px-3 py-2 bg-marker/40 text-base">{d.odd}</p>}</div>
           <button onClick={() => save(d, lines[d.line])} className={`${QUIET} inline-flex items-center gap-1.5`}><CalendarPlus className="w-4 h-4" />Add to calendar</button>
         </li>
       ))}</ul>
@@ -103,12 +103,12 @@ const SayBack: React.FC<{ points: Point[]; lang: string }> = ({ points, lang }) 
     <section aria-labelledby="back" className="max-w-3xl">
       <h2 id="back" className="text-2xl font-bold">Did you get it right?</h2>
       <form className="mt-2 space-y-3" onSubmit={(e) => { e.preventDefault(); setChecked(mine.trim()); }}>
-        <label htmlFor="mine" className="block text-[17px] text-ink-2">Without looking up, write what you have to do, and when. This stays on your device.</label>
-        <textarea id="mine" rows={3} lang={lang} dir="auto" value={mine} onChange={(e) => { setMine(e.target.value); setChecked(''); }} className="w-full p-4 bg-sheet border border-rule focus:border-ink outline-none font-copy text-xl leading-relaxed resize-y" />
+        <label htmlFor="mine" className="block text-lg text-ink-2">Without looking up, write what you have to do, and when. This stays on your device.</label>
+        <textarea id="mine" rows={3} lang={lang} dir="auto" value={mine} onChange={(e) => { setMine(e.target.value); setChecked(''); }} className="w-full p-4 bg-sheet border border-rule focus:border-ink outline-none font-copy text-lg leading-relaxed resize-y" />
         <button type="submit" disabled={!mine.trim()} className={QUIET}>Compare it with the letter</button>
       </form>
-      <div role="status">{checked && (left.length ? <><p className="mt-4 font-semibold">Look at {left.length === 1 ? 'this line' : 'these lines'} again:</p><ul className="mt-2 space-y-2">{left.map(({ p, lost }, i) => <li key={i} className="bg-sheet border-2 border-warn p-4"><p lang={lang} dir="auto" className="font-copy text-xl break-words">{p.plain}</p><p className="text-[15px] text-ink-2 mt-1">You did not mention: {lost.join(', ')}.</p></li>)}</ul></>
-        : <p className="mt-4 text-[17px]">You mentioned every number{ENGLISH.test(points.map((p) => p.plain).join(' ')) && ', day and "not"'}. TRACE cannot judge the meaning, so read the lines once more.</p>)}</div>
+      <div role="status">{checked && (left.length ? <><p className="mt-4 font-semibold">Look at {left.length === 1 ? 'this line' : 'these lines'} again:</p><ul className="mt-2 space-y-2">{left.map(({ p, lost }, i) => <li key={i} className="bg-sheet border-2 border-warn p-4"><p lang={lang} dir="auto" className="font-copy text-lg break-words">{p.plain}</p><p className="text-base text-ink-2 mt-1">You did not mention: {lost.join(', ')}.</p></li>)}</ul></>
+        : <p className="mt-4 text-lg">You mentioned every number{ENGLISH.test(points.map((p) => p.plain).join(' ')) && ', day and "not"'}. TRACE cannot judge the meaning, so read the lines once more.</p>)}</div>
     </section>
   );
 };
@@ -119,7 +119,7 @@ const Medicine: React.FC<{ text: string }> = ({ text }) => {
   return isMedicine(text) ? (
     <section aria-labelledby="medicine" className="max-w-3xl p-4 sm:p-5 border-2 border-warn bg-sheet">
       <h2 id="medicine" className="text-2xl font-bold">This is about medicine</h2>
-      <p className="text-[17px] mt-1">Check the name, the dose and how often with your pharmacist or doctor before you take it. TRACE does not know if a dose is right.</p>
+      <p className="text-lg mt-1">Check the name, the dose and how often with your pharmacist or doctor before you take it. TRACE does not know if a dose is right.</p>
       {codes.length > 0 && <><p className="mt-4 font-semibold">What the short codes usually mean</p><dl className="mt-1 border-t border-rule">{codes.map((c) => <div key={c.code} className="py-2 border-b border-rule flex gap-6"><dt className="font-semibold w-20 shrink-0">{c.code}</dt><dd className="m-0 text-ink-2">{c.means}</dd></div>)}</dl></>}
     </section>
   ) : null;
@@ -135,7 +135,7 @@ const Deal: React.FC<{ plain: Plain; lines: string[]; lang: string }> = ({ plain
   return (
     <section aria-labelledby="deal" className="max-w-3xl">
       <h2 id="deal" className="text-3xl sm:text-4xl font-bold">What you pay, and who promises what</h2>
-      <p className="text-[17px] text-ink-2 mt-2">TRACE takes you for the one who pays, rents or works. It sorts by fixed rules, in English only, and can miss a promise. Read the whole paper before you sign or pay.</p>
+      <p className="text-lg text-ink-2 mt-2">TRACE takes you for the one who pays, rents or works. It sorts by fixed rules, in English only, and can miss a promise. Read the whole paper before you sign or pay.</p>
       {DEAL.map(([kind, title]) => {
         const here = deal.filter((d) => d.kind === kind);
         return here.length > 0 && (
@@ -146,8 +146,8 @@ const Deal: React.FC<{ plain: Plain; lines: string[]; lang: string }> = ({ plain
               return (
                 <li key={d.line} className="py-3 border-t border-rule first:border-0">
                   {d.amounts.length > 0 && <p className="text-2xl font-bold break-words">{d.amounts.join(', ')}</p>}
-                  {simple && <p lang={lang} dir="auto" className="font-copy text-xl leading-snug break-words">{simple}</p>}
-                  <p className={simple ? 'text-[15px] text-ink-3 mt-1 break-words' : 'text-[17px] break-words'}>{lines[d.line]}</p>
+                  {simple && <p lang={lang} dir="auto" className="font-copy text-lg leading-snug break-words">{simple}</p>}
+                  <p className={simple ? 'text-base text-ink-3 mt-1 break-words' : 'text-lg break-words'}>{lines[d.line]}</p>
                 </li>
               );
             })}</ul>
@@ -246,18 +246,18 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
     return (
       <div ref={top} className={frame}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[15px] text-ink-2">{sample ? `${SAMPLES[sample].name}. ` : ''}{lines.length} sentence{lines.length === 1 ? '' : 's'} in, {plain.points.length} simple line{plain.points.length === 1 ? '' : 's'} out.</p>
+          <p className="text-base text-ink-2">{sample ? `${SAMPLES[sample].name}. ` : ''}{lines.length} sentence{lines.length === 1 ? '' : 's'} in, {plain.points.length} simple line{plain.points.length === 1 ? '' : 's'} out.</p>
           <button onClick={() => { run.current++; setBusy(false); setResult(null); }} className={sample ? MAIN : QUIET}>{sample ? 'Use your own' : 'Change the text'}</button>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Language">
           {!sample && <Pick value={result.lang} disabled={busy} onChange={(l) => { setLang(l); read(l); }} />}
           {sample && Object.keys(SAMPLES[sample].plain).map((l) => (
-            <button key={l} lang={l} aria-pressed={l === result.lang} onClick={() => openSample(sample, l)} className={`px-3.5 py-2 rounded-sm border text-[15px] font-medium cursor-pointer disabled:opacity-40 ${l === result.lang ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{LANGUAGES[l].own}</button>
+            <button key={l} lang={l} aria-pressed={l === result.lang} onClick={() => openSample(sample, l)} className={`px-3.5 py-2 rounded-sm border text-base font-medium cursor-pointer disabled:opacity-40 ${l === result.lang ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{LANGUAGES[l].own}</button>
           ))}
-          {busy && <span role="status" className="self-center text-[15px] text-ink-2">Reading…</span>}
+          {busy && <span role="status" className="self-center text-base text-ink-2">Reading…</span>}
         </div>
-        {problem && <p role="alert" className="text-[15px] text-red">{problem}</p>}
-        {LANGUAGES[result.lang].weak && <p className="px-3 py-2 bg-marker/40 text-[15px] max-w-3xl"><strong>The AI is weaker in {LANGUAGES[result.lang].name}.</strong> Ask someone who reads it to check before you rely on this.</p>}
+        {problem && <p role="alert" className="text-base text-red">{problem}</p>}
+        {LANGUAGES[result.lang].weak && <p className="px-3 py-2 bg-marker/40 text-base max-w-3xl"><strong>The AI is weaker in {LANGUAGES[result.lang].name}.</strong> Ask someone who reads it to check before you rely on this.</p>}
         <Medicine text={lines.join('\n')} />
         <Deal plain={plain} lines={lines} lang={result.lang} />
         <div key={result.lang} className="space-y-8">
@@ -269,7 +269,7 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
           ))}
           {plain.missed.length > 0 && <section aria-labelledby="missed" className="max-w-3xl p-4 sm:p-5 bg-red-wash border-2 border-red">
             <Heading id="missed" lang={result.lang} which={3} />
-            <p className="text-[15px] mt-1">No simple line covers these. Read them yourself.</p>
+            <p className="text-base mt-1">No simple line covers these. Read them yourself.</p>
             <ul className="mt-3 space-y-2 list-disc pl-5">{plain.missed.map((i) => <li key={i} className="break-words">{lines[i]}</li>)}</ul>
           </section>}
           <Dates lines={lines} />
@@ -296,7 +296,7 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
     <div ref={top} className={frame}>
       <div className="max-w-2xl">
         <h1 className="text-3xl sm:text-4xl font-bold leading-tight">Hard to read? Get it in plain words, in your language.</h1>
-        <p className="text-[17px] leading-relaxed text-ink-2 mt-3">Take a photo or paste the words: a letter from the hospital, a bill, a rental contract, a school notice, your own notes. A bill or contract is also sorted into what you pay, what you promise, and how to get out. TRACE keeps the original beside every line, and tells you when a number or a sentence got lost.</p>
+        <p className="text-lg leading-relaxed text-ink-2 mt-3">Take a photo or paste the words: a letter from the hospital, a bill, a rental contract, a school notice, your own notes. A bill or contract is also sorted into what you pay, what you promise, and how to get out. TRACE keeps the original beside every line, and tells you when a number or a sentence got lost.</p>
         <div className="flex flex-wrap gap-2 mt-5">
           <button onClick={() => openSample('letter', 'en')} className={QUIET}>See a made-up letter</button>
           <button onClick={() => openSample('lease', 'en')} className={QUIET}>See a made-up rental contract</button>
@@ -309,15 +309,15 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
         </div>
         {photo && <figure className="m-0 space-y-2">
           <img src={photo} alt="Your photo" className="max-h-96 max-w-full border border-rule" />
-          <figcaption className="text-[15px]">{unread ? 'Next, press "Read the photo".' : <><strong>Compare the words below with your photo,</strong> above all the numbers and dates. TRACE cannot tell when a photo was misread.{/\[(?:unreadable|cut off)\]/.test(text) && ' Some words could not be read. Fill in the parts in [brackets].'}</>}</figcaption>
+          <figcaption className="text-base">{unread ? 'Next, press "Read the photo".' : <><strong>Compare the words below with your photo,</strong> above all the numbers and dates. TRACE cannot tell when a photo was misread.{/\[(?:unreadable|cut off)\]/.test(text) && ' Some words could not be read. Fill in the parts in [brackets].'}</>}</figcaption>
         </figure>}
         <label htmlFor="any" className="block text-lg font-semibold">{photo ? 'The words' : 'Or paste the words'}</label>
-        <textarea id="any" rows={8} value={text} onChange={(e) => { setText(e.target.value); setProblem(''); }} placeholder="Kindly refrain from eating for 6 hours prior to your appointment." className="w-full p-4 bg-well border border-rule focus:border-ink outline-none font-copy text-[17px] leading-relaxed placeholder:text-ink-3 resize-y" />
+        <textarea id="any" rows={8} value={text} onChange={(e) => { setText(e.target.value); setProblem(''); }} placeholder="Kindly refrain from eating for 6 hours prior to your appointment." className="w-full p-4 bg-well border border-rule focus:border-ink outline-none font-copy text-lg leading-relaxed placeholder:text-ink-3 resize-y" />
         <Pick value={lang} onChange={setLang} />
         <div className="space-y-3 border-t border-rule pt-5">
-          <p className="text-[15px] text-ink-2 leading-relaxed">Reading it sends your photo or words to Cloudflare's AI service. TRACE does not store them. To share the AI out fairly, TRACE keeps a scrambled form of your internet address until midnight UTC. Take out names and account numbers you do not want to send.</p>
-          <label className="flex items-start gap-2.5 text-[15px] cursor-pointer"><input type="checkbox" className="mt-1 w-4 h-4 accent-ink" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />I am allowed to share this letter or text this way</label>
-          {problem && <p role="alert" className="text-[15px] text-red">{problem}</p>}
+          <p className="text-base text-ink-2 leading-relaxed">Reading it sends your photo or words to Cloudflare's AI service. TRACE does not store them. To share the AI out fairly, TRACE keeps a scrambled form of your internet address until midnight UTC. Take out names and account numbers you do not want to send.</p>
+          <label className="flex items-start gap-2.5 text-base cursor-pointer"><input type="checkbox" className="mt-1 w-4 h-4 accent-ink" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />I am allowed to share this letter or text this way</label>
+          {problem && <p role="alert" className="text-base text-red">{problem}</p>}
           <button type="submit" disabled={busy || !agreed || !(unread || text.trim())} className={MAIN}>{busy ? 'Reading…' : unread ? 'Read the photo' : 'Make it plain'}</button>
         </div>
       </form>

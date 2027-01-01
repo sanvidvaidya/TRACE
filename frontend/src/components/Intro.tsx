@@ -42,7 +42,7 @@ export const Intro: React.FC<{ ready: boolean }> = ({ ready }) => {
     // Laid out like the header, so the logo lands exactly on the real one.
     <div className="intro fixed inset-0 z-[100] px-4 sm:px-6 lg:px-8" aria-hidden="true">
       <div className="h-14 flex items-center">
-        <div ref={logo} className="intro-logo inline-flex items-center gap-2 font-bold text-xl tracking-[-0.01em]">
+        <div ref={logo} className="intro-logo inline-flex items-center gap-2 font-bold text-lg tracking-[-0.01em]">
           <TraceMark closed={ready} className="h-6 w-auto overflow-visible" />
           <span className="intro-word">{[...'TRACE'].map((c, i) => <span key={i} style={{ '--i': i } as React.CSSProperties}>{c}</span>)}</span>
         </div>

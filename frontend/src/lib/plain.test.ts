@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { areLines, checkPlain, cleanPlain, MAX_CHARS, namesFor, sentences, warnings } from './plain';
-import { countsIn, LANGUAGES } from './languages';
+import { countsIn, LANGUAGE_COUNT, LANGUAGES } from './languages';
 import { DAYS, MONTHS } from './clashes';
 import { NAMES } from './names';
 import { SAMPLE_LETTER, SAMPLE_PLAIN } from './samplePlain';
@@ -81,6 +81,8 @@ describe('what got lost', () => {
       l.counts.forEach((ways, i) => expect([lang, countsIn(ways.split('|')[0], lang)]).toEqual([lang, expect.arrayContaining([String(i + 2)])]));
     }
   });
+  it('counts regional versions of a language once', () => expect(LANGUAGE_COUNT).toBe(63));
+
   it('does not take English words for numbers in other languages', () => {
     // "due" is two in Italian and "on" is ten in Turkish.
     expect(checkPlain('The payment is due on Monday.', 'Pay in 2 days and 10 hours, on Monday.', 'en').added).toEqual(['2', '10']);

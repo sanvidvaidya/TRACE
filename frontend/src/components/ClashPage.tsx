@@ -39,7 +39,7 @@ const Card: React.FC<{ who: string; role: string; verb?: string; children: React
         <span className="block mt-2 font-copy text-lg leading-snug break-words">{children}</span>
         {note && <span className="block text-sm text-ink-3 mt-1">{note}</span>}
       </summary>
-      <p className="px-3 pb-3 text-[15px] text-ink-2 break-words">{r.from}{r.to && ` to ${r.to}`}: "{r.quote}"<span className="block text-sm text-ink-3">{r.source}</span></p>
+      <p className="px-3 pb-3 text-base text-ink-2 break-words">{r.from}{r.to && ` to ${r.to}`}: "{r.quote}"<span className="block text-sm text-ink-3">{r.source}</span></p>
     </details>
   );
 };
@@ -174,21 +174,21 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
     return (
       <div ref={top} className={frame}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[15px] text-ink-2">
+          <p className="text-base text-ink-2">
             {found.sample && 'This team is made up. '}{requests.length} request{requests.length === 1 ? '' : 's'} from {found.talks.length} conversation{found.talks.length === 1 ? '' : 's'}. {clashes.length ? open ? `${open} of ${clashes.length} clash${clashes.length === 1 ? '' : 'es'} left to settle.` : 'Every clash is settled.' : ''}
           </p>
           <button onClick={() => { run.current++; setFound(null); }} className={found.sample ? MAIN : QUIET}>{found.sample ? 'Use your own' : 'Change the conversations'}</button>
         </div>
-        {found.cut && <p role="status" className="p-3 bg-marker/30 border border-warn text-warn text-[15px]">The AI ran out of room, so some requests are missing. Read fewer conversations at a time.</p>}
+        {found.cut && <p role="status" className="p-3 bg-marker/30 border border-warn text-warn text-base">The AI ran out of room, so some requests are missing. Read fewer conversations at a time.</p>}
 
         {!clash && <section className="bg-sheet border border-rule p-5 sm:p-8">
           <h1 className="text-3xl font-bold">{requests.length ? 'No clashes found' : 'No requests found'}</h1>
-          <p className="text-[17px] text-ink-2 mt-2">{requests.length ? 'No two people want different things from one person on the same day. Check the list below: a missing name or day can hide a clash.' : 'TRACE looks for lines where somebody asks a person to do something. That it found none is not proof there were none.'}</p>
+          <p className="text-lg text-ink-2 mt-2">{requests.length ? 'No two people want different things from one person on the same day. Check the list below: a missing name or day can hide a clash.' : 'TRACE looks for lines where somebody asks a person to do something. That it found none is not proof there were none.'}</p>
         </section>}
 
         {clash && says && <section aria-label="This clash">
-          <p className="text-[15px] text-ink-3">Clash {index + 1} of {clashes.length}</p>
-          <h1 ref={title} tabIndex={-1} className="font-copy text-[27px] sm:text-[38px] font-normal leading-tight mt-1 mb-5 outline-none break-words">
+          <p className="text-base text-ink-3">Clash {index + 1} of {clashes.length}</p>
+          <h1 ref={title} tabIndex={-1} className="font-copy text-2xl sm:text-4xl font-normal leading-tight mt-1 mb-5 outline-none break-words">
             {!answer ? says.title : clash.kind === 'day' ? `${byId(requests, Number(answer)).what} comes first` : clash.kind === 'versions' ? 'Everyone has the same version' : `"${clash.word}" now means something`}
           </h1>
 
@@ -209,8 +209,8 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
           <p className="text-sm text-ink-3 mt-2">Press a card to see the exact words.</p>
 
           <div className="mt-6" aria-live="polite">
-            <h2 className="text-xl font-bold">{answer ? 'Settled' : says.question}</h2>
-            <p className="text-[15px] text-ink-2 mt-0.5">
+            <h2 className="text-lg font-bold">{answer ? 'Settled' : says.question}</h2>
+            <p className="text-base text-ink-2 mt-0.5">
               {!answer ? `This is not for ${clash.kind === 'day' ? clash.who : 'the team'} to guess. Ask ${and(askers(clash, requests))}${askers(clash, requests).length > 1 ? ' together' : ''}, then press the answer.`
                 : clash.kind === 'day' ? 'Dashed cards are days TRACE suggests. They are not agreed until the people who asked say so.' : 'The list below now says this.'}
             </p>
@@ -223,7 +223,7 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
               </form>}
               {answer && next >= 0 && <button onClick={() => go(next)} className={MAIN}>Next clash</button>}
               {answer && !after.some((r) => clash.ids.includes(r.id) && inPlan(r)) && <button onClick={undo} className={QUIET}>Undo</button>}
-              {!answer && clashes.length > 1 && <button onClick={() => go((index + 1) % clashes.length)} className="px-2 py-2 text-[15px] underline underline-offset-2 cursor-pointer">Skip for now</button>}
+              {!answer && clashes.length > 1 && <button onClick={() => go((index + 1) % clashes.length)} className="px-2 py-2 text-base underline underline-offset-2 cursor-pointer">Skip for now</button>}
             </div>
           </div>
 
@@ -235,7 +235,7 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
 
         {after.length > 0 && <section aria-labelledby="lists" className="pt-2">
           <h2 id="lists" className="text-2xl font-bold">Who does what, by when</h2>
-          <p className="text-[15px] text-ink-2 mt-1">{found.sample ? 'Change a name or a day' : 'An AI found these. Fix a name or a day if it got one wrong'}, and the clashes update.</p>
+          <p className="text-base text-ink-2 mt-1">{found.sample ? 'Change a name or a day' : 'An AI found these. Fix a name or a day if it got one wrong'}, and the clashes update.</p>
           <div className="mt-4 grid md:grid-cols-2 gap-4 items-start">
             {everyone.map((name) => (
               <div key={name} className="bg-sheet border border-rule p-4">
@@ -244,9 +244,9 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
                   {after.filter((r) => r.to === name).sort((a, b) => (a.day ?? '9').localeCompare(b.day ?? '9')).map((r) => (
                     <li key={r.id} className="py-3 border-t border-rule mt-3 first:mt-2">
                       <p className="font-semibold break-words">{r.what}</p>
-                      <p className="text-[15px] text-ink-2">{r.day ? `${r.suggested ? 'Suggested: ' : ''}${dayName(r.day)}` : r.when ? `"${r.when}" is not an exact day` : 'No day given'}, asked by {r.from}</p>
-                      {r.to && !unsettled.has(r.id) && <button className="block mt-1 text-[15px] underline underline-offset-4 decoration-line hover:decoration-ink cursor-pointer" onClick={() => copy(sayLink(location.origin + location.pathname, { text: `${r.what}${r.day ? `, by ${dayName(r.day)}${r.suggested ? ' (a suggestion)' : ''}` : ''}`, from: r.from, to: r.to }), 'Link copied', `Send it to ${r.to}. They say it back in their own words.`)}>Copy a link for {r.to} to say it back</button>}
-                      <details className="mt-1 text-[15px]">
+                      <p className="text-base text-ink-2">{r.day ? `${r.suggested ? 'Suggested: ' : ''}${dayName(r.day)}` : r.when ? `"${r.when}" is not an exact day` : 'No day given'}, asked by {r.from}</p>
+                      {r.to && !unsettled.has(r.id) && <button className="block mt-1 text-base underline underline-offset-4 decoration-line hover:decoration-ink cursor-pointer" onClick={() => copy(sayLink(location.origin + location.pathname, { text: `${r.what}${r.day ? `, by ${dayName(r.day)}${r.suggested ? ' (a suggestion)' : ''}` : ''}`, from: r.from, to: r.to }), 'Link copied', `Send it to ${r.to}. They say it back in their own words.`)}>Copy a link for {r.to} to say it back</button>}
+                      <details className="mt-1 text-base">
                         <summary className="cursor-pointer text-ink-3">Exact words, and fixes</summary>
                         <p className="mt-2 text-ink-2 break-words">"{r.quote}" <span className="text-ink-3">{r.source}</span></p>
                         {inPlan(r) ? <button onClick={onOpenPlan} className="mt-2 underline underline-offset-4 decoration-line hover:decoration-ink cursor-pointer">This is in the plan. Change it there.</button> : <div className="flex flex-wrap gap-2 mt-2 items-end">
@@ -263,7 +263,7 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
           </div>
           <div className="flex flex-wrap items-center gap-2 mt-5">
             {waiting.length ? <button onClick={() => onAdd(waiting.map(asDecision))} disabled={open > 0} className={MAIN}>Put {waiting.length === 1 ? 'it' : `all ${waiting.length}`} in the plan</button> : <button onClick={onOpenPlan} className={MAIN}>See them in the plan</button>}
-            {waiting.length > 0 && open > 0 && <span className="text-[15px] text-ink-3">Settle the clashes first.</span>}
+            {waiting.length > 0 && open > 0 && <span className="text-base text-ink-3">Settle the clashes first.</span>}
           </div>
         </section>}
 
@@ -278,7 +278,7 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
     <div ref={top} className={frame}>
       <div className="max-w-2xl">
         <h1 className="text-3xl sm:text-4xl font-bold leading-tight">Everybody wants it by Tuesday. Who goes first?</h1>
-        <p className="text-[17px] leading-relaxed text-ink-2 mt-3">Give TRACE the meetings and chats where people asked for things. It shows where the requests collide, and writes the question to send back.</p>
+        <p className="text-lg leading-relaxed text-ink-2 mt-3">Give TRACE the meetings and chats where people asked for things. It shows where the requests collide, and writes the question to send back.</p>
         <button onClick={openSample} className={`${QUIET} mt-5`}>See a made-up week</button>
       </div>
       <form onSubmit={read} className="bg-sheet border border-ink p-5 sm:p-8 space-y-6">
@@ -290,7 +290,7 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
               <label className="flex-[1_1_9rem] text-sm text-ink-3">Day it happened<input type="date" className={`${FIELD} text-ink`} value={d.said} onChange={(e) => change(d.id, { said: e.target.value })} /></label>
             </div>
             <textarea rows={4} value={d.text} onChange={(e) => change(d.id, { text: e.target.value })} aria-label={`What was said in ${d.label}`} placeholder={d.id === 1 ? 'Anita: Sam, I need the demo working by Tuesday.' : 'Ravi: Sam, can we make search smarter by Tuesday?'}
-              className="w-full p-3 bg-well border border-rule focus:border-ink outline-none font-copy text-[17px] leading-relaxed placeholder:text-ink-3 resize-y" />
+              className="w-full p-3 bg-well border border-rule focus:border-ink outline-none font-copy text-lg leading-relaxed placeholder:text-ink-3 resize-y" />
             <div className="flex flex-wrap gap-2">
               <label className={`${QUIET} inline-flex items-center gap-1.5 focus-within:outline-2 focus-within:outline-ink`}><FileText className="w-4 h-4" />Choose a file<input type="file" accept=".vtt,.srt,.txt,audio/*,video/*" className="sr-only" aria-label={`Choose a file for ${d.label}`} onChange={(e) => handleFile(d.id, e)} /></label>
               {drafts.length > 1 && <button type="button" onClick={() => { setProblem(''); setDrafts(drafts.filter((x) => x.id !== d.id)); }} className={QUIET}>Remove</button>}
@@ -299,9 +299,9 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
         ))}
         {drafts.length < MAX_TALKS && <button type="button" onClick={() => setDrafts([...drafts, draft(Math.max(...drafts.map((d) => d.id)) + 1)])} className={`${QUIET} inline-flex items-center gap-1.5`}><Plus className="w-4 h-4" />Add another</button>}
         <div className="space-y-3 border-t border-rule pt-5">
-          <p className="text-[15px] text-ink-2 leading-relaxed">Reading them sends the names and words above to Cloudflare's AI service. TRACE does not store them. To share the AI out fairly, TRACE keeps a scrambled form of your internet address until midnight UTC.</p>
-          <label className="flex items-start gap-2.5 text-[15px] cursor-pointer"><input type="checkbox" className="mt-1 w-4 h-4 accent-ink" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />The people in these conversations agreed to them being shared this way</label>
-          {problem && <p role="alert" className="text-[15px] text-red">{problem}</p>}
+          <p className="text-base text-ink-2 leading-relaxed">Reading them sends the names and words above to Cloudflare's AI service. TRACE does not store them. To share the AI out fairly, TRACE keeps a scrambled form of your internet address until midnight UTC.</p>
+          <label className="flex items-start gap-2.5 text-base cursor-pointer"><input type="checkbox" className="mt-1 w-4 h-4 accent-ink" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />The people in these conversations agreed to them being shared this way</label>
+          {problem && <p role="alert" className="text-base text-red">{problem}</p>}
           <button type="submit" disabled={busy || !agreed || !filled.length} className={MAIN}>{busy ? 'Reading…' : 'Find the clashes'}</button>
         </div>
       </form>

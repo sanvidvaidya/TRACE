@@ -200,7 +200,7 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
             <h1 className="text-3xl sm:text-4xl font-bold leading-tight">Who heard what</h1>
-            <p className="text-[17px] leading-relaxed text-ink-2 mt-2">
+            <p className="text-lg leading-relaxed text-ink-2 mt-2">
               {isSample && 'This meeting is made up. '}
               {decisions.length ? `${decisions.length} decision${decisions.length === 1 ? '' : 's'}, ${apart ? decisions.length === 1 ? 'and people left with different versions of it' : `and people left with different versions of ${apart === decisions.length ? 'every one' : apart}` : 'and nobody was found repeating a different version'}.` : 'No decisions to show.'}
             </p>
@@ -211,9 +211,9 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
           </div>
         </div>
 
-        {meeting.stoppedAt !== undefined && <p role="status" className="p-3 bg-marker/30 border border-warn text-warn text-[15px]">The AI ran out of room{meeting.stoppedAt > 0 ? ` around ${clock(turns[meeting.stoppedAt].at) || `line ${meeting.stoppedAt + 1}`}` : ''}, so anything decided after that is missing. Paste the rest of the meeting by itself to read it.</p>}
+        {meeting.stoppedAt !== undefined && <p role="status" className="p-3 bg-marker/30 border border-warn text-warn text-base">The AI ran out of room{meeting.stoppedAt > 0 ? ` around ${clock(turns[meeting.stoppedAt].at) || `line ${meeting.stoppedAt + 1}`}` : ''}, so anything decided after that is missing. Paste the rest of the meeting by itself to read it.</p>}
 
-        {!current && <div className="bg-sheet border border-rule p-5 sm:p-8 text-[17px] text-ink-2">The AI found no firm decisions in this meeting. That is not proof there were none.</div>}
+        {!current && <div className="bg-sheet border border-rule p-5 sm:p-8 text-lg text-ink-2">The AI found no firm decisions in this meeting. That is not proof there were none.</div>}
 
         {current && <>
           <div>
@@ -221,7 +221,7 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
             <ul className="mt-3 flex flex-wrap gap-2" aria-label="Decisions, disagreements first">
               {listed.map((d) => (
                 <li key={d.id} className="max-w-full">
-                  <button onClick={() => pick(d)} aria-pressed={d.id === current.id} className={`max-w-full text-left px-3 py-2 rounded-sm border text-[15px] cursor-pointer ${d.id === current.id ? 'border-ink bg-marker' : 'border-rule bg-sheet hover:border-ink'}`}>
+                  <button onClick={() => pick(d)} aria-pressed={d.id === current.id} className={`max-w-full text-left px-3 py-2 rounded-sm border text-base cursor-pointer ${d.id === current.id ? 'border-ink bg-marker' : 'border-rule bg-sheet hover:border-ink'}`}>
                     {clock(d.at) && <span className="text-ink-2 mr-1.5">{clock(d.at)}</span>}
                     {d.text.length > 60 ? `${d.text.slice(0, 57)}...` : d.text}
                     {inPlan(d) ? <span className="ml-1.5 text-ok font-semibold">In the plan</span> : disagrees(d) && <span className="ml-1.5 text-red font-semibold">Differs</span>}
@@ -233,16 +233,16 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
 
           <section aria-label="This decision" className="bg-sheet border border-rule px-4 sm:px-8 py-7">
             {editing === null ? (
-              <h2 className="font-copy text-center text-[23px] sm:text-[32px] font-normal leading-[1.45] max-w-3xl mx-auto"><span className="bg-marker px-2 box-decoration-clone">{current.text}</span></h2>
+              <h2 className="font-copy text-center text-2xl sm:text-3xl font-normal leading-[1.45] max-w-3xl mx-auto"><span className="bg-marker px-2 box-decoration-clone">{current.text}</span></h2>
             ) : (
               <form className="max-w-3xl mx-auto space-y-2" onSubmit={(e) => { e.preventDefault(); setWords({ ...words, [current.id]: editing.trim() }); setEditing(null); }}>
-                <label htmlFor="decision" className="font-semibold text-[15px]">What was decided, in your words</label>
-                <textarea id="decision" autoFocus rows={2} maxLength={300} value={editing} onChange={(e) => setEditing(e.target.value)} className="w-full p-3 bg-well border border-rule focus:border-ink outline-none font-copy text-xl" />
+                <label htmlFor="decision" className="font-semibold text-base">What was decided, in your words</label>
+                <textarea id="decision" autoFocus rows={2} maxLength={300} value={editing} onChange={(e) => setEditing(e.target.value)} className="w-full p-3 bg-well border border-rule focus:border-ink outline-none font-copy text-lg" />
                 <div className="flex gap-2"><button type="submit" disabled={!editing.trim()} className={MAIN}>Save</button><button type="button" onClick={() => setEditing(null)} className={QUIET}>Cancel</button></div>
               </form>
             )}
-            <p className="text-center text-[15px] text-ink-3 mt-3">{current.who} said "{current.quote}"{clock(current.at) && ` at ${clock(current.at)}`}</p>
-            <p className="text-center text-[15px] text-ink-2 mt-1" aria-live="polite">
+            <p className="text-center text-base text-ink-3 mt-3">{current.who} said "{current.quote}"{clock(current.at) && ` at ${clock(current.at)}`}</p>
+            <p className="text-center text-base text-ink-2 mt-1" aria-live="polite">
               {(['same', 'different', 'question', 'none'] as const).filter((k) => counts[k]).map((k) => `${counts[k]} ${KIND_SAYS[k]}`).join(', ')}
             </p>
 
@@ -253,7 +253,7 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
                 <p className="font-copy text-lg leading-snug">
                   {theirs?.quote ? <>{person}{roles.get(person) && `, ${roles.get(person)}`}: "{theirs.quote}"</> : theirs ? `You marked ${person} as understood.` : `TRACE found no answer from ${person}. It never counts silence as a yes.`}
                 </p>
-                {!settled && <label className="max-w-full inline-flex flex-wrap items-center justify-center gap-2 mt-3 text-[15px] text-ink-2">
+                {!settled && <label className="max-w-full inline-flex flex-wrap items-center justify-center gap-2 mt-3 text-base text-ink-2">
                   Not right? {person}
                   <select value={fixes[current.id]?.[person] ?? 'ai'} onChange={(e) => {
                     const { [person]: _, ...others } = fixes[current.id] ?? {};
@@ -264,7 +264,7 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
                     <option value="none">did not answer this</option>
                   </select>
                 </label>}
-              </> : <p className="text-[15px] text-ink-3">Press a person to see what they said.</p>}
+              </> : <p className="text-base text-ink-3">Press a person to see what they said.</p>}
             </div>
 
             <div className="flex flex-wrap justify-center gap-2 mt-4">
@@ -285,24 +285,24 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
 
           <div className="grid lg:grid-cols-2 gap-8">
             <section aria-labelledby="note">
-              <h2 id="note" className="text-xl font-bold">Note to send</h2>
+              <h2 id="note" className="text-lg font-bold">Note to send</h2>
               {note ? <>
-                <pre className="mt-3 p-4 bg-sheet border border-rule font-sans text-[15px] leading-relaxed whitespace-pre-wrap">{note}</pre>
+                <pre className="mt-3 p-4 bg-sheet border border-rule font-sans text-base leading-relaxed whitespace-pre-wrap">{note}</pre>
                 <button className={`${QUIET} mt-3`} onClick={() => copy(note, 'Note copied')}>Copy the note</button>
-              </> : <p className="mt-3 text-[15px] text-ink-2">Everyone showed they understood this one, so there is nothing to send.</p>}
+              </> : <p className="mt-3 text-base text-ink-2">Everyone showed they understood this one, so there is nothing to send.</p>}
               {current && <div className="mt-6">
                 <h3 className="text-lg font-semibold">Ask somebody to say it back</h3>
-                <p className="text-[15px] text-ink-2 mt-1">Copy their link. They read the decision, then write what they understood.</p>
+                <p className="text-base text-ink-2 mt-1">Copy their link. They read the decision, then write what they understood.</p>
                 <div className="flex flex-wrap gap-2 mt-3">{names.filter((n) => n !== current.who).map((n) => <button key={n} className={QUIET} onClick={() => copy(sayLink(location.origin + location.pathname, { text: current.text, from: current.who, to: n }), 'Link copied', `Send it to ${n}.`)}>{n}</button>)}</div>
               </div>}
             </section>
             <section aria-labelledby="tasks">
-              <h2 id="tasks" className="text-xl font-bold">Nobody took this on</h2>
+              <h2 id="tasks" className="text-lg font-bold">Nobody took this on</h2>
               {meeting.tasks.length ? <ul className="mt-3 border-t border-rule-strong">
                 {meeting.tasks.map((t, i) => (
-                  <li key={i} className="py-3 border-b border-rule"><span className="block font-semibold">{t.text}</span><span className="block text-[15px] text-ink-3">{t.who} said "{t.quote}"{clock(turns[t.line].at) && ` at ${clock(turns[t.line].at)}`}</span></li>
+                  <li key={i} className="py-3 border-b border-rule"><span className="block font-semibold">{t.text}</span><span className="block text-base text-ink-3">{t.who} said "{t.quote}"{clock(turns[t.line].at) && ` at ${clock(turns[t.line].at)}`}</span></li>
                 ))}
-              </ul> : <p className="mt-3 text-[15px] text-ink-2">No task was found without an owner.</p>}
+              </ul> : <p className="mt-3 text-base text-ink-2">No task was found without an owner.</p>}
             </section>
           </div>
         </>}
@@ -322,7 +322,7 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
     <div ref={top} className={title}>
       <div className="max-w-2xl">
         <h1 className="text-3xl sm:text-4xl font-bold leading-tight">Everyone left the call. Did they hear the same thing?</h1>
-        <p className="text-[17px] leading-relaxed text-ink-2 mt-3">Give TRACE the transcript of a meeting. It finds what was decided, shows who understood it differently, and puts the right version in your plan.</p>
+        <p className="text-lg leading-relaxed text-ink-2 mt-3">Give TRACE the transcript of a meeting. It finds what was decided, shows who understood it differently, and puts the right version in your plan.</p>
         <button onClick={() => open(SAMPLE_TRANSCRIPT)} className={`${QUIET} mt-5`}>See a made-up meeting</button>
       </div>
 
@@ -331,8 +331,8 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
           <label htmlFor="transcript" className="block text-lg font-semibold">Paste the transcript</label>
           <textarea id="transcript" rows={9} value={text} onChange={(e) => { setText(e.target.value); setProblem(''); }} aria-describedby="transcript-note"
             placeholder={'Priya: Alerts must go out within 24 hours.\nTom: So we build it in real-time, got it.\nDana: Within a day works for my team.'}
-            className="w-full p-4 bg-well border border-rule focus:border-ink outline-none font-copy text-[17px] leading-relaxed placeholder:text-ink-3 resize-y" />
-          {problem && <p role="alert" className="text-[15px] text-red">{problem}</p>}
+            className="w-full p-4 bg-well border border-rule focus:border-ink outline-none font-copy text-lg leading-relaxed placeholder:text-ink-3 resize-y" />
+          {problem && <p role="alert" className="text-base text-red">{problem}</p>}
           <p id="transcript-note" className="text-sm text-ink-3">Zoom's .vtt transcript, an .srt file, or plain text with a name before each line. Nothing is sent until you press "Read this meeting" on the next step.</p>
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={!text.trim()} className={MAIN}>Next: who was there</button>
@@ -350,11 +350,11 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
             <h2 className="text-2xl font-bold">Who was on the call?</h2>
             <div className="flex items-center gap-2" role="group" aria-label="People on the call, including you">
               <button type="button" onClick={() => setNumber(count - 1)} disabled={count <= 2} aria-label="One person fewer" className={`${QUIET} px-2.5!`}><Minus className="w-4 h-4" /></button>
-              <span aria-live="polite" className="min-w-24 text-center text-xl font-semibold">{people(count)}</span>
+              <span aria-live="polite" className="min-w-24 text-center text-lg font-semibold">{people(count)}</span>
               <button type="button" onClick={() => setNumber(count + 1)} disabled={count >= MAX_PEOPLE} aria-label="One person more" className={`${QUIET} px-2.5!`}><Plus className="w-4 h-4" /></button>
             </div>
           </div>
-          <p className={`border-l-[3px] pl-3 text-[15px] ${seats.problem ? 'border-red text-red' : 'border-ok text-ink-2'}`} aria-live="polite">
+          <p className={`border-l-[3px] pl-3 text-base ${seats.problem ? 'border-red text-red' : 'border-ok text-ink-2'}`} aria-live="polite">
             {seats.problem || (seats.people.length > seats.talking
               ? `TRACE heard ${people(seats.talking)}. The other ${seats.people.length - seats.talking} said nothing, so they will show as never answered.`
               : seats.people.length < count ? `TRACE counts ${people(seats.people.length)}, because one name is used twice.` : `TRACE heard ${people(seats.talking)} talking. If someone was there but said nothing, press +.`)}
@@ -371,10 +371,10 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
             ))}
           </div>
           {!isSample && <div className="space-y-3 pt-1">
-            <p className="text-[15px] text-ink-2 leading-relaxed">Reading it sends the names and words above to Cloudflare's AI service. TRACE does not store them. Roles stay in your browser. To share the AI out fairly, TRACE keeps a scrambled form of your internet address until midnight UTC.</p>
-            <label className="flex items-start gap-2.5 text-[15px] cursor-pointer"><input type="checkbox" className="mt-1 w-4 h-4 accent-ink" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />Everyone on this call agreed to it being written down and shared this way</label>
+            <p className="text-base text-ink-2 leading-relaxed">Reading it sends the names and words above to Cloudflare's AI service. TRACE does not store them. Roles stay in your browser. To share the AI out fairly, TRACE keeps a scrambled form of your internet address until midnight UTC.</p>
+            <label className="flex items-start gap-2.5 text-base cursor-pointer"><input type="checkbox" className="mt-1 w-4 h-4 accent-ink" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />Everyone on this call agreed to it being written down and shared this way</label>
           </div>}
-          {problem && <p role="alert" className="text-[15px] text-red">{problem}</p>}
+          {problem && <p role="alert" className="text-base text-red">{problem}</p>}
           <div className="flex flex-wrap items-center gap-2">
             <button type="submit" disabled={busy || !!seats.problem || (!isSample && !agreed)} className={MAIN}>{busy ? 'Reading…' : 'Read this meeting'}</button>
             <button type="button" onClick={startOver} className={QUIET}>Start over</button>
