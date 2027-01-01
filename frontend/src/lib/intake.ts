@@ -1,6 +1,7 @@
 import { FILES, MAX_SECONDS } from './media';
 import { looksLikeMeeting } from './meeting';
 import { detectKind } from './parsers';
+import { post } from './plain';
 
 export type Use = 'plain' | 'heard' | 'write' | 'plan';
 export type Kind = 'photo' | 'sound' | 'document' | 'text';
@@ -37,12 +38,7 @@ export function toWav(channels: Float32Array[], most: number): Blob {
   return new Blob([out.buffer as ArrayBuffer], { type: 'audio/wav' });
 }
 
-async function send(path: string, body: Blob, type: string): Promise<string> {
-  const res = await fetch(path, { method: 'POST', headers: { 'content-type': type }, body }).catch(() => { throw new Error('Could not reach the AI. Check your connection and try again.'); });
-  const answer = await res.json().catch(() => null);
-  if (!res.ok || !answer) throw new Error(answer?.error || 'The AI is not available right now.');
-  return answer.text;
-}
+const send = async (path: string, body: Blob, type: string): Promise<string> => (await post(path, body, type)).text;
 
 export const requestFile = (file: File) => {
   const ending = file.name.split('.').pop()!.toLowerCase();

@@ -170,10 +170,11 @@ export function cleanPlain(entries: unknown, lines: string[], lang: string): Pla
   return out;
 }
 
-export async function ask(path: string, send: unknown): Promise<any> {
+export const ask = (path: string, send: unknown) => post(path, JSON.stringify(send), 'application/json');
+export async function post(path: string, send: BodyInit, type: string): Promise<any> {
   let res: Response;
   try {
-    res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(send) });
+    res = await fetch(path, { method: 'POST', headers: { 'content-type': type }, body: send });
   } catch {
     throw new Error('Could not reach the AI. Check your connection and try again.');
   }
