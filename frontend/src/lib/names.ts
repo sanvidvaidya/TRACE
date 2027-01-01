@@ -25,7 +25,6 @@ export const NAMES: Record<string, [days: string, months: string]> = {
   ha: ["Lahadi Litinin Talata Laraba Alhamis Jumma'a|Juma'a Asabar", "Janairu Faburairu Maris Afrilu|Afirilu|Afril Mayu Yuni Yuli Agusta Satumba Oktoba Nuwamba Disamba"],
   he: ["ראשון שני שלישי רביעי חמישי שישי שבת", "ינואר פברואר מרץ אפריל מאי יוני יולי אוגוסט ספטמבר אוקטובר נובמבר דצמבר"],
   hu: ["vasárnap hétfő kedd szerda csütörtök péntek szombat", "január február március április május június július augusztus szeptember október november december"],
-  ga: ["Domhnaigh Luain Máirt Céadaoin Déardaoin hAoine Sathairn", "Eanáir Feabhra Márta Aibreán Bealtaine Meitheamh Iúil Lúnasa Meán Deireadh Samhain Nollaig"],
   km: ["អាទិត្យ ច័ន្ទ|ចន្ទ អង្គារ ពុធ ព្រហស្បតិ៍ សុក្រ សៅរ៍", "មករា កុម្ភៈ មីនា មេសា ឧសភា មិថុនា កក្កដា សីហា កញ្ញា តុលា វិច្ឆិកា ធ្នូ"],
   ms: ["Ahad Isnin Selasa Rabu Khamis Jumaat Sabtu", "Januari Februari Mac April Mei Jun Julai Ogos September Oktober November Disember"],
   nb: ["søndag mandag tirsdag onsdag torsdag fredag lørdag", "januar februar mars april mai juni juli august september oktober november desember"],
@@ -36,6 +35,5 @@ export const NAMES: Record<string, [days: string, months: string]> = {
   sk: ["nedeľa pondelok utorok|utork streda štvrtok|štvrtk piatok|piatk sobota", "januára|január februára|február marca|marec apríla|apríl mája|máj júna|jún júla|júl augusta|august septembra|september októbra|október novembra|november decembra|december"],
   so: ["Axad Isniin Talaado Arbaco Khamiis Jimco Sabti", "Janaayo|Jannaayo Febraayo Maarso Abriil Maayo Juun Luulyo Agosto|Ogosto Sebtembar|Sebteembar Oktoobar Noofeembar Diseembar"],
   sv: ["söndag måndag tisdag onsdag torsdag fredag lördag", "januari februari mars april maj juni juli augusti september oktober november december"],
-  cy: ["Sul Llun Mawrth Mercher Iau Gwener Sadwrn", "Ionawr Chwefror Mawrth Ebrill Mai Mehefin Gorffennaf Awst Medi Hydref Tachwedd Rhagfyr"],
   ht: ["dimanch lendi madi mèkredi jedi vandredi samdi","janvye fevriye mas avril me jen jiyè out septanm oktòb novanm desanm"],
 };

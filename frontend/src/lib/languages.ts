@@ -135,8 +135,6 @@ export const LANGUAGES: Record<string, Language> = {
     ['מה עליך לעשות', 'טוב לדעת', 'כדאי לבדוק', 'מה שהבינה המלאכותית השמיטה'], { rtl: true }),
   hu: add('Hungarian', 'Magyar', words('nem ne nincs* sem se soha sose tilos nélkül kerülj* semmi*'), 'két|kettő|kétszer három|háromszor négy|négyszer öt|ötször hat|hatszor hét|hétszer nyolc kilenc tíz',
     ['Amit meg kell tennie', 'Jó tudni', 'Ellenőrizze ezt', 'Amit az AI kihagyott']),
-  ga: add('Irish', 'Gaeilge', words('ná mura murab ní níl níor nach nár gan riamh cosc* seachain*'), 'dhá|dó|beirt trí|triúr ceithre|ceathair cúig sé seacht ocht naoi deich',
-    ['An rud a chaithfidh tú a dhéanamh', 'Eolas úsáideach', 'Seiceáil é seo', 'Fágtha ar lár ag an AI']),
   km: add('Khmer', 'ខ្មែរ', parts('មិន កុំ គ្មាន ហាម ឥត'), 'ពីរ បី បួន ប្រាំ ប្រាំមួយ ប្រាំពីរ ប្រាំបី ប្រាំបួន ដប់',
     ['អ្វីដែលអ្នកត្រូវធ្វើ', 'គួរដឹង', 'សូមពិនិត្យចំណុចនេះ', 'អ្វីដែល AI បានរំលង'], { joined: true }),
   ms: add('Malay', 'Bahasa Melayu', words('tidak jangan bukan tanpa dilarang belum elak* tak usah'), 'dua tiga empat lima enam tujuh lapan sembilan sepuluh',
@@ -157,11 +155,9 @@ export const LANGUAGES: Record<string, Language> = {
     ['Waxa aad samaynayso', 'Ogow', 'Hubi tan', 'AI way ka tagtay']),
   sv: add('Swedish', 'Svenska', words('inte ej aldrig utan ingen inget inga ingenting förbjud* undvik*'), 'två tre fyra fem sex sju åtta nio tio',
     ['Det här ska du göra', 'Bra att veta', 'Kontrollera detta', 'Utelämnat av AI']),
-  cy: add('Welsh', 'Cymraeg', words('ddim dim peidiwch peidio heb ni nid byth na nad nac osgoi* gwahardd*'), 'dau|dwy|ddau|ddwy|ddwywaith|dwywaith tri|tair|thair|teirgwaith pedwar|pedair pump|pum chwech|chwe saith wyth naw deg|deng',
-    ['Beth sydd angen i chi ei wneud', 'Da gwybod', 'Gwiriwch hyn', "Wedi'i adael allan gan yr AI"]),
 };
 
-for (const code of ['bho', 'mai', 'ha', 'so', 'ps', 'cy', 'ga']) LANGUAGES[code].weak = true;
+for (const code of ['bho', 'mai', 'ha', 'so', 'ps']) LANGUAGES[code].weak = true;
 /** The same words and rules, written the way another country does. */
 LANGUAGES['en-GB'] = { ...LANGUAGES.en, name: 'English (British)', own: 'English (UK)' };
 LANGUAGES.en = { ...LANGUAGES.en, name: 'English (American)', own: 'English (US)' };

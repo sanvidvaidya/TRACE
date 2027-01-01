@@ -194,7 +194,7 @@ async function rewrite(request: Request, env: Env, visitor: string, how: string)
   const names = namesFor(lines, body.to);
   // Some scripts take several times the room of English.
   const room = Math.min(8000, 600 + lines.length * 60 + lines.join('').length * 1.5);
-  return entriesFrom(env, visitor, how, `Write in ${LANGUAGES[body.to].name}. A date there looks like this: ${DATE_IN(body.to)}.${names && ` Names to use, in the form each sentence needs: ${names}.`}\n\n${lines.map((l, i) => `${i + 1} ${l}`).join('\n')}`, lines.length, Math.ceil(room), ['ga', 'cy'].includes(body.to) ? LLAMA : GEMMA);
+  return entriesFrom(env, visitor, how, `Write in ${LANGUAGES[body.to].name}. A date there looks like this: ${DATE_IN(body.to)}.${names && ` Names to use, in the form each sentence needs: ${names}.`}\n\n${lines.map((l, i) => `${i + 1} ${l}`).join('\n')}`, lines.length, Math.ceil(room), GEMMA);
 }
 
 async function photo(request: Request, env: Env, visitor: string): Promise<Response> {

@@ -117,6 +117,12 @@ export const warnings = (c: Check): string[] => [
   ...(c.strays.length ? [`${and(c.strays.map((w) => `"${w}"`))} ${c.strays.length > 1 ? 'were' : 'was'} not put into this language.`] : []),
 ];
 
+/** What the writer said that is missing once their message is translated there and back. */
+export function lostBack(line: string, back: string, lang: string): string[] {
+  const c = checkPlain(line, back, lang);
+  return [...c.lost, ...(c.lostNot ? ['the "not"'] : [])];
+}
+
 /** The day and month names a text uses, in another language. An AI often leaves these in English. */
 export function namesFor(lines: string[], lang: string): string {
   if (!NAMES[lang]) return '';

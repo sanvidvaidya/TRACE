@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { swap, unclear } from '../lib/clear';
 import { LANGUAGE_LIST, LANGUAGES } from '../lib/languages';
-import { areLines, Reply, requestReply, sentences } from '../lib/plain';
+import { areLines, lostBack, Reply, requestReply, sentences } from '../lib/plain';
 import { track } from '../lib/events';
 import { copy, FIELD, MAIN, QUIET } from './CopyNote';
 
@@ -86,13 +86,16 @@ export const WritePage: React.FC = () => {
       </form>
       {sent && <section aria-labelledby="there" className="max-w-4xl">
         <h2 id="there" className="text-2xl font-bold">What they will read</h2>
-        <ul className="mt-4 space-y-3">{sent.reply.map((r, i) => (
-          <li key={i} className={`bg-sheet border-2 p-4 sm:p-5 ${!r || r.warn.length ? 'border-warn' : 'border-rule'}`}>
+        <ul className="mt-4 space-y-3">{sent.reply.map((r, i) => {
+          const back = sent.back?.[i]?.text, lost = back ? lostBack(sent.lines[i], back, sent.mine) : [];
+          return (
+          <li key={i} className={`bg-sheet border-2 p-4 sm:p-5 ${!r || r.warn.length || lost.length ? 'border-warn' : 'border-rule'}`}>
             {r ? <p lang={sent.to} dir="auto" className="font-copy text-xl sm:text-2xl leading-snug break-words">{r.text}</p> : <p className="text-red">The AI left this line out.</p>}
             {r?.warn.map((w) => <p key={w} className="mt-3 px-3 py-2 bg-marker/40 text-[15px]"><strong>Check this.</strong> {w}</p>)}
-            <dl className="mt-3 text-[15px] grid sm:grid-cols-2 gap-3"><div className="min-w-0"><dt className="text-ink-3">You wrote</dt><dd dir="auto" className="m-0 break-words">{sent.lines[i]}</dd></div><div className="min-w-0"><dt className="text-ink-3">It says, translated back</dt><dd lang={sent.mine} dir="auto" className="m-0 break-words">{sent.back ? sent.back[i]?.text ?? 'Not translated back' : busy ? 'Translating back…' : 'Not translated back'}</dd></div></dl>
-          </li>
-        ))}</ul>
+            {lost.length > 0 && <p className="mt-3 px-3 py-2 bg-marker/40 text-[15px]"><strong>Check this.</strong> Translated back, it has lost {lost.join(', ')}.</p>}
+            <dl className="mt-3 text-[15px] grid sm:grid-cols-2 gap-3"><div className="min-w-0"><dt className="text-ink-3">You wrote</dt><dd dir="auto" className="m-0 break-words">{sent.lines[i]}</dd></div><div className="min-w-0"><dt className="text-ink-3">It says, translated back</dt><dd lang={sent.mine} dir="auto" className="m-0 break-words">{sent.back ? back ?? 'Not translated back' : busy ? 'Translating back…' : 'Not translated back'}</dd></div></dl>
+          </li>);
+        })}</ul>
         <div className="mt-4"><button onClick={() => copy(sent.reply.map((r) => r?.text).filter(Boolean).join('\n'), 'Message copied')} className={QUIET} disabled={sent.reply.some((r) => !r)}>Copy what they will read</button></div>
         {LANGUAGES[sent.to].weak && <p className="mt-4 px-3 py-2 bg-marker/40 text-[15px]"><strong>The AI is weaker in {LANGUAGES[sent.to].name}.</strong> Ask someone who reads it to check before you send this.</p>}
         <p className="text-sm text-ink-3 mt-4">An AI translated this and it can be wrong. If "translated back" does not say what you meant, write that line in shorter words and try again. For health, money or law, ask a person who speaks both languages.</p>

@@ -35,11 +35,11 @@ Every one of those numbers is checked by a test in [`frontend/src/lib/engine.tes
 
 **Then chase what is loose.** The same page lists requests nobody answered and days that moved, with who may still have the old one. It shows what a person already has before you ask for one more thing. "Say it back" makes a link where somebody writes what they understood in their own words. "Who decided that?" searches the plan for a decision and shows the exact words behind it.
 
-**Then try something that is not work.** "In plain words" takes any text, such as a hospital letter, a lease or your own notes, or a photo of one, and says it simply in one of 65 languages, from Afrikaans to Welsh. With a photo, you compare the words TRACE read with the paper before it explains them. The original stays beside every line. A made-up letter opens in three languages without AI. Below the lines, TRACE lists the dates it found, each with a calendar file to save, and "Did you get it right?" lets the reader write back what they have to do and shows the numbers and days they left out.
+**Then try something that is not work.** "In plain words" takes any text, such as a hospital letter, a lease or your own notes, or a photo of one, and says it simply in one of 63 languages, from Afrikaans to Vietnamese. With a photo, you compare the words TRACE read with the paper before it explains them. The original stays beside every line. A made-up letter opens in three languages without AI. Below the lines, TRACE lists the dates it found, each with a calendar file to save, and "Did you get it right?" lets the reader write back what they have to do and shows the numbers and days they left out.
 
 **Then follow a message.** "Who changed it?" takes the same message as told by two to eight people, such as surgeon, nurse, daughter, and shows at which step a number, a day, a "not" or a word like "may" changed. It writes the note that puts it right. Fixed rules do this in the browser, with no AI.
 
-**Then check one before you send it.** "Before you send" marks words two people can read in two ways, such as "next Friday", "ASAP" or 03/04, and offers the exact ones. It can then put the message into the reader's language and translate it back, so the writer can check a language they cannot read.
+**Then check one before you send it.** "Before you send" marks words two people can read in two ways, such as "next Friday", "ASAP" or 03/04, and offers the exact ones. It can then put the message into the reader's language and translate it back, so the writer can check a language they cannot read. TRACE marks a line that lost a number, day or "not" on the way there and back.
 
 A photo is made smaller in your browser, which also drops the place where it was taken, and is sent to the same service when you press **Read the photo**. TRACE does not store it.
 
@@ -97,7 +97,7 @@ Rates stay as exact fractions until the end and are rounded once. That is why th
 - Plain words can be wrong. The checks see numbers, dates and a missing "not", and cannot judge meaning. Days, months and "not" are only checked when the original is in English. Some translations read awkwardly, and no native speakers have checked them yet.
 - Following a message only works in English, and only sees numbers, units, days, "not" and a list of small words. "No change found" does not mean nothing changed.
 - "Before you send" reads English only and knows a fixed list of unclear words.
-- A translation that reads well when translated back can still be wrong. Languages the AI got wrong in testing are not offered: Sanskrit, Konkani, Dogri, Guarani, Quechua, Scottish Gaelic and Yoruba. In Irish, Welsh, Bhojpuri, Maithili, Hausa, Somali and Pashto some wording was off, so TRACE says so beside the result.
+- A translation that reads well when translated back can still be wrong. Languages the AI got wrong in testing are not offered: Sanskrit, Konkani, Dogri, Guarani, Quechua, Yoruba, Irish, Scottish Gaelic and Welsh. In Bhojpuri, Maithili, Hausa, Somali and Pashto some wording was off, so TRACE says so beside the result.
 - It checks how a plan is written, not whether the idea makes sense. A silly but precise plan can still be Ready.
 - It does not run your tests. On the site you record test results by hand.
 - It does not watch live traffic.
