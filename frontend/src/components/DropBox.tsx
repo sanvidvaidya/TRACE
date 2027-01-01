@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
 import { bestUse, kindOf, Kind, requestFile, requestSound, Use } from '../lib/intake';
 import { MAX_SECONDS } from '../lib/media';
@@ -15,9 +15,13 @@ const USES: Record<Use, { action: string; looks: string }> = {
 const MOST_MB = { photo: 30, sound: 25, document: 5, text: 2 };
 const minutes = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+/** Kept while the site is open, so that looking at a tool does not lose corrected words. */
+let kept = '';
+
 /** One place for everything a person can bring. It all becomes text they can correct, and then they choose a tool. */
 export const DropBox: React.FC<{ onUse: (use: Use, text: string) => string | null }> = ({ onUse }) => {
-  const [text, setText] = useState('');
+  const [text, setText] = useState(kept);
+  useEffect(() => { kept = text; }, [text]);
   const [file, setFile] = useState<{ file: File; kind: Exclude<Kind, 'text'>; photo?: string } | null>(null);
   /** The last photo stays visible, so its words can be compared with it. */
   const [photo, setPhoto] = useState('');
@@ -94,7 +98,7 @@ export const DropBox: React.FC<{ onUse: (use: Use, text: string) => string | nul
           </> : <button onClick={() => read()} className={MAIN}>{file.kind === 'photo' ? 'Read the photo' : 'Read the file'}</button>}
           <button onClick={() => setFile(null)} className={QUIET}>Cancel</button>
         </div>}
-        {file.kind === 'sound' && <p className="text-sm text-ink-3">TRACE listens to the first {MAX_SECONDS.one / 60} minutes of one person, or {MAX_SECONDS.many / 60} minutes of several.</p>}
+        {file.kind === 'sound' && <p className="text-sm text-ink-3">TRACE listens to the first {MAX_SECONDS.one / 60} minutes of one person, or {MAX_SECONDS.many / 60} minutes of several. Telling people apart is a trial: voices that sound alike often come back as one person. For a real meeting, the transcript from Zoom or Teams works much better.</p>}
       </div>}
       {problem && <p role="alert" className="mt-4 text-[15px] text-red">{problem}</p>}
       {photo && <img src={photo} alt="Your photo" className="mt-5 max-h-96 max-w-full border border-rule" />}

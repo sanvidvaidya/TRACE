@@ -232,13 +232,21 @@ async function readBytes(request: Request, max: number): Promise<ArrayBuffer | n
   return bytes.byteLength && bytes.byteLength <= max ? bytes : null;
 }
 
+/** Any other kind of WAV could hold more minutes than its size says, and the minutes are what it costs. */
+function isOurWav(sound: ArrayBuffer): boolean {
+  if (sound.byteLength <= 44) return false;
+  const head = new DataView(sound);
+  return new TextDecoder().decode(sound.slice(0, 4)) === 'RIFF' && new TextDecoder().decode(sound.slice(36, 40)) === 'data'
+    && head.getUint16(20, true) === 1 && head.getUint16(22, true) === 1 && head.getUint32(24, true) === 16_000 && head.getUint16(34, true) === 16;
+}
+
 /** A recording as text. The page sends 16,000 samples a second of 16 bits, so its length in bytes gives its length in time. */
 async function listen(request: Request, env: Env, visitor: string): Promise<Response> {
   if (!env.AI) return json({ error: 'The AI is not switched on for this site.' }, 503);
   const many = new URL(request.url).searchParams.get('voices') === 'many';
   const most = many ? MAX_SECONDS.many : MAX_SECONDS.one;
   const sound = await readBytes(request, 44 + most * WAV_SECOND);
-  if (!sound || sound.byteLength <= 44 || new TextDecoder().decode(sound.slice(0, 4)) !== 'RIFF') return json({ error: `Send a recording of up to ${most / 60} minutes.` }, 400);
+  if (!sound || !isOurWav(sound)) return json({ error: `Send a recording of up to ${most / 60} minutes.` }, 400);
   const model = many ? NOVA : WHISPER;
   try {
     const paid = await pay(env, visitor, Math.ceil(((sound.byteLength - 44) / WAV_SECOND / 60) * model.minute));

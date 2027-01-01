@@ -17,6 +17,8 @@ export function datesIn(lines: string[], today: string): LetterDate[] {
       const rest = `${two(MONTHS.findIndex((x) => x.startsWith((m1 ?? m2).toLowerCase().slice(0, 3))) + 1)}-${two(Number(d1 ?? d2))}`;
       const now = Number(today.slice(0, 4));
       const day = (year ? [Number(year)] : [now, now + 1]).map((y) => `${y}-${rest}`).find((d) => isDay(d) && d >= today);
+      // "Our letter of 20 December", read in January, is not about next December.
+      if (day && !year && +new Date(day) - +new Date(today) > 300 * 86_400_000) return [];
       if (!day) return [];
       const real = DAYS[new Date(`${day}T00:00:00Z`).getUTCDay()];
       const name = (d: string) => `${d[0].toUpperCase()}${d.slice(1).toLowerCase()}`;

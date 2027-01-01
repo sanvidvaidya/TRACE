@@ -49,8 +49,17 @@ export const requestFile = (file: File) => {
   return send('/api/file', file, Object.hasOwn(FILES, file.type) ? file.type : Object.entries(FILES).find(([, e]) => e === ending)![0]);
 };
 
+/** Opening a recording takes the room of its whole length, so an hour is the most a phone can hold. */
+const isLong = (file: File) => new Promise<boolean>((done) => {
+  const player = new Audio(URL.createObjectURL(file));
+  const end = (long: boolean) => { URL.revokeObjectURL(player.src); done(long); };
+  player.onloadedmetadata = () => end(Number.isFinite(player.duration) && player.duration > 3600);
+  player.onerror = () => end(false);
+});
+
 /** The words in a recording, and how many minutes were left out. Only the sound is sent, never the picture of a video. */
 export async function requestSound(file: File, voices: 'one' | 'many'): Promise<{ text: string; heard: number; of: number }> {
+  if (await isLong(file)) throw new Error('That recording is over an hour long. Cut out the part that matters, or use the transcript from your meeting app.');
   const sound = await new OfflineAudioContext(1, 1, 16_000).decodeAudioData(await file.arrayBuffer())
     .catch(() => { throw new Error('This browser cannot open that recording. Try an MP3, M4A, WAV or MP4 file.'); });
   const channels = Array.from({ length: sound.numberOfChannels }, (_, i) => sound.getChannelData(i));

@@ -4,6 +4,7 @@ import { SpatialMode } from './TraceHeader';
 import { MAIN, QUIET } from './CopyNote';
 import { Use } from '../lib/intake';
 import { Door, Doors } from './Doors';
+import { DropBox } from './DropBox';
 import { OpeningStory } from './OpeningStory';
 import { ReadyScene, SpreadScene, TuesdayScene } from './ScrollScenes';
 import { TraceMark } from './TraceMark';
@@ -77,6 +78,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
 
   return (
     <div className={`max-w-6xl mx-auto pb-20 space-y-14 ${story ? '' : 'pt-9 sm:pt-12'}`}>
+      {!story && <DropBox onUse={onUse} />}
       {story && <Doors onUse={onUse} onOpen={(d) => (d === 'plan' ? document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : onOpenNotes(d))} />}
       {story && <OpeningStory actions={<>
         <button onClick={() => document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className={MAIN}>See a plan marked up</button>
@@ -177,6 +179,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
             <li>Flags vague wording, missing acceptance criteria, missing owners and contradicting requirements, using fixed rules you can read. An optional AI review gives a second opinion.</li>
             <li>Reads meetings and chats, then shows who understood something else, whose requests collide, what nobody answered and which days moved. An AI finds the requests; fixed rules do the rest.</li>
             <li>Reads a photo or any text and puts it into plain words in 63 languages with an AI, keeps the original beside each line, and marks lines where a number, a date or a "not" may be lost.</li>
+            <li>Turns photos, PDFs, Word files and short recordings into text you can correct. Telling voices apart in a recording is a trial and often goes wrong.</li>
             <li>Traces failures through the graph with a breadth-first search that respects which way each link points.</li>
             <li>Scores readiness across 8 weighted checks and applies 7 hard blocking rules, showing every item that passed or failed.</li>
             <li>In the repo, a Python check runs in CI and fails the build when a mapped file changes without its tests.</li>

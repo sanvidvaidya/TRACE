@@ -9,7 +9,7 @@ const KNOWN = new Set('OK USA US UK EU UN PDF TV ID AM PM DNA ATM GPS CEO CTO CF
 const RULES: Rule[] = [
   { re: new RegExp(`\\bnext ${DAY}\\b`, 'gi'), why: 'Some people mean the first one coming up, others the one in the week after.',
     could: (m, today) => { const day = m[0].split(/\s+/)[1]; const [near, far] = [dayFor(day, today), dayFor(m[0], today)]; return !near || !far || near === far ? null : [near, far].map((d) => `on ${dayName(d)}`); } },
-  { re: /\b(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d\d))?\b(?!%)/g, why: 'Some countries write the day first, others the month.',
+  { re: /\b(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{4}|\d\d))?\b(?!%|\s+(?:of|an?|cups?|tablets?|hours?|pounds?|inch(?:es)?|miles?)\b)/g, why: 'Some countries write the day first, others the month.',
     could: (m) => { const [a, b] = [Number(m[1]), Number(m[2])]; if (a === b || a > 12 || b > 12 || !a || !b || (/[.-]/.test(m[0]) && !m[3])) return null; const y = m[3] ? ` ${m[3].length === 2 ? `20${m[3]}` : m[3]}` : ''; const say = (d: number, mo: number) => `${d} ${MONTHS[mo - 1].replace(/^./, (c) => c.toUpperCase())}${y}`; return [say(a, b), say(b, a)]; } },
   { re: /\b(?:ASAP|as soon as possible|EOD|COB|EOW|end of (?:the )?(?:day|week|month)|in due course|at your earliest convenience|when you get a chance|soon|shortly)\b/gi, why: 'Everybody has a different day or hour in mind. Give one.' },
   { re: /\bbi-?(?:weekly|monthly)\b/gi, why: 'This can mean twice in one, or once in two.', could: (m) => (/week/i.test(m[0]) ? ['every two weeks', 'twice a week'] : ['every two months', 'twice a month']) },

@@ -135,10 +135,10 @@ export interface Point { kind: 'do' | 'know'; lines: number[]; plain: string; wa
 export interface Plain { points: Point[]; words: { word: string; means: string }[]; missed: number[]; dropped: number }
 
 const ITEM = /^\s*(\d{1,2})[.)]\s+/;
-/** The lines without the numbers of a list, which are not facts. "5. Mai" on its own is a date, so a list needs a neighbour. */
+/** The lines without the numbers of a list, which are not facts. "5. Mai" on its own is a date, so a list starts at 1 and needs a neighbour. */
 function withoutListNumbers(lines: string[]): string[] {
   const at = new Set(lines.flatMap((l) => ITEM.exec(l)?.[1] ?? []).map(Number));
-  return lines.map((l) => { const n = Number(ITEM.exec(l)?.[1]); return at.has(n - 1) || at.has(n + 1) ? l.replace(ITEM, '') : l; });
+  return lines.map((l) => { const n = Number(ITEM.exec(l)?.[1]); return at.has(1) && (at.has(n - 1) || at.has(n + 1)) ? l.replace(ITEM, '') : l; });
 }
 
 /** Numbers from elsewhere in a text are fine in a line, but not in one about a medicine: there an extra number is a dose. */

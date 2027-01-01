@@ -14,14 +14,16 @@ const CODES: [RegExp, string][] = [
   [/^po$/, 'by mouth'],
   [/^sos$/, 'only if needed'],
 ];
-const DOSE = /\b\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|ml|iu)\b|\b(?:tab|tabs|tablets?|cap|caps|capsules?|syrup|drops)\b/i;
+/** A dose, a counted tablet, or "Tab." before a name. "Open a new tab" and "rent drops" are not about medicine. */
+const DOSE = /\b\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|iu)\b|\b(?:\d+|one|two|three|half a)\s+(?:tablets?|capsules?|drops|puffs)\b|\b(?:eye|ear|nose) drops\b/i;
+const NAMED = /\b(?:TAB|CAP|SYR|INJ|Tab|Cap|Syr|Inj)s?\. *[A-Z]/;
 
-export const isMedicine = (text: string) => DOSE.test(text);
+export const isMedicine = (text: string) => DOSE.test(text) || NAMED.test(text);
 
 /** The codes in a text and what they usually mean. None, unless the text is about a medicine. */
 export function medicineCodes(text: string): { code: string; means: string }[] {
   if (!isMedicine(text)) return [];
-  const words = [...new Set(text.match(/\b(?:[A-Za-z]\.){2,4}|\b[A-Za-z]{2,5}\b/g) ?? [])];
+  const words = [...new Set(text.match(/\b[A-Za-z](?:\.[A-Za-z]){1,3}\b|\b[A-Za-z]{2,5}\b/g) ?? [])];
   const seen = new Set<string>();
   return words.flatMap((code) => {
     const key = code.replace(/\./g, '').toLowerCase();

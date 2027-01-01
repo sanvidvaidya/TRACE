@@ -29,7 +29,9 @@ Every one of those numbers is checked by a test in [`frontend/src/lib/engine.tes
 
 **Then try your own plan.** Paste requirements, bullet lists or user stories with **Paste your own plan** and TRACE marks it up. **Import a file** also reads OpenAPI, Docker Compose, Kubernetes and Terraform files. You can edit any requirement in your own words. Your work is saved in your browser, and you can download it as a file and import it again.
 
-**Then try a meeting.** The Notes page takes a transcript (Zoom's `.vtt`, an `.srt` file, or plain text with a name before each line), asks who was on the call, and shows who understood each decision and who heard something different. A made-up meeting opens with one press and uses no AI. Decisions you accept go into the plan, where they are checked like any other requirement. Recordings are not supported yet.
+**Or drop anything.** The box at the top of the Home page takes a photo, a PDF, a Word file, a recording, a chat or pasted words. It turns them into text you can correct, suggests the tool that fits, and you choose. A recording is read up to five minutes for one person. Telling several people apart is a trial, up to four minutes: in tests with two computer voices, the same call once came back as two people and once as one. A scanned PDF has no words in it, so TRACE asks for a photo.
+
+**Then try a meeting.** The Notes page takes a transcript (Zoom's `.vtt`, an `.srt` file, or plain text with a name before each line), asks who was on the call, and shows who understood each decision and who heard something different. A made-up meeting opens with one press and uses no AI. Decisions you accept go into the plan, where they are checked like any other requirement. A short recording can be turned into words first, on the Home page.
 
 **Then see who wants what.** On the same page, "Who wants what" takes several meetings, chats or emails and shows where requests collide: different people wanting different things from one person on one day, two versions of the same thing, and requests nobody explained. It writes the question to send back, and never picks a winner. A made-up week opens with one press and uses no AI.
 
@@ -37,11 +39,13 @@ Every one of those numbers is checked by a test in [`frontend/src/lib/engine.tes
 
 **Then try something that is not work.** "In plain words" takes any text, such as a hospital letter, a lease or your own notes, or a photo of one, and says it simply in one of 63 languages, from Afrikaans to Vietnamese. With a photo, you compare the words TRACE read with the paper before it explains them. The original stays beside every line. A made-up letter opens in three languages without AI. Below the lines, TRACE lists the dates it found, each with a calendar file to save, and "Did you get it right?" lets the reader write back what they have to do and shows the numbers and days they left out.
 
+**Prescriptions.** TRACE explains short codes such as BD or PC from a fixed list, keeps a smudged dose as [unreadable], and marks any number the prescription does not give. It does not know if a dose is right, and says to check with a pharmacist.
+
 **Then follow a message.** "Who changed it?" takes the same message as told by two to eight people, such as surgeon, nurse, daughter, and shows at which step a number, a day, a "not" or a word like "may" changed. It writes the note that puts it right. Fixed rules do this in the browser, with no AI.
 
 **Then check one before you send it.** "Before you send" marks words two people can read in two ways, such as "next Friday", "ASAP" or 03/04, and offers the exact ones. It can then put the message into the reader's language and translate it back, so the writer can check a language they cannot read. TRACE marks a line that lost a number, day or "not" on the way there and back.
 
-A photo is made smaller in your browser, which also drops the place where it was taken, and is sent to the same service when you press **Read the photo**. TRACE does not store it.
+A photo is made smaller in your browser, which also drops the place where it was taken, and is sent to the same service when you press **Read the photo**. TRACE does not store it. The same goes for a file or a recording you choose to read: of a video, only the sound is sent.
 
 Your plan stays in your browser unless you press **Review with AI**, which sends the requirement text to Cloudflare's AI service. A transcript stays there too, until you tick the consent box and press **Read this meeting**, **Find the clashes**, **Make it plain** or **Translate it**, which sends the names and words to the same service.
 
