@@ -9,6 +9,10 @@ export const VISITOR_DAY = 3000;
 export const LLAMA = { id: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', in: 0.026668, out: 0.204805 };
 export const GEMMA = { id: '@cf/google/gemma-4-26b-a4b-it', in: 0.009091, out: 0.027273 };
 
+/** Speech to text, with the listed price of one minute. Only the second can tell voices apart. */
+export const WHISPER = { id: '@cf/openai/whisper-large-v3-turbo', minute: 46.63 };
+export const NOVA = { id: '@cf/deepgram/nova-3', minute: 472.73 };
+
 /** The most a review can cost. */
 export const mostItCanCost = (input: string, maxTokens: number, model = LLAMA) =>
   Math.ceil((new TextEncoder().encode(input).length / 3) * model.in + maxTokens * model.out);

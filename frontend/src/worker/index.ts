@@ -1,5 +1,5 @@
 /**
- * The only server code behind the website. It answers seven paths and stores no
+ * The only server code behind the website. It answers the /api paths and stores no
  * plan or meeting text. Everything else is served as static files.
  */
 import { cleanFindings, isReviewItem, MAX_ITEMS } from '../lib/aiReview';
@@ -9,12 +9,14 @@ import { bytes, forModel, isTurn, MAX_BYTES } from '../lib/meeting';
 import { isLanguage, LANGUAGES } from '../lib/languages';
 import { NAMES } from '../lib/names';
 import { areLines, namesFor } from '../lib/plain';
-import { GEMMA, LLAMA, mostItCanCost } from './budget';
+import { byVoice, FILES, MAX_SECONDS } from '../lib/media';
+import { GEMMA, LLAMA, mostItCanCost, NOVA, WHISPER } from './budget';
 
 export { Budget } from './budget';
 
 export interface Env {
-  AI?: { run(model: string, input: unknown): Promise<{ response?: unknown; choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number } }> };
+  AI?: { run(model: string, input: unknown): Promise<{ response?: unknown; choices?: { message?: { content?: unknown } }[]; usage?: { prompt_tokens?: number; completion_tokens?: number }; text?: string; results?: { channels?: { alternatives?: { words?: Parameters<typeof byVoice>[0] }[] }[] } }>;
+    toMarkdown?(file: { name: string; blob: Blob }, options: unknown): Promise<{ format: string; data?: string; error?: string }> };
   EVENTS?: { writeDataPoint(point: { indexes: string[]; blobs: string[] }): void };
   BUDGET?: { idFromName(name: string): unknown; get(id: unknown): { fetch(url: string, init: RequestInit): Promise<Response> } };
   REVIEW_LIMIT?: { limit(o: { key: string }): Promise<{ success: boolean }> };
@@ -26,6 +28,9 @@ const NO_THINKING = { chat_template_kwargs: { enable_thinking: false } };
 const MAX_BODY = 64 * 1024;
 /** Names repeat on every line, so a meeting takes more room than its words. */
 const MAX_MEETING_BODY = 256 * 1024;
+/** Two bytes a sample, 16,000 samples a second. */
+const WAV_SECOND = 32_000;
+const MAX_FILE = 5 * 1024 * 1024;
 const MAX_PHOTO_BODY = 2.5 * 1024 * 1024;
 
 const SYSTEM = `You review product requirements for a product manager.
@@ -110,16 +115,9 @@ const STILL_WORKS = ' The rule checks still work.';
  * The most it can cost is counted first, and what was not used is given back.
  */
 async function ask(env: Env, visitor: string, model: typeof LLAMA, messages: unknown, max_tokens: number, note = '', counted = JSON.stringify(messages)): Promise<unknown> {
-  if (env.REVIEW_LIMIT && !(await env.REVIEW_LIMIT.limit({ key: visitor })).success)
-    return json({ error: 'That is a lot of reviews at once. Wait a minute and try again.' }, 429);
-  const count = async (cost: number) => {
-    if (!env.BUDGET) return null;
-    const counter = env.BUDGET.get(env.BUDGET.idFromName('site'));
-    return ((await (await counter.fetch('https://budget/', { method: 'POST', body: JSON.stringify({ visitor, cost }) })).json()) as { over: string | null }).over;
-  };
   const most = mostItCanCost(counted, max_tokens, model);
-  const over = await count(most);
-  if (over) return json({ error: `${over === 'visitor' ? "You have used your share of today's AI reviews." : "Today's AI reviews are used up."} They start again at midnight UTC.${note}` }, 429);
+  const count = await pay(env, visitor, most, note);
+  if (count instanceof Response) return count;
   const out = await env.AI!.run(model.id, { messages, max_tokens, temperature: 0.1, ...(model === GEMMA && NO_THINKING) });
   const { prompt_tokens, completion_tokens } = out.usage ?? {};
   if (prompt_tokens && completion_tokens !== undefined) {
@@ -128,6 +126,20 @@ async function ask(env: Env, visitor: string, model: typeof LLAMA, messages: unk
     if (real < most) await count(real - most).catch(() => null);
   }
   return out.response ?? out.choices?.[0]?.message?.content;
+}
+
+/** Takes the cost from today's allowance. Gives a Response when there is no room, and otherwise the way to correct the cost afterwards. */
+async function pay(env: Env, visitor: string, most: number, note = ''): Promise<Response | ((cost: number) => Promise<string | null>)> {
+  if (env.REVIEW_LIMIT && !(await env.REVIEW_LIMIT.limit({ key: visitor })).success)
+    return json({ error: 'That is a lot of reviews at once. Wait a minute and try again.' }, 429);
+  const count = async (cost: number) => {
+    if (!env.BUDGET) return null;
+    const counter = env.BUDGET.get(env.BUDGET.idFromName('site'));
+    return ((await (await counter.fetch('https://budget/', { method: 'POST', body: JSON.stringify({ visitor, cost }) })).json()) as { over: string | null }).over;
+  };
+  const over = await count(most);
+  if (over) return json({ error: `${over === 'visitor' ? "You have used your share of today's AI reviews." : "Today's AI reviews are used up."} They start again at midnight UTC.${note}` }, 429);
+  return count;
 }
 
 function failed(e: unknown, note = ''): Response {
@@ -214,6 +226,50 @@ async function photo(request: Request, env: Env, visitor: string): Promise<Respo
   }
 }
 
+async function readBytes(request: Request, max: number): Promise<ArrayBuffer | null> {
+  if (Number(request.headers.get('content-length') || 0) > max) return null;
+  const bytes = await request.arrayBuffer();
+  return bytes.byteLength && bytes.byteLength <= max ? bytes : null;
+}
+
+/** A recording as text. The page sends 16,000 samples a second of 16 bits, so its length in bytes gives its length in time. */
+async function listen(request: Request, env: Env, visitor: string): Promise<Response> {
+  if (!env.AI) return json({ error: 'The AI is not switched on for this site.' }, 503);
+  const sound = await readBytes(request, 44 + MAX_SECONDS * WAV_SECOND);
+  if (!sound || sound.byteLength <= 44 || new TextDecoder().decode(sound.slice(0, 4)) !== 'RIFF') return json({ error: `Send a recording of up to ${MAX_SECONDS / 60} minutes.` }, 400);
+  const many = new URL(request.url).searchParams.get('voices') === 'many';
+  const model = many ? NOVA : WHISPER;
+  try {
+    const paid = await pay(env, visitor, Math.ceil(((sound.byteLength - 44) / WAV_SECOND / 60) * model.minute));
+    if (paid instanceof Response) return paid;
+    const out = await env.AI.run(model.id, many
+      ? { audio: { body: new Response(sound).body, contentType: 'audio/wav' }, diarize: true, detect_language: true, smart_format: true }
+      : { audio: (new Uint8Array(sound) as any).toBase64(), vad_filter: true });
+    const text = many ? byVoice(out.results?.channels?.[0]?.alternatives?.[0]?.words ?? []) : String(out.text ?? '').trim();
+    return text ? json({ text }) : json({ error: 'TRACE heard no words in that recording.' }, 422);
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+/** A PDF or Word file as text. Cloudflare does not charge for this. */
+async function file(request: Request, env: Env, visitor: string): Promise<Response> {
+  if (!env.AI?.toMarkdown) return json({ error: 'The file reader is not switched on for this site.' }, 503);
+  const type = request.headers.get('content-type') ?? '';
+  const ending = Object.hasOwn(FILES, type) ? FILES[type as keyof typeof FILES] : null;
+  const bytes = ending && (await readBytes(request, MAX_FILE));
+  if (!bytes) return json({ error: 'Send one PDF or Word file of up to 5 MB.' }, 400);
+  try {
+    const paid = await pay(env, visitor, 0);
+    if (paid instanceof Response) return paid;
+    const out = await env.AI.toMarkdown({ name: `file.${ending}`, blob: new Blob([bytes], { type }) }, { conversionOptions: { pdf: { metadata: false } } });
+    if (out.format === 'error') throw new Error(out.error);
+    return json({ text: out.data });
+  } catch (e) {
+    return failed(e);
+  }
+}
+
 /** `room` is the longest answer allowed. Few lines cannot need a long one, and the cost is counted before the answer exists. */
 async function entriesFrom(env: Env, visitor: string, system: string, content: string, lines: number, room = Math.min(4000, 400 + lines * 90), model = LLAMA): Promise<Response> {
   const messages = [{ role: 'system', content: system }, { role: 'user', content }];
@@ -271,7 +327,7 @@ export default {
     const url = new URL(request.url);
     const until = Number((env as any).AI_UNTIL);
     if (until && Date.now() > until) env = { ...env, AI: undefined };
-    const paths: Record<string, typeof review> = { '/api/review': review, '/api/meeting': meeting, '/api/requests': requests, '/api/plain': plain, '/api/reply': reply, '/api/photo': photo, '/api/event': event };
+    const paths: Record<string, typeof review> = { '/api/review': review, '/api/meeting': meeting, '/api/requests': requests, '/api/plain': plain, '/api/reply': reply, '/api/photo': photo, '/api/listen': listen, '/api/file': file, '/api/event': event };
     const handler = Object.hasOwn(paths, url.pathname) ? paths[url.pathname] : null;
     if (!handler) return json({ error: 'Not found' }, 404);
     if (request.method !== 'POST') return json({ error: 'Use POST' }, 405);
