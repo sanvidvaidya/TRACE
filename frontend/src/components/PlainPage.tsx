@@ -3,9 +3,10 @@ import { LANGUAGE_LIST, LANGUAGES } from '../lib/languages';
 import { areLines, cleanPlain, MAX_CHARS, MAX_LINES, Plain, Point, checkPlain, ENGLISH, requestPhoto, requestPlain, sentences, shrink } from '../lib/plain';
 import { SAMPLE_LETTER, SAMPLE_PLAIN } from '../lib/samplePlain';
 import { calendarFile, datesIn, LetterDate, longDate } from '../lib/letterDates';
+import { isMedicine, medicineCodes } from '../lib/medicine';
 import { track } from '../lib/events';
 import { CalendarPlus, Camera, FileText, Volume2 } from 'lucide-react';
-import { copy, FIELD, MAIN, QUIET } from './CopyNote';
+import { copy, FIELD, MAIN, QUIET, Share } from './CopyNote';
 
 interface Result { plain: Plain; lines: string[]; lang: string; sample: boolean }
 
@@ -105,8 +106,20 @@ const SayBack: React.FC<{ points: Point[]; lang: string }> = ({ points, lang }) 
   );
 };
 
+/** What the short codes on a prescription usually mean, from a fixed list. */
+const Medicine: React.FC<{ text: string }> = ({ text }) => {
+  const codes = medicineCodes(text);
+  return isMedicine(text) ? (
+    <section aria-labelledby="medicine" className="max-w-3xl p-4 sm:p-5 border-2 border-warn bg-sheet">
+      <h2 id="medicine" className="text-2xl font-bold">This is about medicine</h2>
+      <p className="text-[17px] mt-1">Check the name, the dose and how often with your pharmacist or doctor before you take it. TRACE does not know if a dose is right.</p>
+      {codes.length > 0 && <><p className="mt-4 font-semibold">What the short codes usually mean</p><dl className="mt-1 border-t border-rule">{codes.map((c) => <div key={c.code} className="py-2 border-b border-rule flex gap-6"><dt className="font-semibold w-20 shrink-0">{c.code}</dt><dd className="m-0 text-ink-2">{c.means}</dd></div>)}</dl></>}
+    </section>
+  ) : null;
+};
+
 /** Any text in plain words, in a language of choice, with the original beside every line. */
-export const PlainPage: React.FC = () => {
+export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ incoming }) => {
   const [text, setText] = useState('');
   const [photo, setPhoto] = useState('');
   /** The photo is still on the way to becoming text. */
@@ -121,6 +134,8 @@ export const PlainPage: React.FC = () => {
   const run = useRef(0);
   /** Answers already paid for, so going back to a language is instant and free. */
   const seen = useRef(new Map<string, Plain>());
+
+  useEffect(() => { if (incoming) { run.current++; setBusy(false); setProblem(''); setResult(null); setPhoto(''); setUnread(false); setText(incoming.text); } }, [incoming]);
 
   const show = (r: Result) => { setResult(r); requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' })); };
   const openSample = (to: string) => {
@@ -177,7 +192,7 @@ export const PlainPage: React.FC = () => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (!/\.(?:txt|md)$/i.test(file.name)) return setProblem('TRACE can only open plain text files here. For anything else, copy the words and paste them.');
+    if (!/\.(?:txt|md)$/i.test(file.name)) return setProblem('TRACE can only open plain text files here. Bring a PDF, a Word file or a recording to "Drop anything here" on the Home page.');
     if (file.size > 100_000) return setProblem('That file is too long. Paste the part that matters.');
     setProblem(''); setText(await file.text());
   };
@@ -215,6 +230,7 @@ export const PlainPage: React.FC = () => {
             <p className="text-[15px] mt-1">No simple line covers these. Read them yourself.</p>
             <ul className="mt-3 space-y-2 list-disc pl-5">{plain.missed.map((i) => <li key={i} className="break-words">{lines[i]}</li>)}</ul>
           </section>}
+          <Medicine text={lines.join('\n')} />
           <Dates lines={lines} />
           {plain.words.length > 0 && <section aria-labelledby="words" className="max-w-3xl">
             <h2 id="words" className="text-2xl font-bold">Hard words</h2>
@@ -224,6 +240,7 @@ export const PlainPage: React.FC = () => {
         {part('do').length > 0 && <SayBack key={`${result.lang}${lines[0]}`} points={part('do')} lang={result.lang} />}
         <div className="flex flex-wrap gap-2">
           <button onClick={() => copy(all, 'Simple version copied')} className={QUIET}>Copy the simple version</button>
+          <Share text={all} />
           <Listen text={all} lang={result.lang} />
         </div>
         <p className="text-sm text-ink-3 max-w-3xl">

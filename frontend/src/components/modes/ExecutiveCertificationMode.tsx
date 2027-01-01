@@ -130,7 +130,7 @@ export const ExecutiveCertificationMode: React.FC<Props> = ({
             <div className="p-4 rounded-sm bg-sheet border border-warn space-y-3">
               <div>
                 <h3 className="text-[15px] font-bold text-ink">Requirements with no test</h3>
-                <p className="text-[13px] text-ink-3">TRACE drafts a Given / When / Then test from the requirement's first usable acceptance criterion. If there is none, fix the requirement on the Plan page first.</p>
+                <p className="text-[13px] text-ink-3">TRACE drafts a Given / When / Then test from the requirement's first usable acceptance criterion. If there is none, fix the requirement on the Home page first.</p>
               </div>
               {untested.map((r) => {
                 const canDraft = (r.acceptance_criteria || []).some((c) => !isPlaceholderCriterion(c));

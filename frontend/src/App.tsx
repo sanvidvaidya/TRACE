@@ -6,6 +6,7 @@ import { ImportResult, importSource, mergeImport } from './lib/parsers';
 import { KEY, loadProject, saveProject, writeProject, downloadFile, fileName } from './lib/project';
 import { originals } from './lib/markup';
 import { AiFinding } from './lib/aiReview';
+import { Use } from './lib/intake';
 import { Decision, looksLikeMeeting, toImport } from './lib/meeting';
 import { track } from './lib/events';
 import { TraceHeader, SpatialMode } from './components/TraceHeader';
@@ -44,6 +45,8 @@ export const App: React.FC = () => {
   const [focus, setFocus] = useState<{ id?: string; tab?: Tab }>({});
   const [meetingView, setMeetingView] = useState<'heard' | 'wants' | 'decided' | 'plain' | 'follow' | 'write'>('heard');
   const [openWeek, setOpenWeek] = useState(0);
+  const [letter, setLetter] = useState<{ text: string } | null>(null);
+  const [message, setMessage] = useState<{ text: string } | null>(null);
   const [meetingText, setMeetingText] = useState<{ text: string } | null>(null);
   const [aiFindings, setAiFindings] = useState<AiFinding[] | null>(null);
   const [isSaved, setIsSaved] = useState(true);
@@ -171,7 +174,7 @@ export const App: React.FC = () => {
     if (!req) return;
     const draft = draftTestFor(req, new Set(nodes.map((n) => n.id)));
     if (!draft) {
-      toast.error(`${reqId} has no acceptance criteria to draft a test from. Fix it on the Plan page first.`);
+      toast.error(`${reqId} has no acceptance criteria to draft a test from. Fix it on the Home page first.`);
       return;
     }
     track('fix_applied', 'test_drafted');
@@ -255,6 +258,16 @@ export const App: React.FC = () => {
     }
   };
 
+  /** From "Drop anything here" to the tool the visitor chose. */
+  const handleUse = (use: Use, text: string): string | null => {
+    if (use === 'plan') return handlePastePlan(text);
+    if (use === 'heard') { openMeeting(text); return null; }
+    (use === 'plain' ? setLetter : setMessage)({ text });
+    setMeetingView(use);
+    goTo('MEETING');
+    return null;
+  };
+
   const openIngest = () => {
     track('import_started', 'dialog');
     setIsIngestOpen(true);
@@ -296,6 +309,7 @@ export const App: React.FC = () => {
             onOpenIngest={openIngest}
             onOpenNotes={(door) => { setMeetingView(door === 'week' ? 'wants' : door); if (door === 'week') setOpenWeek(openWeek + 1); goTo('MEETING'); }}
             onPastePlan={handlePastePlan}
+            onUse={handleUse}
             onFix={handleFix}
             onDownload={handleDownload}
             isSample={projectTitle === PHOENIX_TITLE}
@@ -314,16 +328,19 @@ export const App: React.FC = () => {
 
         {/* Kept while another page is open, so going to look at the plan does not lose the meeting. */}
         <div hidden={activeMode !== 'MEETING'}>
-          <div className="max-w-6xl mx-auto pt-5 flex flex-wrap gap-2" role="group" aria-label="What to look for">
-            {([['heard', 'Who heard what'], ['wants', 'Who wants what'], ['decided', 'Who decided that?'], ['plain', 'In plain words'], ['follow', 'Who changed it?'], ['write', 'Before you send']] as const).map(([view, label]) => (
+          <div className="max-w-6xl mx-auto pt-5 flex flex-wrap gap-x-10 gap-y-4">
+            {([['A meeting or chat', [['heard', 'Who heard what'], ['wants', 'Who wants what'], ['decided', 'Who decided that?']]], ['A letter or message', [['plain', 'In plain words'], ['follow', 'Who changed it?'], ['write', 'Before you send']]]] as const).map(([group, views]) => <div key={group} role="group" aria-label={group}>
+              <p className="text-sm text-ink-3">{group}</p>
+              <div className="flex flex-wrap gap-2 mt-1.5">{views.map(([view, label]) => (
               <button key={label} onClick={() => setMeetingView(view)} aria-pressed={meetingView === view} className={`px-3.5 py-2 rounded-sm border text-[15px] font-medium cursor-pointer ${meetingView === view ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{label}</button>
-            ))}
+              ))}</div>
+            </div>)}
           </div>
           <div hidden={meetingView !== 'heard'}><MeetingPage incoming={meetingText} nodes={nodes} onAdd={handleAddDecisions} onRemove={handleDeleteRequirement} onOpenPlan={() => goTo('LANDING')} /></div>
           <div hidden={meetingView !== 'wants'}><ClashPage nodes={nodes} onAdd={handleAddDecisions} onOpenPlan={() => goTo('LANDING')} openWeek={openWeek} /></div>
-          <div hidden={meetingView !== 'plain'}><PlainPage /></div>
+          <div hidden={meetingView !== 'plain'}><PlainPage incoming={letter} /></div>
           <div hidden={meetingView !== 'follow'}><FollowPage /></div>
-          <div hidden={meetingView !== 'write'}><WritePage /></div>
+          <div hidden={meetingView !== 'write'}><WritePage incoming={message} /></div>
           {meetingView === 'decided' && <MemoryPage nodes={nodes} before={originals(history, projectTitle)} title={projectTitle} onOpen={(id) => { goTo('LANDING'); setFocus({ id }); }} />}
         </div>
 

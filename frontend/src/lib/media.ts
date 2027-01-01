@@ -1,5 +1,5 @@
-/** The longest recording TRACE listens to. The dearer model uses most of one visitor's daily share for this. */
-export const MAX_SECONDS = 300;
+/** The longest recording TRACE listens to. Telling voices apart costs ten times more, and reading the meeting must still fit in the same day. */
+export const MAX_SECONDS = { one: 300, many: 240 };
 /** The files the server can turn into text, and their usual ending. */
 export const FILES = {
   'application/pdf': 'pdf',
@@ -17,3 +17,8 @@ export function byVoice(words: { speaker?: number; word: string; punctuated_word
   }
   return lines.map((l) => `Voice ${l.who + 1}: ${l.said.join(' ')}`).join('\n');
 }
+
+/** The words of a converted file, without the headings and signs the converter adds. */
+export const fromMarkdown = (text: string) => text
+  .replace(/^# file\.\w+\n(?:## Contents\n)?/, '').replace(/^### Page \d+$/gm, '')
+  .replace(/^#{1,6} +/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/\n{2,}/g, '\n').trim();

@@ -9,7 +9,7 @@ import { bytes, forModel, isTurn, MAX_BYTES } from '../lib/meeting';
 import { isLanguage, LANGUAGES } from '../lib/languages';
 import { NAMES } from '../lib/names';
 import { areLines, namesFor } from '../lib/plain';
-import { byVoice, FILES, MAX_SECONDS } from '../lib/media';
+import { byVoice, FILES, fromMarkdown, MAX_SECONDS } from '../lib/media';
 import { GEMMA, LLAMA, mostItCanCost, NOVA, WHISPER } from './budget';
 
 export { Budget } from './budget';
@@ -235,9 +235,10 @@ async function readBytes(request: Request, max: number): Promise<ArrayBuffer | n
 /** A recording as text. The page sends 16,000 samples a second of 16 bits, so its length in bytes gives its length in time. */
 async function listen(request: Request, env: Env, visitor: string): Promise<Response> {
   if (!env.AI) return json({ error: 'The AI is not switched on for this site.' }, 503);
-  const sound = await readBytes(request, 44 + MAX_SECONDS * WAV_SECOND);
-  if (!sound || sound.byteLength <= 44 || new TextDecoder().decode(sound.slice(0, 4)) !== 'RIFF') return json({ error: `Send a recording of up to ${MAX_SECONDS / 60} minutes.` }, 400);
   const many = new URL(request.url).searchParams.get('voices') === 'many';
+  const most = many ? MAX_SECONDS.many : MAX_SECONDS.one;
+  const sound = await readBytes(request, 44 + most * WAV_SECOND);
+  if (!sound || sound.byteLength <= 44 || new TextDecoder().decode(sound.slice(0, 4)) !== 'RIFF') return json({ error: `Send a recording of up to ${most / 60} minutes.` }, 400);
   const model = many ? NOVA : WHISPER;
   try {
     const paid = await pay(env, visitor, Math.ceil(((sound.byteLength - 44) / WAV_SECOND / 60) * model.minute));
@@ -264,7 +265,8 @@ async function file(request: Request, env: Env, visitor: string): Promise<Respon
     if (paid instanceof Response) return paid;
     const out = await env.AI.toMarkdown({ name: `file.${ending}`, blob: new Blob([bytes], { type }) }, { conversionOptions: { pdf: { metadata: false } } });
     if (out.format === 'error') throw new Error(out.error);
-    return json({ text: out.data });
+    const text = fromMarkdown(out.data ?? '');
+    return text ? json({ text }) : json({ error: 'There are no words in that file, only pictures of them. Take a photo or a screenshot of each page instead.' }, 422);
   } catch (e) {
     return failed(e);
   }

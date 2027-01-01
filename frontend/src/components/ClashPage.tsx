@@ -83,7 +83,7 @@ export const ClashPage: React.FC<Props> = ({ nodes, onAdd, onOpenPlan, openWeek 
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if (/^(?:audio|video)\//.test(file.type)) return setProblem('TRACE cannot listen to recordings yet. Choose the transcript file of the meeting instead.');
+    if (/^(?:audio|video)\//.test(file.type)) return setProblem('Bring a recording to "Drop anything here" on the Home page, or choose the transcript file of the meeting here.');
     if (file.size > 2 * 1024 * 1024) return setProblem('That file is over 2 MB, which is more than a transcript should be.');
     change(id, { text: await file.text(), label: file.name.replace(/\.[^.]+$/, '').slice(0, 40) });
   };

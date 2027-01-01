@@ -1,9 +1,9 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { swap, unclear } from '../lib/clear';
 import { LANGUAGE_LIST, LANGUAGES } from '../lib/languages';
 import { areLines, lostBack, Reply, requestReply, sentences } from '../lib/plain';
 import { track } from '../lib/events';
-import { copy, FIELD, MAIN, QUIET } from './CopyNote';
+import { copy, FIELD, MAIN, QUIET, Share } from './CopyNote';
 
 const SAMPLE = 'Hi Sam, could someone send the report ASAP? We meet next Friday at 7, so I need it by 03/02. Please make the summary better.';
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -14,7 +14,7 @@ const Lang: React.FC<{ label: string; value: string; onChange: (l: string) => vo
 interface Sent { lines: string[]; reply: (Reply | null)[]; back: (Reply | null)[] | null; to: string; mine: string }
 
 /** Before it is sent: words people read in two ways, and the same message in the reader's language. */
-export const WritePage: React.FC = () => {
+export const WritePage: React.FC<{ incoming: { text: string } | null }> = ({ incoming }) => {
   const [text, setText] = useState('');
   const [mine, setMine] = useState('en');
   const [to, setTo] = useState('es');
@@ -25,6 +25,7 @@ export const WritePage: React.FC = () => {
   const run = useRef(0);
   const found = unclear(text, today());
   const change = (t: string) => { run.current++; setBusy(false); setText(t); setSent(null); setProblem(''); };
+  useEffect(() => { if (incoming) change(incoming.text); }, [incoming]);
 
   const translate = async () => {
     const lines = sentences(text);
@@ -96,7 +97,7 @@ export const WritePage: React.FC = () => {
             <dl className="mt-3 text-[15px] grid sm:grid-cols-2 gap-3"><div className="min-w-0"><dt className="text-ink-3">You wrote</dt><dd dir="auto" className="m-0 break-words">{sent.lines[i]}</dd></div><div className="min-w-0"><dt className="text-ink-3">It says, translated back</dt><dd lang={sent.mine} dir="auto" className="m-0 break-words">{sent.back ? back ?? 'Not translated back' : busy ? 'Translating back…' : 'Not translated back'}</dd></div></dl>
           </li>);
         })}</ul>
-        <div className="mt-4"><button onClick={() => copy(sent.reply.map((r) => r?.text).filter(Boolean).join('\n'), 'Message copied')} className={QUIET} disabled={sent.reply.some((r) => !r)}>Copy what they will read</button></div>
+        <div className="mt-4 flex flex-wrap gap-2"><button onClick={() => copy(sent.reply.map((r) => r?.text).filter(Boolean).join('\n'), 'Message copied')} className={QUIET} disabled={sent.reply.some((r) => !r)}>Copy what they will read</button>{sent.reply.every(Boolean) && <Share text={sent.reply.map((r) => r!.text).join('\n')} />}</div>
         {LANGUAGES[sent.to].weak && <p className="mt-4 px-3 py-2 bg-marker/40 text-[15px]"><strong>The AI is weaker in {LANGUAGES[sent.to].name}.</strong> Ask someone who reads it to check before you send this.</p>}
         <p className="text-sm text-ink-3 mt-4">An AI translated this and it can be wrong. If "translated back" does not say what you meant, write that line in shorter words and try again. For health, money or law, ask a person who speaks both languages.</p>
       </section>}

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { TraceNode, TraceEdge, ReadinessResult, VersionSnapshot } from '../types/trace';
 import { SpatialMode } from './TraceHeader';
 import { MAIN, QUIET } from './CopyNote';
+import { Use } from '../lib/intake';
 import { Door, Doors } from './Doors';
 import { OpeningStory } from './OpeningStory';
 import { ReadyScene, SpreadScene, TuesdayScene } from './ScrollScenes';
@@ -23,6 +24,7 @@ interface Props extends PlanActions {
   onOpenIngest: () => void;
   onOpenNotes: (door: Exclude<Door, 'plan'>) => void;
   onPastePlan: (text: string) => string | null;
+  onUse: (use: Use, text: string) => string | null;
   onFix: (f: NextFix) => void;
   onDownload: () => void;
   isSample: boolean;
@@ -43,7 +45,7 @@ const SpreadArt = () => (
   </svg>
 );
 
-export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, history, focus, onSelectMode, onOpenIngest, onOpenNotes, onPastePlan, onFix, onDownload, isSample, isSaved, ...planActions }) => {
+export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, history, focus, onSelectMode, onOpenIngest, onOpenNotes, onPastePlan, onUse, onFix, onDownload, isSample, isSaved, ...planActions }) => {
   // Only for someone new to the page. Decided once, so the page never jumps while they are working on the plan.
   const [firstVisit] = useState(history.length <= 1 && !focus.id);
   const story = firstVisit && isSample;
@@ -75,7 +77,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
 
   return (
     <div className={`max-w-6xl mx-auto pb-20 space-y-14 ${story ? '' : 'pt-9 sm:pt-12'}`}>
-      {story && <Doors onOpen={(d) => (d === 'plan' ? document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : onOpenNotes(d))} />}
+      {story && <Doors onUse={onUse} onOpen={(d) => (d === 'plan' ? document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : onOpenNotes(d))} />}
       {story && <OpeningStory actions={<>
         <button onClick={() => document.getElementById('sheet')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className={MAIN}>See a plan marked up</button>
         <button onClick={openPaste} className={QUIET}>Paste your own</button>

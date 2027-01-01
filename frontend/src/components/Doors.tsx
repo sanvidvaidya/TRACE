@@ -1,5 +1,7 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
+import { Use } from '../lib/intake';
+import { DropBox } from './DropBox';
 
 export type Door = 'plan' | 'week' | 'heard' | 'plain' | 'follow' | 'write';
 
@@ -17,11 +19,13 @@ const DOORS: { door: Door; title: string; text: string; action: string; example:
 ];
 
 /** What TRACE is for, in one screen: five things to bring, each with one line of what comes back. */
-export const Doors: React.FC<{ onOpen: (door: Door) => void }> = ({ onOpen }) => (
+export const Doors: React.FC<{ onOpen: (door: Door) => void; onUse: (use: Use, text: string) => string | null }> = ({ onOpen, onUse }) => (
   <section aria-labelledby="purpose" className="pt-9 sm:pt-14">
     <h1 id="purpose" className="text-[36px] sm:text-6xl font-bold leading-[1.04] max-w-[17ch]">Find out what people really understood</h1>
-    <p className="text-[17px] sm:text-xl leading-relaxed text-ink-2 mt-4 max-w-[56ch]">The same words can mean different things to different people. TRACE shows you where, and helps you fix it. What do you have?</p>
-    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-7 sm:mt-9">
+    <p className="text-[17px] sm:text-xl leading-relaxed text-ink-2 mt-4 max-w-[56ch]">The same words can mean different things to different people. TRACE shows you where, and helps you fix it.</p>
+    <DropBox onUse={onUse} />
+    <h2 className="text-xl sm:text-2xl font-bold mt-10 sm:mt-14">Or start with what you have, and see an example</h2>
+    <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 mt-4">
       {DOORS.map((d) => (
         <button key={d.door} onClick={() => onOpen(d.door)} className="group text-left bg-sheet border border-rule hover:border-ink p-5 sm:p-6 flex flex-col cursor-pointer">
           <span className="text-xl sm:text-2xl font-bold leading-tight">{d.title}</span>

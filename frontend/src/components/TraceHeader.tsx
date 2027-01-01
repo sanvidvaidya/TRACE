@@ -1,6 +1,6 @@
 import React from 'react';
 import { TraceMark } from './TraceMark';
-import { Users, Network, FileText, Zap, ClipboardCheck, RotateCcw } from 'lucide-react';
+import { Users, Network, House, Zap, ClipboardCheck, RotateCcw } from 'lucide-react';
 
 export type SpatialMode = 'LANDING' | 'MEETING' | 'CANVAS' | 'BLAST_RADIUS' | 'CERTIFICATION';
 
@@ -15,7 +15,7 @@ interface TraceHeaderProps {
 }
 
 export const NAV_ITEMS: Array<{ id: SpatialMode; label: string; icon: React.ElementType }> = [
-  { id: 'LANDING', label: 'Plan', icon: FileText },
+  { id: 'LANDING', label: 'Home', icon: House },
   { id: 'MEETING', label: 'Notes', icon: Users },
   { id: 'CANVAS', label: 'Map', icon: Network },
   { id: 'BLAST_RADIUS', label: 'Impact', icon: Zap },
@@ -24,7 +24,7 @@ export const NAV_ITEMS: Array<{ id: SpatialMode; label: string; icon: React.Elem
 
 export const TraceHeader: React.FC<TraceHeaderProps> = ({ activeMode, onSelectMode, isReady, left, hasSimulatedFailures, onResetFailures }) => (
   <header className="fixed top-0 inset-x-0 z-50 h-14 bg-desk border-b border-rule px-4 sm:px-6 lg:px-8 flex items-center gap-4 sm:gap-8">
-    <button onClick={() => onSelectMode('LANDING')} aria-label="TRACE, go to the plan" title={isReady ? 'Gap closed: this plan is ready' : 'Gap open: this plan still has problems'} className="shrink-0 inline-flex items-center gap-2 font-bold text-xl tracking-[-0.01em] cursor-pointer">
+    <button onClick={() => onSelectMode('LANDING')} aria-label="TRACE, go to the home page" title={isReady ? 'Gap closed: this plan is ready' : 'Gap open: this plan still has problems'} className="shrink-0 inline-flex items-center gap-2 font-bold text-xl tracking-[-0.01em] cursor-pointer">
       <TraceMark closed={isReady} className="h-6 w-auto overflow-visible" />TRACE
     </button>
 
@@ -33,12 +33,15 @@ export const TraceHeader: React.FC<TraceHeaderProps> = ({ activeMode, onSelectMo
       {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
         const on = activeMode === id;
         return (
-          <button key={id} onClick={() => onSelectMode(id)} aria-current={on ? 'page' : undefined}
+          <React.Fragment key={id}>
+          {id === 'CANVAS' && <span className="hidden lg:inline self-center ml-3 pl-4 border-l border-rule-strong text-sm text-ink-3">Your plan</span>}
+          <button onClick={() => onSelectMode(id)} aria-current={on ? 'page' : undefined}
             className={`h-full sm:px-3 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 text-[13px] sm:text-[15px] border-t-2 sm:border-t-0 sm:border-b-2 cursor-pointer ${on ? 'border-ink text-ink font-semibold' : 'border-transparent text-ink-3 hover:text-ink'}`}>
             <Icon className="w-5 h-5 sm:hidden" />
             <span>{label}</span>
             {id === 'BLAST_RADIUS' && hasSimulatedFailures && <span className="w-1.5 h-1.5 rounded-full bg-red" />}
           </button>
+          </React.Fragment>
         );
       })}
     </nav>
@@ -47,9 +50,10 @@ export const TraceHeader: React.FC<TraceHeaderProps> = ({ activeMode, onSelectMo
       {hasSimulatedFailures && (
         <button onClick={onResetFailures} title="Clear simulated outages" className="inline-flex items-center gap-1.5 text-red hover:underline underline-offset-4 cursor-pointer"><RotateCcw className="w-4 h-4" /><span className="hidden sm:inline">Clear outage</span></button>
       )}
-      <button onClick={() => onSelectMode('CERTIFICATION')} title="Open the score breakdown" className={`font-semibold cursor-pointer hover:underline underline-offset-4 ${isReady ? 'text-ok' : 'text-red'}`}>
+      {/* The score is about the plan, so it stays away from letters and meetings. */}
+      {activeMode !== 'MEETING' && <button onClick={() => onSelectMode('CERTIFICATION')} title="Open the score breakdown" className={`font-semibold cursor-pointer hover:underline underline-offset-4 ${isReady ? 'text-ok' : 'text-red'}`}>
         {isReady ? 'Ready to launch' : left ? <>{left} to fix<span className="hidden sm:inline"> before launch</span></> : 'Blocked'}
-      </button>
+      </button>}
     </div>
   </header>
 );

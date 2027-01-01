@@ -131,7 +131,7 @@ export const MeetingPage: React.FC<Props> = ({ incoming, nodes, onAdd, onRemove,
     const file = e.target.files?.[0];
     e.target.value = ''; // So the same file can be chosen again.
     if (!file) return;
-    if (/^(?:audio|video)\//.test(file.type)) { setTalk(null); setProblem('TRACE cannot listen to recordings yet. In Zoom, download the "Audio transcript" file of the meeting and choose that instead.'); return; }
+    if (/^(?:audio|video)\//.test(file.type)) { setTalk(null); setProblem('Bring a short recording to "Drop anything here" on the Home page. For a long meeting, download the "Audio transcript" file in Zoom and choose that here.'); return; }
     if (file.size > 2 * 1024 * 1024) { setTalk(null); setProblem('That file is over 2 MB, which is more than a transcript should be.'); return; }
     open(await file.text());
   };
