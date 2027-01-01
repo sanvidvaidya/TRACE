@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import worker from './index';
 
 // Cloudflare has this built in. Older versions of Node do not.
-(Uint8Array.prototype as any).toBase64 ??= function (this: Uint8Array) { return Buffer.from(this).toString('base64'); };
+(Uint8Array.prototype as any).toBase64 ??= function (this: Uint8Array) { return btoa([...this].map((b) => String.fromCharCode(b)).join('')); };
 
 const call = (path: string, body: BodyInit, AI: unknown, type = 'audio/wav', BUDGET?: unknown) => worker.fetch(new Request(`https://trace.test${path}`, { method: 'POST', headers: { origin: 'https://trace.test', 'content-type': type }, body }), { AI, BUDGET } as any);
 const wav = (seconds: number) => { const b = new Uint8Array(44 + seconds * 32_000); b.set(new TextEncoder().encode('RIFF')); return b; };
