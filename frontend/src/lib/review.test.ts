@@ -88,7 +88,7 @@ describe('titles TRACE shortened itself', () => {
 });
 
 describe('a simulated outage', () => {
-  const down = new Set([INITIAL_NODES.find((n) => n.title === 'Risk Scoring Service')!.id]);
+  const down = new Set([INITIAL_NODES.find((n) => n.id === 'COMP-001')!.id]);
   const calm = evaluateReadiness(INITIAL_NODES, undefined, INITIAL_EDGES);
   const out = evaluateReadiness(INITIAL_NODES, down, INITIAL_EDGES);
   it('adds one thing to do, and does not ask for finished work again', () => {
@@ -127,10 +127,10 @@ describe('a word accepted by a person', () => {
   it('passes, but is not reported as TRACE finding it specific', () => {
     const c = reason(acceptTerm(r, flagged.patternId!));
     expect(c.passed).toBe(true);
-    expect(c.reason).toBe('Owned and testable. "fast" was accepted as clear by a person');
+    expect(c.reason).toBe('Owned and easy to check. "fast" was accepted as clear by a person');
   });
   it('is forgotten once the word is gone', () =>
-    expect(reason({ ...acceptTerm(r, flagged.patternId!), title: 'Checkout', description: 'The checkout must open within 2 seconds' }).reason).toBe('Specific, owned and testable'));
+    expect(reason({ ...acceptTerm(r, flagged.patternId!), title: 'Checkout', description: 'The checkout must open within 2 seconds' }).reason).toBe('Clear, owned and easy to check'));
 });
 
 describe('AI review limit', () => {

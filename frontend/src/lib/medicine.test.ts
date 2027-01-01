@@ -18,7 +18,7 @@ it('says when a dose could not be read', () => expect(warn(3, 'Take Cetirizine 5
 it('still checks a date that starts a line', () => expect(warn(1, 'Come in May.', ['5. May is the last day.'])).toContain('5'));
 it.each(['Rent drops in May.', 'Open a new tab.', 'We agreed a cap. Then we left.', 'Bring your tablet to class.'])('is not about medicine: %s', (t) => expect(isMedicine(t)).toBe(false));
 it.each(['Take two tablets.', 'Tab. Amoxicillin', 'Your 5mg tablet', 'Use the eye drops'])('is about medicine: %s', (t) => expect(isMedicine(t)).toBe(true));
-it('reads a code without its last dot', () => expect(medicineCodes('Tab. X 5 mg B.D')).toEqual([{ code: 'B.D', means: 'twice a day' }]));
+it('reads a code without its last dot', () => expect(medicineCodes('Tab. X 5 mg B.D')).toEqual([{ code: 'B.D', means: 'twice a day', times: 2 }]));
 it('keeps dates that look like a list', () => expect(warn(1, 'Blood test on May 7.', ['5. Mai: Blutabnahme', '6. Mai: Kontrolle'])).toContain('5'));
 it('does not move a date that just passed to next year', () => {
   expect(datesIn(['See our letter of 20 December.'], '2027-01-01')).toEqual([]);

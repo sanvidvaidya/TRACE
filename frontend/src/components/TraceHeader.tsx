@@ -48,7 +48,7 @@ export const TraceHeader: React.FC<TraceHeaderProps> = ({ activeMode, onSelectMo
 
     <div className="flex items-center gap-3 ml-auto text-[15px]">
       {hasSimulatedFailures && (
-        <button onClick={onResetFailures} title="Clear simulated outages" className="inline-flex items-center gap-1.5 text-red hover:underline underline-offset-4 cursor-pointer"><RotateCcw className="w-4 h-4" /><span className="hidden sm:inline">Clear outage</span></button>
+        <button onClick={onResetFailures} title="Repair everything you broke" className="inline-flex items-center gap-1.5 text-red hover:underline underline-offset-4 cursor-pointer"><RotateCcw className="w-4 h-4" /><span className="hidden sm:inline">Repair everything</span></button>
       )}
       {/* The score is about the plan, so it stays away from letters and meetings. */}
       {activeMode !== 'MEETING' && <button onClick={() => onSelectMode('CERTIFICATION')} title="Open the score breakdown" className={`font-semibold cursor-pointer hover:underline underline-offset-4 ${isReady ? 'text-ok' : 'text-red'}`}>

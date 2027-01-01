@@ -32,13 +32,13 @@ export const SpreadScene: React.FC<{ action: React.ReactNode }> = ({ action }) =
         <div>
           <h2 id="spread" className={HEAD}>{step < 0 ? 'Every plan leans on something' : done ? 'And the goal goes with it' : 'So one part breaks'}</h2>
           <p className={`${TEXT} sm:min-h-[3.3em]`}>
-            {step < 0 ? 'TRACE joins the goals, the requirements, the systems and the tests into one map.'
-              : done ? <>Losing the {o.title} reaches <strong className="text-red">{o.reached} other items</strong> and takes the score from {o.before.toFixed(1)} to {o.after.toFixed(1)}.</>
-              : <>The {o.title} fails. Follow the red to see what needed it.</>}
+            {step < 0 ? 'TRACE joins the goals, the work, the working parts and the tests into one map.'
+              : done ? <>Without the {o.title.toLowerCase()}, <strong className="text-red">{o.reached} other things</strong> stop too. That takes the score from {o.before.toFixed(1)} to {o.after.toFixed(1)}.</>
+              : <>The {o.title.toLowerCase()} stops working. Follow the red to see what needed it.</>}
           </p>
         </div>
         <div className="tilt" inert aria-hidden="true"><div><GraphView nodes={INITIAL_NODES} edges={INITIAL_EDGES} hit={o.steps[step] ?? new Map()} onSelectNode={none} /></div></div>
-        <p className="sr-only">In the sample plan, losing the {o.title} reaches {o.reached} other items, including a business outcome, and takes the score from {o.before.toFixed(1)} to {o.after.toFixed(1)}.</p>
+        <p className="sr-only">In the sample plan, losing the {o.title.toLowerCase()} stops {o.reached} other things, including the result the plan is for, and takes the score from {o.before.toFixed(1)} to {o.after.toFixed(1)}.</p>
         <div className="relative">{action}</div>
       </div>
     </section>

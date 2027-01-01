@@ -197,7 +197,7 @@ export const App: React.FC = () => {
 
   const handleResetFailures = () => {
     setSimulatedFailures(new Set());
-    toast.info('Simulated outages cleared.');
+    toast.info('Everything you broke is repaired.');
   };
 
   const handleRestore = (snap: VersionSnapshot) => {

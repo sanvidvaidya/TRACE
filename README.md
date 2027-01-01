@@ -18,12 +18,12 @@ The site opens on a sample called **Project Phoenix**: a made-up plan to warn cu
 
 | Step | Where | What you should see |
 | --- | --- | --- |
-| 1 | Plan | The sample is already marked up: "real-time" is highlighted, and a red line joins REQ-002 to REQ-003. The Launch page shows score **81.7**, status **Blocked**. Two reasons: only 1 of 3 requirements has a test that passed, and REQ-002 conflicts with REQ-003. |
+| 1 | Plan | The sample is already marked up: "real-time" is highlighted, and a red line joins REQ-002 to REQ-003. The Launch page shows score **81.7**, status **Not ready yet**. Two reasons: only 1 of 3 requirements has a test that passed, and REQ-002 conflicts with REQ-003. |
 | 2 | Plan, in the margin | REQ-002 asks for fully automatic outreach. REQ-003 says a person must approve first. Pick "Human-in-the-loop" and REQ-002 is rewritten to match. Your changes show as struck-out and underlined words, and the conflict blocker goes away. |
 | 3 | Plan, in the margin | REQ-002 still says "real-time". Pick "Within 24 hours". The score moves to **88.3**. |
-| 4 | Impact | Pick Risk Scoring Service. The failure spreads in 3 hops to the business outcome, and the score drops by 20 points. |
-| 5 | Launch → Tests | Draft tests for REQ-002 and REQ-003. Nothing changes yet, because a test nobody ran proves nothing. Record both as passed: the score reaches **95.0** and the status turns **Ready**. |
-| 6 | Launch → Score breakdown | The score as one bar, with gaps where points are missing. Press a check, or open "See every number behind the score", for each number row by row: items passed, rate, weight, points, and which item failed each check. |
+| 4 | Impact | Pick the customer risk checker. The trouble spreads in 3 steps to the result the plan is for, and the score drops by 20 points. |
+| 5 | Launch → Tests | Write a first version of the tests for REQ-002 and REQ-003. Nothing changes yet, because a test nobody ran proves nothing. Record both as passed: the score reaches **95.0** and the status turns **Ready to launch**. |
+| 6 | Launch → How the score is made | The score as one bar, with gaps where points are missing. Below it, the eight checks as everyday questions, such as "Has everything been tried out?", each with an example and what is still missing. Open "See the sums behind the score" for every number. |
 
 Every one of those numbers is checked by a test in [`frontend/src/lib/engine.test.ts`](frontend/src/lib/engine.test.ts).
 
@@ -38,6 +38,8 @@ Every one of those numbers is checked by a test in [`frontend/src/lib/engine.tes
 **Then chase what is loose.** The same page lists requests nobody answered and days that moved, with who may still have the old one. It shows what a person already has before you ask for one more thing. "Say it back" makes a link where somebody writes what they understood in their own words. "Who decided that?" searches the plan for a decision and shows the exact words behind it.
 
 **Then try something that is not work.** "In plain words" takes any text, such as a hospital letter, a lease or your own notes, or a photo of one, and says it simply in one of 63 languages, from Afrikaans to Vietnamese. With a photo, you compare the words TRACE read with the paper before it explains them. The original stays beside every line. A made-up letter opens in three languages without AI. Below the lines, TRACE lists the dates it found, each with a calendar file to save, and "Did you get it right?" lets the reader write back what they have to do and shows the numbers and days they left out.
+
+**Bills and contracts.** TRACE sorts the sentences into what you pay, what you promise, what they promise you, how to get out and what to watch out for. Fixed rules in [`deal.ts`](frontend/src/lib/deal.ts) pick out the real sentences, so no amount is made up. They read English only, take the reader for the one who pays, rents or works, and can miss a promise. A made-up rental contract opens without AI.
 
 **Prescriptions.** TRACE explains short codes such as BD or PC from a fixed list, keeps a smudged dose as [unreadable], and marks any number the prescription does not give. It does not know if a dose is right, and says to check with a pharmacist.
 

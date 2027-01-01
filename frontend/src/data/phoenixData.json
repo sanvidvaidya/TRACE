@@ -4,8 +4,8 @@
     {
       "id": "BO-001",
       "node_type": "BUSINESS_OUTCOME",
-      "title": "Restore Net Revenue Retention to 105%+",
-      "description": "Reclaim trailing 4-quarter NRR from 91% to 105%+ by mitigating preventable SaaS account cancellations.",
+      "title": "Keep more customers",
+      "description": "Last year we kept 91% of the money that existing customers pay us. Bring that back above 105%.",
       "epistemic_status": "SOURCE_FACT",
       "validation_status": "VALIDATED_BY_HUMAN",
       "source_reference": null,
@@ -21,8 +21,8 @@
     {
       "id": "PRB-001",
       "node_type": "PROBLEM",
-      "title": "Fragmented Customer Risk Telemetry",
-      "description": "Account health signals are siloed across CRM, product telemetry, Zendesk tickets, and email threads.",
+      "title": "Warning signs are scattered",
+      "description": "The signs that a customer may leave sit in four places: sales records, app usage, support complaints and private emails.",
       "epistemic_status": "SOURCE_FACT",
       "validation_status": "VALIDATED_BY_HUMAN",
       "source_reference": null,
@@ -31,14 +31,14 @@
       "owner": null,
       "tags": [],
       "metadata": {
-        "business_impact": "CSMs miss leading churn indicators, leaving inadequate runway for interventions."
+        "business_impact": "Managers find out too late to change the customer's mind."
       }
     },
     {
       "id": "STK-001",
       "node_type": "STAKEHOLDER",
-      "title": "Customer Success Leadership",
-      "description": "Accountable for gross retention, customer health indexing, and churn mitigation.",
+      "title": "Customer care managers",
+      "description": "They look after customers and answer for how many of them stay.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -54,8 +54,8 @@
     {
       "id": "STK-002",
       "node_type": "STAKEHOLDER",
-      "title": "Account Management Team",
-      "description": "Frontline owners of renewal commercial quotas, pricing negotiations, and upsell pipelines.",
+      "title": "Account managers",
+      "description": "They agree prices and renew contracts with customers.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -71,8 +71,8 @@
     {
       "id": "GOAL-001",
       "node_type": "GOAL",
-      "title": "Identify Renewal Risk >=60 Days in Advance",
-      "description": "Provide synthesized early warning indicators to AMs with sufficient operational lead time to intervene.",
+      "title": "Spot the risk 60 days early",
+      "description": "Warn account managers at least 60 days before a contract ends, so there is time to act.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "VALIDATED_BY_HUMAN",
       "source_reference": null,
@@ -85,8 +85,8 @@
     {
       "id": "REQ-001",
       "node_type": "REQUIREMENT",
-      "title": "Multi-Source Risk Classification Engine",
-      "description": "System shall evaluate accounts daily against composite telemetry, ticket escalations, and commercial indicators.",
+      "title": "Check every customer daily",
+      "description": "The system shall check every customer once a day for falling use, complaints and contract dates.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "VALIDATED_BY_HUMAN",
       "source_reference": "Brief Section 2",
@@ -98,8 +98,8 @@
       "req_type": "FUNCTIONAL",
       "priority": "CRITICAL",
       "acceptance_criteria": [
-        "Given an account with a 30% drop in active seats over 14 days, when daily evaluation executes, then health status shifts to AT_RISK.",
-        "System provides traceable evidence citations for all risk score calculations."
+        "Given a customer whose use falls by 30% in 14 days, when the daily check runs, then the customer is marked as at risk.",
+        "Every warning lists the facts it is based on."
       ],
       "is_ambiguous": false,
       "ambiguity_notes": [],
@@ -111,8 +111,8 @@
     {
       "id": "REQ-002",
       "node_type": "REQUIREMENT",
-      "title": "Autonomous Real-Time Intervention Triggering",
-      "description": "System shall monitor accounts in real-time and automatically trigger customer outreach without delay.",
+      "title": "Contact customers at risk in real-time",
+      "description": "The system shall watch customers in real-time and automatically contact anyone at risk without delay.",
       "epistemic_status": "SOURCE_FACT",
       "validation_status": "FLAGGED_AMBIGUOUS",
       "source_reference": "Brief Section 3",
@@ -126,12 +126,11 @@
       "acceptance_criteria": [],
       "is_ambiguous": true,
       "ambiguity_notes": [
-        "Operational Latency Undefined ('real-time')",
-        "Autonomous intervention mechanism unquantified"
+        "'real-time' has no number"
       ],
       "has_conflict": true,
       "conflict_notes": [
-        "Directly conflicts with REQ-003 (Mandatory Human Sign-off)"
+        "Contradicts REQ-003 (A manager approves every contact)"
       ],
       "story_points": 13,
       "t_shirt_size": "XL"
@@ -139,8 +138,8 @@
     {
       "id": "REQ-003",
       "node_type": "REQUIREMENT",
-      "title": "Mandatory Human Review Gate for Interventions",
-      "description": "All outreach, concession offers, and retention plans must be manually reviewed and approved by the assigned CSM.",
+      "title": "A manager approves every contact",
+      "description": "All contact with customers at risk must be manually reviewed and approved by their own manager.",
       "epistemic_status": "SOURCE_FACT",
       "validation_status": "FLAGGED_CONFLICT",
       "source_reference": "Brief Section 3",
@@ -152,13 +151,13 @@
       "req_type": "GOVERNANCE",
       "priority": "CRITICAL",
       "acceptance_criteria": [
-        "No communication shall dispatch to customer contacts without an authenticated CSM digital sign-off."
+        "No message goes to a customer without a recorded approval from their manager."
       ],
       "is_ambiguous": false,
       "ambiguity_notes": [],
       "has_conflict": true,
       "conflict_notes": [
-        "Directly conflicts with REQ-002 (Autonomous Intervention Triggering)"
+        "Contradicts REQ-002 (Contact customers at risk in real-time)"
       ],
       "story_points": 5,
       "t_shirt_size": "M"
@@ -166,8 +165,8 @@
     {
       "id": "DATA-001",
       "node_type": "DATA_SOURCE",
-      "title": "Salesforce CRM",
-      "description": "Source of truth for account owners, contract dates, ARR, and commercial terms.",
+      "title": "Sales records (Salesforce)",
+      "description": "Who each customer is, who looks after them, and when their contract ends.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -188,8 +187,8 @@
     {
       "id": "DATA-002",
       "node_type": "DATA_SOURCE",
-      "title": "Snowflake Telemetry Store",
-      "description": "Contains daily active seats, feature usage logs, and workspace activities.",
+      "title": "App usage records (Snowflake)",
+      "description": "How many people at each customer use the product each day, and which parts.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -210,8 +209,8 @@
     {
       "id": "DATA-003",
       "node_type": "DATA_SOURCE",
-      "title": "Zendesk Support Tickets",
-      "description": "Support escalation tickets, CSAT scores, and ticket turnaround times.",
+      "title": "Support complaints (Zendesk)",
+      "description": "What customers complained about, and how long they waited for an answer.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -232,8 +231,8 @@
     {
       "id": "COMP-001",
       "node_type": "SYSTEM_COMPONENT",
-      "title": "Risk Scoring Service",
-      "description": "Inference service computing composite health scores using rules and statistical anomaly detection.",
+      "title": "Customer risk checker",
+      "description": "The program that reads the records every night and works out which customers may leave.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -250,8 +249,8 @@
     {
       "id": "COMP-002",
       "node_type": "SYSTEM_COMPONENT",
-      "title": "CSM Intervention Console",
-      "description": "Web portal allowing account teams to inspect evidence, adjust risk weights, and authorize playbooks.",
+      "title": "Approval screen",
+      "description": "The web page where a manager sees why a customer is at risk and approves what happens next.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -268,8 +267,8 @@
     {
       "id": "STEP-001",
       "node_type": "WORKFLOW_STEP",
-      "title": "Daily Telemetry & Sentiment Join",
-      "description": "Nightly pipeline pulls Snowflake usage metrics and joins against active Salesforce contracts.",
+      "title": "Gather the records every night",
+      "description": "Every night, usage records are matched with the contracts that are still running.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -292,8 +291,8 @@
     {
       "id": "STEP-002",
       "node_type": "WORKFLOW_STEP",
-      "title": "CSM Risk Review & Approval",
-      "description": "CSM logs into console, inspects flagged account evidence, and authorizes customized intervention.",
+      "title": "A manager checks and approves",
+      "description": "The manager opens the approval screen, reads why a customer is at risk, and approves a plan.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -316,8 +315,8 @@
       "id": "TEST-001",
       "node_type": "TEST_CASE",
       "test_status": "PASSED",
-      "title": "Verify Risk Classification Evidence Attribution",
-      "description": "Ensure every risk notification exposes verifiable audit data points.",
+      "title": "Every warning shows its reasons",
+      "description": "Make sure each warning lists the facts it is based on.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -327,16 +326,16 @@
       "tags": [],
       "metadata": {},
       "requirement_id": "REQ-001",
-      "given": "An account with a 40% seat usage drop over 14 days and 2 open Zendesk escalations",
-      "when": "Daily health scoring pipeline executes",
-      "then": "Account state transitions to 'HIGH_RISK' and cites seat drop and open tickets as direct evidence.",
+      "given": "A customer whose use fell by 40% in 14 days and who has 2 open complaints",
+      "when": "The nightly check runs",
+      "then": "The customer is marked as at high risk, and the warning names both facts",
       "is_automated": true
     },
     {
       "id": "Q-001",
       "node_type": "QUESTION",
-      "title": "Operational Definition of 'Real-Time'",
-      "description": "Does the business require sub-minute streaming alerts, or is a daily 24-hour batch refresh acceptable?",
+      "title": "How fast is 'real-time'?",
+      "description": "Must a warning arrive within a minute, or is once a day enough?",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -354,8 +353,8 @@
     {
       "id": "Q-002",
       "node_type": "QUESTION",
-      "title": "PII Redaction Strategy for Support Notes",
-      "description": "Are free-form customer complaint notes permissible inside the ML feature store without masking?",
+      "title": "May we read private notes?",
+      "description": "Support notes can hold personal details. May the system read them as they are?",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -373,8 +372,8 @@
     {
       "id": "ASM-001",
       "node_type": "ASSUMPTION",
-      "title": "24-Hour Telemetry Freshness Adequacy",
-      "description": "Assumes 24-hour telemetry batch latency is sufficient to catch renewal churn patterns.",
+      "title": "Yesterday's records are fresh enough",
+      "description": "We assume that records from yesterday are recent enough to spot a customer who may leave.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,
@@ -390,8 +389,8 @@
     {
       "id": "DEC-001",
       "node_type": "DECISION",
-      "title": "Human-in-the-Loop Intervention Protocol",
-      "description": "System generates recommended playbooks; frontline CSM retains sole authorization to trigger outreach.",
+      "title": "A person has the last word",
+      "description": "The system makes a suggestion. Only a manager decides whether to contact the customer.",
       "epistemic_status": "INTERPRETATION",
       "validation_status": "PROPOSED_BY_AI",
       "source_reference": null,

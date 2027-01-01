@@ -1,14 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LANGUAGE_LIST, LANGUAGES } from '../lib/languages';
 import { areLines, cleanPlain, MAX_CHARS, MAX_LINES, Plain, Point, checkPlain, ENGLISH, requestPhoto, requestPlain, sentences, shrink } from '../lib/plain';
-import { SAMPLE_LETTER, SAMPLE_PLAIN } from '../lib/samplePlain';
+import { SAMPLE_LEASE, SAMPLE_LEASE_PLAIN, SAMPLE_LETTER, SAMPLE_PLAIN } from '../lib/samplePlain';
 import { calendarFile, datesIn, LetterDate, longDate } from '../lib/letterDates';
 import { isMedicine, medicineCodes } from '../lib/medicine';
+import { dealIn, DealKind } from '../lib/deal';
 import { track } from '../lib/events';
 import { CalendarPlus, Camera, FileText, Volume2 } from 'lucide-react';
 import { copy, FIELD, MAIN, QUIET, Share } from './CopyNote';
 
-interface Result { plain: Plain; lines: string[]; lang: string; sample: boolean }
+interface Result { plain: Plain; lines: string[]; lang: string; sample: Sample | null }
+
+const SAMPLES = {
+  letter: { text: SAMPLE_LETTER, plain: SAMPLE_PLAIN, name: 'A made-up letter' },
+  lease: { text: SAMPLE_LEASE, plain: SAMPLE_LEASE_PLAIN, name: 'A made-up rental contract' },
+};
+type Sample = keyof typeof SAMPLES;
 
 /** A heading in the reader's language, with English under it for whoever is helping. */
 const Heading: React.FC<{ id?: string; lang: string; which: 0 | 1 | 3; big?: boolean }> = ({ id, lang, which, big }) => (
@@ -118,6 +125,39 @@ const Medicine: React.FC<{ text: string }> = ({ text }) => {
   ) : null;
 };
 
+const NO_LINES: Plain = { points: [], words: [], missed: [], dropped: 0 };
+const DEAL: [DealKind, string][] = [['owe', 'What you pay'], ['amount', 'Other amounts'], ['you', 'What you promise'], ['they', 'What they promise you'], ['end', 'How to get out'], ['watch', 'Watch out']];
+
+/** A bill or contract, sorted by rules. The sentences are always the real ones. */
+const Deal: React.FC<{ plain: Plain; lines: string[]; lang: string }> = ({ plain, lines, lang }) => {
+  const deal = dealIn(lines);
+  if (!deal.length) return null;
+  return (
+    <section aria-labelledby="deal" className="max-w-3xl">
+      <h2 id="deal" className="text-3xl sm:text-4xl font-bold">What you pay, and who promises what</h2>
+      <p className="text-[17px] text-ink-2 mt-2">TRACE takes you for the one who pays, rents or works. It sorts by fixed rules, in English only, and can miss a promise. Read the whole paper before you sign or pay.</p>
+      {DEAL.map(([kind, title]) => {
+        const here = deal.filter((d) => d.kind === kind);
+        return here.length > 0 && (
+          <div key={kind} className={`mt-5 bg-sheet border-2 p-4 sm:p-5 ${kind === 'watch' ? 'border-red' : 'border-rule'}`}>
+            <h3 className={`text-lg font-bold ${kind === 'watch' ? 'text-red' : ''}`}>{title}</h3>
+            <ul className="mt-1">{here.map((d) => {
+              const simple = plain.points.filter((p) => p.lines.includes(d.line) && !p.warn.length).map((p) => p.plain).join(' ');
+              return (
+                <li key={d.line} className="py-3 border-t border-rule first:border-0">
+                  {d.amounts.length > 0 && <p className="text-2xl font-bold break-words">{d.amounts.join(', ')}</p>}
+                  {simple && <p lang={lang} dir="auto" className="font-copy text-xl leading-snug break-words">{simple}</p>}
+                  <p className={simple ? 'text-[15px] text-ink-3 mt-1 break-words' : 'text-[17px] break-words'}>{lines[d.line]}</p>
+                </li>
+              );
+            })}</ul>
+          </div>
+        );
+      })}
+    </section>
+  );
+};
+
 /** Any text in plain words, in a language of choice, with the original beside every line. */
 export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ incoming }) => {
   const [text, setText] = useState('');
@@ -138,10 +178,10 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
   useEffect(() => { if (incoming) { run.current++; setBusy(false); setProblem(''); setResult(null); setPhoto(''); setUnread(false); setText(incoming.text); } }, [incoming]);
 
   const show = (r: Result) => { setResult(r); requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' })); };
-  const openSample = (to: string) => {
+  const openSample = (which: Sample, to: string) => {
     run.current++; setBusy(false); setProblem('');
-    const lines = sentences(SAMPLE_LETTER);
-    setResult({ plain: cleanPlain(SAMPLE_PLAIN[to], lines, to), lines, lang: to, sample: true });
+    const lines = sentences(SAMPLES[which].text);
+    show({ plain: cleanPlain(SAMPLES[which].plain[to], lines, to), lines, lang: to, sample: which });
   };
   const read = async (to: string) => {
     const lines = sentences(text);
@@ -153,7 +193,7 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
       const plain = seen.current.get(key) ?? await requestPlain(lines, to);
       seen.current.set(key, plain);
       if (mine !== run.current) return;
-      show({ plain, lines, lang: to, sample: false });
+      show({ plain, lines, lang: to, sample: null });
       track('ai_review', 'finished');
     } catch (e) {
       if (mine !== run.current) return;
@@ -206,19 +246,20 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
     return (
       <div ref={top} className={frame}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-[15px] text-ink-2">{sample ? 'A made-up letter. ' : ''}{lines.length} sentence{lines.length === 1 ? '' : 's'} in, {plain.points.length} simple line{plain.points.length === 1 ? '' : 's'} out.</p>
+          <p className="text-[15px] text-ink-2">{sample ? `${SAMPLES[sample].name}. ` : ''}{lines.length} sentence{lines.length === 1 ? '' : 's'} in, {plain.points.length} simple line{plain.points.length === 1 ? '' : 's'} out.</p>
           <button onClick={() => { run.current++; setBusy(false); setResult(null); }} className={sample ? MAIN : QUIET}>{sample ? 'Use your own' : 'Change the text'}</button>
         </div>
         <div className="flex flex-wrap gap-2" role="group" aria-label="Language">
           {!sample && <Pick value={result.lang} disabled={busy} onChange={(l) => { setLang(l); read(l); }} />}
-          {sample && Object.keys(SAMPLE_PLAIN).map((l) => (
-            <button key={l} lang={l} aria-pressed={l === result.lang} onClick={() => openSample(l)} className={`px-3.5 py-2 rounded-sm border text-[15px] font-medium cursor-pointer disabled:opacity-40 ${l === result.lang ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{LANGUAGES[l].own}</button>
+          {sample && Object.keys(SAMPLES[sample].plain).map((l) => (
+            <button key={l} lang={l} aria-pressed={l === result.lang} onClick={() => openSample(sample, l)} className={`px-3.5 py-2 rounded-sm border text-[15px] font-medium cursor-pointer disabled:opacity-40 ${l === result.lang ? 'bg-marker border-ink' : 'bg-sheet border-rule hover:border-ink'}`}>{LANGUAGES[l].own}</button>
           ))}
           {busy && <span role="status" className="self-center text-[15px] text-ink-2">Reading…</span>}
         </div>
         {problem && <p role="alert" className="text-[15px] text-red">{problem}</p>}
         {LANGUAGES[result.lang].weak && <p className="px-3 py-2 bg-marker/40 text-[15px] max-w-3xl"><strong>The AI is weaker in {LANGUAGES[result.lang].name}.</strong> Ask someone who reads it to check before you rely on this.</p>}
         <Medicine text={lines.join('\n')} />
+        <Deal plain={plain} lines={lines} lang={result.lang} />
         <div key={result.lang} className="space-y-8">
           {(['do', 'know'] as const).map((kind) => part(kind).length > 0 && (
             <section key={kind} aria-labelledby={kind}>
@@ -244,7 +285,7 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
           <Listen text={all} lang={result.lang} />
         </div>
         <p className="text-sm text-ink-3 max-w-3xl">
-          {sample ? 'The simple versions of this letter were written by hand. ' : 'An AI wrote this and it can be wrong. '}
+          {sample ? 'These simple versions were written by hand. ' : 'An AI wrote this and it can be wrong. '}
           {flagged ? `TRACE marked ${flagged} line${flagged === 1 ? '' : 's'} to check. ` : 'TRACE found no lost number. '}It compares numbers everywhere, and day names, months and "not" when the original is in English. It cannot check the meaning. For health, money or law, follow the original and ask the people who sent it.
         </p>
       </div>
@@ -255,8 +296,11 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
     <div ref={top} className={frame}>
       <div className="max-w-2xl">
         <h1 className="text-3xl sm:text-4xl font-bold leading-tight">Hard to read? Get it in plain words, in your language.</h1>
-        <p className="text-[17px] leading-relaxed text-ink-2 mt-3">Take a photo or paste the words: a letter from the hospital, a rental contract, a school notice, your own notes. TRACE keeps the original beside every line, and tells you when a number or a sentence got lost.</p>
-        <button onClick={() => openSample('en')} className={`${QUIET} mt-5`}>See a made-up letter</button>
+        <p className="text-[17px] leading-relaxed text-ink-2 mt-3">Take a photo or paste the words: a letter from the hospital, a bill, a rental contract, a school notice, your own notes. A bill or contract is also sorted into what you pay, what you promise, and how to get out. TRACE keeps the original beside every line, and tells you when a number or a sentence got lost.</p>
+        <div className="flex flex-wrap gap-2 mt-5">
+          <button onClick={() => openSample('letter', 'en')} className={QUIET}>See a made-up letter</button>
+          <button onClick={() => openSample('lease', 'en')} className={QUIET}>See a made-up rental contract</button>
+        </div>
       </div>
       <form onSubmit={(e) => { e.preventDefault(); if (unread) readPhoto(); else read(lang); }} className="bg-sheet border border-ink p-5 sm:p-8 space-y-4">
         <div className="flex flex-wrap gap-2">
@@ -277,6 +321,8 @@ export const PlainPage: React.FC<{ incoming: { text: string } | null }> = ({ inc
           <button type="submit" disabled={busy || !agreed || !(unread || text.trim())} className={MAIN}>{busy ? 'Reading…' : unread ? 'Read the photo' : 'Make it plain'}</button>
         </div>
       </form>
+      {/* These need no AI, so they still help when it is not available. */}
+      {problem && !busy && <><Medicine text={text} /><Deal plain={NO_LINES} lines={sentences(text)} lang="en" /></>}
     </div>
   );
 };

@@ -290,7 +290,7 @@ export function auditRequirement(req: TraceNode): {
   if ((req.acceptance_criteria || []).length === 0) {
     issues.push({
       kind: 'NO_CRITERIA',
-      reason: 'No acceptance criteria',
+      reason: 'It does not say how you will know it works',
       fix: 'Add at least one Given / When / Then condition a test can check.',
       fixes: [
         {
@@ -314,7 +314,7 @@ export function auditRequirement(req: TraceNode): {
     issues.push({
       kind: 'PLACEHOLDER_CRITERIA',
       match: weak[0].length > 60 ? `${weak[0].slice(0, 57)}...` : weak[0],
-      reason: 'No acceptance criterion a tester could run',
+      reason: 'It does not say how somebody could check it',
       fix: 'Say the starting point, the action and the exact result to look for.',
       fixes: [],
     });
@@ -877,13 +877,13 @@ export const DIMENSION_SPECS: Array<{
 ];
 
 export const BLOCKER_RULES = [
-  { id: 'precision', rule: 'Requirement Precision below 60%' },
-  { id: 'data', rule: 'Data Readiness below 60%' },
-  { id: 'tests', rule: 'Any requirement without a test that passed' },
-  { id: 'conflicts', rule: 'Any unresolved conflict between requirements' },
-  { id: 'outage', rule: 'Any simulated outage that reaches a requirement' },
-  { id: 'failed-tests', rule: 'Any test recorded as failed' },
-  { id: 'scope', rule: 'No requirements in the project' },
+  { id: 'precision', rule: 'Fewer than 6 in 10 requirements are clear' },
+  { id: 'data', rule: 'Fewer than 6 in 10 places with information are checked' },
+  { id: 'tests', rule: 'A requirement has not been tested and passed' },
+  { id: 'conflicts', rule: 'Two requirements contradict each other' },
+  { id: 'outage', rule: 'Something you broke on the Impact page stops a requirement' },
+  { id: 'failed-tests', rule: 'A test failed' },
+  { id: 'scope', rule: 'The plan has no requirements' },
 ];
 
 /** Tests for each requirement, whether joined by id or by a VALIDATED_BY link. */
@@ -952,43 +952,43 @@ export function evaluateReadiness(
     switch (key) {
       case 'Problem Clarity':
         return n.metadata?.business_impact
-          ? { passed: true, reason: 'Business impact stated' }
+          ? { passed: true, reason: 'It says why this hurts' }
           : n.description.length > 30
             ? { passed: true, reason: 'Described in detail' }
-            : { passed: false, reason: 'No business impact and a one-line description' };
+            : { passed: false, reason: 'It does not say why this hurts' };
       case 'Stakeholder Alignment':
         return n.owner || n.metadata?.department
           ? { passed: true, reason: `Owner: ${n.owner || n.metadata?.department}` }
-          : { passed: false, reason: 'No owner or department' };
+          : { passed: false, reason: 'No name or department' };
       case 'Requirement Precision': {
         const a = auditRequirement(n);
         if (a.isAmbiguous) return { passed: false, reason: a.notes.join('; ') };
         const words = acceptedWords(n);
-        return { passed: true, reason: words.length ? `Owned and testable. ${words.map((w) => `"${w}"`).join(', ')} ${words.length === 1 ? 'was' : 'were'} accepted as clear by a person` : 'Specific, owned and testable' };
+        return { passed: true, reason: words.length ? `Owned and easy to check. ${words.map((w) => `"${w}"`).join(', ')} ${words.length === 1 ? 'was' : 'were'} accepted as clear by a person` : 'Clear, owned and easy to check' };
       }
       case 'Data Readiness':
         return n.is_confirmed && n.system_of_record && n.system_of_record !== 'Unknown'
           ? { passed: true, reason: `Confirmed in ${n.system_of_record}` }
-          : { passed: false, reason: n.is_confirmed ? 'System of record unknown' : 'Access not confirmed' };
+          : { passed: false, reason: n.is_confirmed ? 'Nobody has said where it is kept' : 'Nobody has checked that we can open it' };
       case 'Workflow Precision':
         return n.actor_id && n.system_id
           ? { passed: true, reason: `${n.actor_id} on ${n.system_id}` }
-          : { passed: false, reason: 'Missing actor or system' };
+          : { passed: false, reason: 'It does not say who does it, or with what' };
       case 'Architecture Bounds':
         return n.layer && n.lifecycle_state
           ? { passed: true, reason: `${n.layer}, ${n.lifecycle_state}` }
-          : { passed: false, reason: !n.layer ? 'No layer' : 'No lifecycle state' };
+          : { passed: false, reason: !n.layer ? 'It does not say where it fits' : 'It does not say if it is planned or built' };
       case 'Testability Coverage':
         {
         const linked = testsOf.get(n.id) || [];
         if (linked.some((t) => t.test_status === 'PASSED')) return { passed: true, reason: 'Has a test that passed' };
-        if (!linked.length) return { passed: false, reason: 'No linked test' };
+        if (!linked.length) return { passed: false, reason: 'It has no test yet' };
         return { passed: false, reason: linked.some((t) => t.test_status === 'FAILED') ? 'Its test failed' : 'Its test has not been run' };
       }
       case 'Governance & Security':
         return n.contains_pii !== undefined && n.contains_pii !== null
           ? { passed: true, reason: n.contains_pii ? 'Marked: contains personal data' : 'Marked: no personal data' }
-          : { passed: false, reason: 'Personal data not classified' };
+          : { passed: false, reason: 'Nobody has said if it holds personal details' };
     }
     return { passed: false, reason: '' };
   };
@@ -998,7 +998,7 @@ export function evaluateReadiness(
     const items = nodes.filter((n) => spec.types.includes(n.node_type));
     const checks: DimensionCheck[] = items.map((n) => {
       const r = check(spec.key, n);
-      if (impacted.has(n.id)) return { id: n.id, title: n.title, passed: false, reason: 'In the blast radius of a simulated outage', without_outage: r };
+      if (impacted.has(n.id)) return { id: n.id, title: n.title, passed: false, reason: 'Stopped by what you broke on the Impact page', without_outage: r };
       return { id: n.id, title: n.title, ...r };
     });
     const passed = checks.filter((c) => c.passed).length;
@@ -1032,25 +1032,26 @@ export function evaluateReadiness(
 
   const blocker_details: Blocker[] = [];
   if (!reqs.length)
-    blocker_details.push({ id: 'scope', rule: BLOCKER_RULES[6].rule, message: 'No requirements yet, so there is no plan to judge. Import or add some.' });
+    blocker_details.push({ id: 'scope', rule: BLOCKER_RULES[6].rule, message: 'The plan does not say yet what the product must do. Add at least one requirement.' });
   const pct = (x: number) => `${Math.round(x * 100)}%`;
   if (frac('Requirement Precision') < 0.6)
-    blocker_details.push({ id: 'precision', rule: BLOCKER_RULES[0].rule, message: `Requirement precision is ${pct(frac('Requirement Precision'))}. Fix vague or untestable requirements first.` });
+    blocker_details.push({ id: 'precision', rule: BLOCKER_RULES[0].rule, message: `Only ${pct(frac('Requirement Precision'))} of the requirements are clear enough to build and check.` });
   if (frac('Data Readiness') < 0.6)
-    blocker_details.push({ id: 'data', rule: BLOCKER_RULES[1].rule, message: `Only ${pct(frac('Data Readiness'))} of data sources are confirmed.` });
+    blocker_details.push({ id: 'data', rule: BLOCKER_RULES[1].rule, message: `The team has checked only ${pct(frac('Data Readiness'))} of the places its information comes from.` });
   const withPassedTest = dimensions['Testability Coverage'].checks.filter(passesItself).length;
   if (withPassedTest < reqs.length)
-    blocker_details.push({ id: 'tests', rule: BLOCKER_RULES[2].rule, message: `${withPassedTest} of ${reqs.length} requirements have a test that passed.` });
+    blocker_details.push({ id: 'tests', rule: BLOCKER_RULES[2].rule, message: `${withPassedTest} of ${reqs.length} requirements have been tested and passed.` });
   const conflicts = detectConflicts(reqs);
+  const named = (id: string) => `"${reqs.find((r) => r.id === id)!.title || id}"`;
   if (conflicts.length)
-    blocker_details.push({ id: 'conflicts', rule: BLOCKER_RULES[3].rule, message: `${conflicts.length} unresolved conflict${conflicts.length > 1 ? 's' : ''}: ${conflicts.map((c) => `${c.req_1} vs ${c.req_2}`).join(', ')}.` });
+    blocker_details.push({ id: 'conflicts', rule: BLOCKER_RULES[3].rule, message: conflicts.map((c) => `${named(c.req_1)} and ${named(c.req_2)} contradict each other.`).join(' ') });
   const hitReqs = reqs.filter((r) => impacted.has(r.id));
   if (hitReqs.length)
-    blocker_details.push({ id: 'outage', rule: BLOCKER_RULES[4].rule, message: `The simulated outage breaks ${hitReqs.length} requirement${hitReqs.length > 1 ? 's' : ''}: ${hitReqs.map((r) => r.id).join(', ')}.` });
+    blocker_details.push({ id: 'outage', rule: BLOCKER_RULES[4].rule, message: `What you broke on the Impact page stops ${hitReqs.map((r) => named(r.id)).join(', ')}.` });
 
   const failedTests = tests.filter((t) => t.test_status === 'FAILED');
   if (failedTests.length)
-    blocker_details.push({ id: 'failed-tests', rule: BLOCKER_RULES[5].rule, message: `${failedTests.length} test${failedTests.length > 1 ? 's' : ''} failed: ${failedTests.map((t) => t.id).join(', ')}.` });
+    blocker_details.push({ id: 'failed-tests', rule: BLOCKER_RULES[5].rule, message: `${failedTests.length} test${failedTests.length > 1 ? 's' : ''} failed: ${failedTests.map((t) => `"${t.title}"`).join(', ')}.` });
 
   const passedTests = tests.filter((t) => t.test_status === 'PASSED').length;
 
@@ -1142,11 +1143,11 @@ export function nextFixes(nodes: TraceNode[], readiness: ReadinessResult): NextF
     out.push({ id: `failed-${t.id}`, title: `Fix what ${t.id} found`, why: `"${t.title}" is recorded as failed.`, where: 'TESTS', nodeId: t.id, blocks: true, points: 0 });
   const hit = new Set(Object.values(readiness.dimensions).flatMap((d) => d.checks.filter((c) => c.without_outage).map((c) => c.id))).size;
   if (hit)
-    out.push({ id: 'outage', title: 'Clear the simulated outage', why: `It is failing ${hit} item${hit === 1 ? '' : 's'} on purpose, to show what would break.`, where: 'IMPACT', blocks: blocking.has('outage'), points: 0 });
+    out.push({ id: 'outage', title: 'Repair what you broke on the Impact page', why: `It is failing ${hit} item${hit === 1 ? '' : 's'} on purpose, to show what would break.`, where: 'IMPACT', blocks: blocking.has('outage'), points: 0 });
   for (const c of failing('Requirement Precision'))
     out.push({ id: `clear-${c.id}`, title: `Make ${c.id} testable`, why: `${c.title}: ${c.reason}.`, where: 'CLARIFY', nodeId: c.id, blocks: blocking.has('precision'), points: gain('Requirement Precision') });
   for (const c of failing('Testability Coverage'))
-    if (c.reason !== 'Its test failed') out.push({ id: `test-${c.id}`, title: c.reason === 'No linked test' ? `Add a test for ${c.id}` : `Run the test for ${c.id}`, why: `${c.title}: ${c.reason.toLowerCase()}.`, where: 'TESTS', nodeId: c.id, blocks: blocking.has('tests'), points: gain('Testability Coverage') });
+    if (c.reason !== 'Its test failed') out.push({ id: `test-${c.id}`, title: c.reason === 'It has no test yet' ? `Add a test for ${c.id}` : `Run the test for ${c.id}`, why: `${c.title}: ${c.reason.toLowerCase()}.`, where: 'TESTS', nodeId: c.id, blocks: blocking.has('tests'), points: gain('Testability Coverage') });
   for (const c of failing('Data Readiness'))
     out.push({ id: `data-${c.id}`, title: `Confirm access to ${c.title}`, why: `${c.reason}.`, where: 'MAP', nodeId: c.id, blocks: blocking.has('data'), points: gain('Data Readiness') });
   for (const c of failing('Governance & Security'))

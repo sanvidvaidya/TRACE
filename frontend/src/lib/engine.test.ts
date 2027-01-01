@@ -70,7 +70,7 @@ describe('fixing the sample end to end', () => {
 });
 
 describe('blast radius', () => {
-  it('follows link direction from the Risk Scoring Service to the business outcome', () => {
+  it('follows link direction from the customer risk checker to the business outcome', () => {
     const s = simulateFailureImpact('COMP-001', NODES, EDGES);
     expect(s.hops.map((h) => `${h.hop}:${h.nodeId}`)).toEqual([
       '0:COMP-001', '1:REQ-001', '1:STEP-001', '2:GOAL-001', '2:TEST-001', '3:BO-001',

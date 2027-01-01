@@ -12,7 +12,7 @@ export const MAX_CHARS = 6000;
 export const MAX_LINES = 120;
 export const areLines = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.length <= MAX_LINES && v.every(isText) && v.join('').length <= MAX_CHARS;
 
-const SHORT = /(?:^|\s)(?:mr|mrs|ms|dr|prof|st|no|nr|approx|e\.g|i\.e|etc|vs|tel|ext|tab|tabs|cap|caps|syr|inj)\.\s*$|^\s*\d{1,2}[.)]\s*$/i;
+const SHORT = /(?:^|\s)(?:mr|mrs|ms|dr|prof|st|no|nr|approx|e\.g|i\.e|etc|vs|tel|ext|tab|tabs|cap|caps|syr|inj|rs)\.\s*$|^\s*\d{1,2}[.)]\s*$/i;
 export function sentences(text: string): string[] {
   const cutter = new Intl.Segmenter(undefined, { granularity: 'sentence' });
   return text.split(/\r?\n/).flatMap((line) => {
@@ -144,7 +144,7 @@ function withoutListNumbers(lines: string[]): string[] {
 /** Numbers from elsewhere in a text are fine in a line, but not in one about a medicine: there an extra number is a dose. */
 function warnPoint(source: string, plain: string, lang: string, all: string): string[] {
   const medicine = isMedicine(source);
-  const known = medicine ? [source, ...medicineCodes(source).map((c) => c.means)].join(' ') : all;
+  const known = medicine ? [source, ...medicineCodes(source).map((c) => `${c.means} ${c.times ?? ''}`)].join(' ') : all;
   return [
     ...(/\[(?:unreadable|cut off)\]/i.test(source) ? [`Part of the original could not be read here. ${medicine ? 'Ask your pharmacist or doctor what it says.' : 'Ask what it says.'}`] : []),
     ...warnings(checkPlain(source, plain, lang, known)),

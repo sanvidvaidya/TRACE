@@ -1,6 +1,6 @@
 import React from 'react';
 import { TraceNode, TraceEdge } from '../types/trace';
-import { TYPE_LABEL } from './GraphView';
+import { KIND, linkWords } from '../lib/everyday';
 import { X, ArrowRight, Check } from 'lucide-react';
 
 interface NodeInspectorSheetProps {
@@ -35,10 +35,11 @@ export const NodeInspectorSheet: React.FC<NodeInspectorSheetProps> = ({
           <div className="flex items-center gap-2">
             <span className=" font-bold text-ink text-[15px]">{node.id}</span>
             <span className="px-2 py-0.5 rounded-sm bg-well border border-rule text-[13px] text-ink-2">
-              {TYPE_LABEL[node.node_type]}
+              {KIND[node.node_type].name}
             </span>
           </div>
           <h3 className="text-base font-semibold text-ink leading-snug">{node.title}</h3>
+          <p className="text-[15px] text-ink-3">{KIND[node.node_type].means}</p>
         </div>
 
         <button
@@ -54,7 +55,7 @@ export const NodeInspectorSheet: React.FC<NodeInspectorSheetProps> = ({
       <div className="flex-1 overflow-y-auto p-6 space-y-5">
         <div className="space-y-1">
           <span className="text-[13px] text-ink-3 font-semibold ">
-            Description
+            What it is
           </span>
           <p className="text-ink-2 text-sm leading-relaxed">{node.description}</p>
         </div>
@@ -98,7 +99,7 @@ export const NodeInspectorSheet: React.FC<NodeInspectorSheetProps> = ({
                 ? 'bg-ok-wash text-ok border-ok'
                 : 'bg-marker/30 text-warn border-warn'
             }`}>
-              {({ PROPOSED_BY_AI: 'Not checked yet', VALIDATED_BY_HUMAN: 'A person', CONTESTED: 'Disputed', REJECTED: 'Rejected' } as Record<string, string>)[node.validation_status] || node.validation_status}
+              {({ PROPOSED_BY_AI: 'Not checked yet', VALIDATED_BY_HUMAN: 'A person', CONTESTED: 'Disputed', FLAGGED_AMBIGUOUS: 'Nobody yet, and it is not clear', FLAGGED_CONFLICT: 'Nobody yet, and it contradicts another', REJECTED: 'Rejected' } as Record<string, string>)[node.validation_status] || node.validation_status}
             </span>
           </div>
 
@@ -132,7 +133,7 @@ export const NodeInspectorSheet: React.FC<NodeInspectorSheetProps> = ({
         {/* Connected Outbound & Inbound links */}
         <div className={`space-y-2 ${outgoing.length ? '' : 'hidden'}`}>
           <span className="text-[13px] text-ink-3 font-semibold ">
-            Leads to
+            Linked to
           </span>
           {outgoing.map((e, idx) => {
             const target = nodeMap.get(e.target_id);
@@ -143,7 +144,7 @@ export const NodeInspectorSheet: React.FC<NodeInspectorSheetProps> = ({
                 className="w-full p-2.5 rounded-sm bg-well border border-rule hover:border-ink flex items-center justify-between text-left group"
               >
                 <div>
-                  <span className=" text-ink text-[13px] font-bold">{e.relation.toLowerCase().replace(/_/g, ' ')}</span>
+                  <span className=" text-ink text-[13px] font-bold">{linkWords(e.relation)}</span>
                   <div className="text-ink text-sm font-semibold truncate max-w-[220px]">
                     {target?.title || e.target_id}
                   </div>

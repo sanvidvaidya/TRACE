@@ -88,7 +88,6 @@
   .tilt > div > div { max-height: 46svh; }
   .tilt svg { width: 250%; max-width: none; max-height: none; transform: translateX(calc(-46% * (1 - clamp(0, (var(--p, 1) - 0.34) / 0.5, 1)))); }
 }
-.bar-only ul { display: none; }
 .bar-only .earned, .bar-only .earned + span { transition: flex-grow 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
 
 /* The opening, once per tab: the mark is drawn, its piece slips out, the name rises, then it all flies to the header. */

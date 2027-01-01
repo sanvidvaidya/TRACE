@@ -158,7 +158,7 @@ export const OverviewPage: React.FC<Props> = ({ nodes, readiness, projectTitle, 
       {isSample && !story && (
         <section aria-label="What to try next" className="grid md:grid-cols-2 gap-4">
           {([
-            ['BLAST_RADIUS', 'Break something', 'Knock out the Risk Scoring Service and watch the failure spread across the map to the business outcome it puts at risk.'],
+            ['BLAST_RADIUS', 'Break something', 'Stop the customer risk checker and watch the failure spread across the map to the business outcome it puts at risk.'],
             ['CERTIFICATION', 'Try to launch', 'See why a plan with a decent score can still be blocked. Draft the missing tests, then record their results.'],
           ] as Array<[SpatialMode, string, string]>).map(([mode, title, text]) => (
             <button key={mode} onClick={() => onSelectMode(mode)} className="group text-left p-6 bg-sheet border border-rule hover:border-ink cursor-pointer">
