@@ -24,6 +24,14 @@ describe('everyday words', () => {
   });
 });
 
+it('names three contradictions and counts the rest', () => {
+  const req = (id: string, description: string) => ({ ...INITIAL_NODES.find((n) => n.id === id)!, description });
+  const many = [INITIAL_NODES.find((n) => n.id === 'REQ-003')!, ...Array.from({ length: 5 }, (_, i) => ({ ...req('REQ-002', INITIAL_NODES.find((n) => n.id === 'REQ-002')!.description), id: `REQ-9${i}` }))];
+  const said = evaluateReadiness(many, new Set(), []).blocker_details.find((b) => b.id === 'conflicts')!.message;
+  expect(said.match(/contradict each other/g)).toHaveLength(3);
+  expect(said).toContain('And 2 more.');
+});
+
 describe('the lines on the map', () => {
   const none = new Map<string, boolean>();
   it('never meet at the same point of a box', () => {

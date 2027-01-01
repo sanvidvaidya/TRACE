@@ -1044,7 +1044,7 @@ export function evaluateReadiness(
   const conflicts = detectConflicts(reqs);
   const named = (id: string) => `"${reqs.find((r) => r.id === id)!.title || id}"`;
   if (conflicts.length)
-    blocker_details.push({ id: 'conflicts', rule: BLOCKER_RULES[3].rule, message: conflicts.map((c) => `${named(c.req_1)} and ${named(c.req_2)} contradict each other.`).join(' ') });
+    blocker_details.push({ id: 'conflicts', rule: BLOCKER_RULES[3].rule, message: conflicts.slice(0, 3).map((c) => `${named(c.req_1)} and ${named(c.req_2)} contradict each other.`).join(' ') + (conflicts.length > 3 ? ` And ${conflicts.length - 3} more.` : '') });
   const hitReqs = reqs.filter((r) => impacted.has(r.id));
   if (hitReqs.length)
     blocker_details.push({ id: 'outage', rule: BLOCKER_RULES[4].rule, message: `What you broke on the Impact page stops ${hitReqs.map((r) => named(r.id)).join(', ')}.` });
